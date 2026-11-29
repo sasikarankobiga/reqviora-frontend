@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_validation.dart';
 import '../domain/auth_error_message.dart';
+import '../../privacy/presentation/policy_pages.dart';
 import '../../../l10n/language_settings.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
@@ -696,6 +697,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: AppColors.muted),
             ),
+            const Center(child: PolicyCenterLink()),
           ],
         ),
       ),

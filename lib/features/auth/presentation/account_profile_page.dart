@@ -1,5 +1,6 @@
 import 'package:reqviora_frontend/l10n/language_settings.dart';
 import 'package:flutter/material.dart';
+import '../../privacy/presentation/policy_pages.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -228,6 +229,10 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                           ),
                         ],
                         const Divider(height: 32),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: PolicyCenterLink(),
+                        ),
                         const LocalizedUiText('Change email address'),
                         const SizedBox(height: 12),
                         TextFormField(

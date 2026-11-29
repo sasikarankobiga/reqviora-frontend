@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../privacy/presentation/policy_pages.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../l10n/language_settings.dart';
@@ -144,6 +145,7 @@ class _BillingCheckoutDialogState extends State<BillingCheckoutDialog> {
                 ),
               ),
               const SizedBox(height: 16),
+              const PolicyCenterLink(),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final width =

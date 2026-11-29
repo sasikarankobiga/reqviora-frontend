@@ -7,6 +7,7 @@ import '../core/config/app_config.dart';
 import '../core/network/backend_connection.dart';
 import '../features/auth/application/auth_providers.dart';
 import '../features/auth/presentation/authenticated_identity.dart';
+import '../features/privacy/presentation/policy_pages.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import '../l10n/language_settings.dart';
@@ -42,7 +43,16 @@ class AppShell extends StatelessWidget {
                       horizontal: desktop ? 32 : 18,
                       vertical: desktop ? 28 : 20,
                     ),
-                    child: child,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        child,
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: PolicyCenterLink(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
