@@ -163,7 +163,7 @@ class BillingHistoryList extends StatelessWidget {
       for (final payment in items)
         Card(
           child: ListTile(
-            title: Text(payment.orderId),
+            title: Text(payment.referenceId ?? payment.orderId),
             subtitle: Text(
               '${billingStatusLabel(context, payment.status)} · '
               '${payment.createdAt.toLocal()}',

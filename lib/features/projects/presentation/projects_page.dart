@@ -557,6 +557,8 @@ class _ProjectCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleMedium,
           ),
+          if (project.referenceId case final reference?)
+            Text(reference, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 5),
           Text(
             project.category.isEmpty

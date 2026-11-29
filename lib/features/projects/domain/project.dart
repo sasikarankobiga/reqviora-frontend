@@ -1,3 +1,5 @@
+import '../../../core/business_reference.dart';
+
 class ProjectSummary {
   const ProjectSummary({
     required this.id,
@@ -5,6 +7,7 @@ class ProjectSummary {
     required this.status,
     required this.updatedAt,
     this.category = '',
+    this.referenceId,
   });
 
   final String id;
@@ -12,6 +15,7 @@ class ProjectSummary {
   final String status;
   final DateTime updatedAt;
   final String category;
+  final String? referenceId;
 
   factory ProjectSummary.fromJson(Map<String, dynamic> data) {
     final rawId = data['id'] ?? data['projectId'];
@@ -28,6 +32,7 @@ class ProjectSummary {
       name: (data['name'] ?? '').toString(),
       status: (data['status'] ?? 'active').toString(),
       category: (data['industry'] ?? data['category'] ?? '').toString(),
+      referenceId: readBusinessReference(data['referenceId'], 'PRJ'),
       updatedAt: DateTime.tryParse(rawDate?.toString() ?? '') ?? DateTime.now(),
     );
   }
@@ -45,7 +50,9 @@ List<ProjectSummary> filterProjectSummaries(
         (project) =>
             (needle.isEmpty ||
                 project.name.toLowerCase().contains(needle) ||
-                project.category.toLowerCase().contains(needle)) &&
+                project.category.toLowerCase().contains(needle) ||
+                (project.referenceId?.toLowerCase().contains(needle) ??
+                    false)) &&
             (selectedCategory == null ||
                 selectedCategory.isEmpty ||
                 project.category == selectedCategory),

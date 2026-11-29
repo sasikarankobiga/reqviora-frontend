@@ -1,5 +1,7 @@
 import 'package:characters/characters.dart';
 
+import '../../../core/business_reference.dart';
+
 class AuthenticatedProfile {
   const AuthenticatedProfile({
     required this.userId,
@@ -7,6 +9,7 @@ class AuthenticatedProfile {
     required this.displayName,
     required this.emailVerified,
     this.avatarUrl,
+    this.referenceId,
   });
 
   factory AuthenticatedProfile.fromJson(Map<String, dynamic> json) {
@@ -25,6 +28,7 @@ class AuthenticatedProfile {
       email: email,
       displayName: displayName,
       emailVerified: json['emailVerified'] == true,
+      referenceId: readBusinessReference(json['referenceId'], 'USR'),
       avatarUrl:
           avatarUri != null &&
                   (avatarUri.scheme == 'https' || avatarUri.scheme == 'http') &&
@@ -40,6 +44,7 @@ class AuthenticatedProfile {
   final String displayName;
   final bool emailVerified;
   final String? avatarUrl;
+  final String? referenceId;
 
   String get initials => initialsForDisplayName(displayName);
 }

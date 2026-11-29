@@ -1,3 +1,4 @@
+import '../../../core/business_reference.dart';
 import '../../projects/data/project_members_repository.dart';
 
 enum PaymentStatus {
@@ -168,6 +169,7 @@ class PaymentDetails {
     required this.updatedAt,
     required this.expiresAt,
     required this.entitled,
+    this.referenceId,
   });
 
   final String id;
@@ -180,6 +182,7 @@ class PaymentDetails {
   final DateTime updatedAt;
   final DateTime expiresAt;
   final bool entitled;
+  final String? referenceId;
 
   factory PaymentDetails.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -210,6 +213,7 @@ class PaymentDetails {
       id: id,
       orderId: orderId,
       projectId: projectId,
+      referenceId: readBusinessReference(json['referenceId'], 'PAY'),
       amountMinor: json['amountMinor'] as int,
       currency: currency,
       status: PaymentStatus.parse(json['status']),

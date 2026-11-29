@@ -1,3 +1,4 @@
+import '../../../core/business_reference.dart';
 import '../data/project_members_repository.dart';
 
 enum ProjectInvitationStatus {
@@ -30,6 +31,7 @@ class ProjectInvitation {
     required this.createdAt,
     required this.expiresAt,
     this.supersedesInvitationId,
+    this.referenceId,
   });
 
   final String id;
@@ -41,6 +43,7 @@ class ProjectInvitation {
   final DateTime createdAt;
   final DateTime expiresAt;
   final String? supersedesInvitationId;
+  final String? referenceId;
 
   bool get canResend => status == ProjectInvitationStatus.pending;
   bool get canRevoke => status == ProjectInvitationStatus.pending;
@@ -87,6 +90,7 @@ class ProjectInvitation {
       createdAt: createdAt.toUtc(),
       expiresAt: expiresAt.toUtc(),
       supersedesInvitationId: supersedes as String?,
+      referenceId: readBusinessReference(json['referenceId'], 'INV'),
     );
   }
 }
