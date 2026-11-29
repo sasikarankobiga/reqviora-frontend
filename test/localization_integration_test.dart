@@ -58,4 +58,26 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('registration errors follow the selected language', (
+    tester,
+  ) async {
+    selectAppLocale(const Locale('en'));
+    await tester.pumpWidget(const ProviderScope(child: ReqvioraApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/register');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'Test Author');
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email is required'), findsOneWidget);
+
+    selectAppLocale(const Locale('ta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Test Author'), findsOneWidget);
+    expect(find.text('Email is required'), findsNothing);
+    expect(find.text('மின்னஞ்சல் அவசியம்'), findsOneWidget);
+  });
 }
