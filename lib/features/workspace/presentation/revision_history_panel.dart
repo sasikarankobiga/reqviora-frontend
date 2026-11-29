@@ -275,7 +275,8 @@ class _RevisionHistoryPanelState extends ConsumerState<RevisionHistoryPanel> {
               Card(
                 child: ListTile(
                   title: Text(
-                    '${item.approved ? "Approved" : "Draft"} v${item.version}',
+                    '${item.approved ? "Approved" : "Draft"} v${item.version}'
+                    '${item.referenceId == null ? '' : ' · ${item.referenceId}'}',
                   ),
                   subtitle: Text(item.timestamp.toLocal().toString()),
                   trailing: OutlinedButton(

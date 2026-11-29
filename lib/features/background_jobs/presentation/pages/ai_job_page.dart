@@ -293,7 +293,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                 ),
                 if (job != null) ...[
                   const Divider(height: 32),
-                  SelectableText('Job ID: ${job.id}'),
+                  SelectableText('Job ID: ${job.referenceId ?? job.id}'),
                   const SizedBox(height: 12),
                   Semantics(
                     liveRegion: true,

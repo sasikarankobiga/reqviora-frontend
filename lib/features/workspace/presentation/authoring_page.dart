@@ -4,6 +4,7 @@ import 'v4_blueprint_selection_panel.dart';
 import '../domain/v4_blueprint_history.dart';
 import 'dart:async';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/business_reference.dart';
 import '../../../core/config/app_config.dart';
 import '../../projects/data/project_members_repository.dart';
 import '../../projects/presentation/project_members_access.dart';
@@ -3569,7 +3570,10 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
 
     if (!mounted) return;
 
-    ref.read(downloadPortProvider).saveZip('reqviora-$exportId.zip', bytes);
+    final reference = readBusinessReference(metadata['referenceId'], 'EXP');
+    ref
+        .read(downloadPortProvider)
+        .saveZip('reqviora-${reference ?? exportId}.zip', bytes);
 
     setState(() {
       message = 'Official archive sent to browser download.';
@@ -3806,7 +3810,9 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Export: ${item['exportId']}'),
+                      Text(
+                        'Export: ${readBusinessReference(item['referenceId'], 'EXP') ?? item['exportId']}',
+                      ),
                       Text('Revision: ${item['approvedRevisionId']}'),
                       Text('Generator: ${item['generatorVersion']}'),
                       Text('Size: ${item['archiveBytes']} bytes'),

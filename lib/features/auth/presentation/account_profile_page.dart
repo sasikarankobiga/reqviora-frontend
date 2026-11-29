@@ -222,6 +222,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                                       ),
                                     ),
                                     Text(profile.email),
+                                    if (profile.referenceId
+                                        case final reference?)
+                                      SelectableText(reference),
                                   ],
                                 ),
                             error: (error, _) => Text(authErrorMessage(error)),

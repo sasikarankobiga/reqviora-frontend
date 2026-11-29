@@ -1,4 +1,5 @@
 import '../../../core/auth/auth_session.dart';
+import '../../../core/business_reference.dart';
 import '../../../core/network/api_client.dart';
 
 bool _validGuid(String value) =>
@@ -14,6 +15,7 @@ class HistoricalDesign {
     required this.timestamp,
     required this.approved,
     required this.blueprint,
+    this.referenceId,
   });
 
   final String id;
@@ -21,6 +23,7 @@ class HistoricalDesign {
   final DateTime timestamp;
   final bool approved;
   final Map<String, dynamic>? blueprint;
+  final String? referenceId;
 }
 
 /// Read-only access to historical server snapshots.
@@ -105,6 +108,7 @@ class RevisionHistoryRepository {
       timestamp: date,
       approved: approved,
       blueprint: blueprint,
+      referenceId: readBusinessReference(raw['referenceId'], 'VER'),
     );
   }
 

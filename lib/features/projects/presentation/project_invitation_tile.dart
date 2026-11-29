@@ -52,6 +52,7 @@ class ProjectInvitationTile extends StatelessWidget {
     child: ListTile(
       title: Text(invitation.recipientEmail),
       subtitle: Text(
+        '${invitation.referenceId == null ? '' : '${invitation.referenceId} · '}'
         '${_role(context)} · ${_status(context)} · '
         '${invitation.expiresAt.toLocal()}',
       ),

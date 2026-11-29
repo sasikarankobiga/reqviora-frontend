@@ -1,4 +1,5 @@
 import '../../../../core/auth/auth_session.dart';
+import '../../../../core/business_reference.dart';
 import '../../../../core/network/api_client.dart';
 
 enum AiJobState { queued, running, completed, failed }
@@ -25,12 +26,14 @@ class AiJobStatus {
     required this.state,
     this.ownerId,
     this.result,
+    this.referenceId,
   });
 
   final String id;
   final String? ownerId;
   final AiJobState state;
   final String? result;
+  final String? referenceId;
 
   bool get isTerminal =>
       state == AiJobState.completed || state == AiJobState.failed;
@@ -97,7 +100,11 @@ class AiJobRepository {
       throw const ApiException(502, 'Invalid AI job receipt.');
     }
 
-    return AiJobStatus(id: raw['id'] as String, state: AiJobState.queued);
+    return AiJobStatus(
+      id: raw['id'] as String,
+      state: AiJobState.queued,
+      referenceId: readBusinessReference(raw['referenceId'], 'AIJ'),
+    );
   }
 
   Future<AiJobStatus> getStatus(String jobId) async {
@@ -143,6 +150,7 @@ class AiJobRepository {
       ownerId: ownerId,
       state: state,
       result: state == AiJobState.completed ? result as String : null,
+      referenceId: readBusinessReference(raw['referenceId'], 'AIJ'),
     );
   }
 
