@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_validation.dart';
 import '../domain/auth_error_message.dart';
+import '../../privacy/presentation/policy_pages.dart';
 import '../../../l10n/language_settings.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
@@ -45,6 +46,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   String? errorMessage;
   String? successMessage;
   bool registrationComplete = false;
+  Locale? _formLocale;
+  bool _hasValidationErrors = false;
 
   @override
   void initState() {
@@ -57,6 +60,26 @@ class _AuthPageState extends ConsumerState<AuthPage> {
           'Registration completed. Check your email for a '
           'verification link before signing in.';
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    final previousLocale = _formLocale;
+    _formLocale = locale;
+    if (previousLocale == null ||
+        previousLocale == locale ||
+        !_hasValidationErrors) {
+      return;
+    }
+
+    // Wait for the form to rebuild with validators in the new locale.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _hasValidationErrors) {
+        _hasValidationErrors = !(formKey.currentState?.validate() ?? true);
+      }
+    });
   }
 
   @override
@@ -79,7 +102,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   Future<void> submitForm() async {
     if (isLoading || registrationComplete) return;
 
-    if (!(formKey.currentState?.validate() ?? false)) {
+    _hasValidationErrors = !(formKey.currentState?.validate() ?? false);
+    if (_hasValidationErrors) {
       return;
     }
 
@@ -673,6 +697,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: AppColors.muted),
             ),
+            const Center(child: PolicyCenterLink()),
           ],
         ),
       ),

@@ -9,6 +9,7 @@ import '../features/projects/presentation/project_invitation_response_page.dart'
 import '../features/billing/presentation/billing_page.dart';
 import '../features/builder/presentation/builder_page.dart';
 import '../features/prebuilder/presentation/prebuilder_pages.dart';
+import '../features/privacy/presentation/policy_pages.dart';
 
 import 'theme.dart';
 
@@ -102,7 +103,9 @@ final appRouter = GoRouter(
         state.matchedLocation == '/forgot-password' ||
         state.matchedLocation == '/reset-password' ||
         state.matchedLocation == '/verify-email' ||
-        state.matchedLocation == '/confirm-email-change';
+        state.matchedLocation == '/confirm-email-change' ||
+        state.fullPath == '/policies' ||
+        state.fullPath == '/policies/:policyId';
 
     if (!authSession.authenticated && !publicAuth) {
       return Uri(
@@ -127,6 +130,18 @@ final appRouter = GoRouter(
   },
 
   routes: [
+    GoRoute(
+      path: '/policies',
+      builder: (_, _) => const PolicyCenterPage(),
+      routes: [
+        GoRoute(
+          path: ':policyId',
+          builder:
+              (_, state) =>
+                  PolicyCenterPage(policyId: state.pathParameters['policyId']),
+        ),
+      ],
+    ),
     GoRoute(path: '/admin', builder: (_, _) => const AdminPage()),
 
     GoRoute(
