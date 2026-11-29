@@ -42,6 +42,11 @@ class _BillingPageState extends ConsumerState<BillingPage> {
 
   BillingRepository get _repository => ref.read(billingRepositoryProvider);
 
+  bool _isCurrent(int operation) =>
+      mounted &&
+      operation == _operation &&
+      _generation == authSession.generation;
+
   @override
   void initState() {
     super.initState();
@@ -113,16 +118,19 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final members = await ref
           .read(projectMembersRepositoryProvider)
           .getMembers(widget.projectId);
+      if (!_isCurrent(operation)) return;
       final actor = projectMemberActorId(authSession.token)?.toLowerCase();
       final pricing = await _repository.pricing(widget.projectId);
+      if (!_isCurrent(operation)) return;
       PaymentDetails? status;
       try {
         status = await _repository.status(widget.projectId);
       } on ApiException catch (failure) {
         if (failure.statusCode != 404) rethrow;
       }
+      if (!_isCurrent(operation)) return;
       final history = await _repository.history(widget.projectId);
-      if (!mounted || operation != _operation) return;
+      if (!_isCurrent(operation)) return;
       setState(() {
         _owner = members.any(
           (item) => item.isOwner && item.userId.toLowerCase() == actor,
@@ -159,27 +167,23 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   Future<void> _poll() async {
     if (_busy) return;
     final operation = ++_operation;
-    final generation = authSession.generation;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       for (var attempt = 0; attempt < 8; attempt++) {
+        if (!_isCurrent(operation)) return;
         final status = await _repository.status(widget.projectId);
-        if (!mounted ||
-            operation != _operation ||
-            generation != authSession.generation) {
-          return;
-        }
+        if (!_isCurrent(operation)) return;
         setState(() => _status = status);
-        if (status.status.terminal) break;
+        if (status.status.terminal || attempt == 7) break;
         await Future<void>.delayed(const Duration(seconds: 2));
       }
-      if (mounted && operation == _operation) {
-        final history = await _repository.history(widget.projectId);
-        setState(() => _history = history.items);
-      }
+      if (!_isCurrent(operation)) return;
+      final history = await _repository.history(widget.projectId);
+      if (!_isCurrent(operation)) return;
+      setState(() => _history = history.items);
     } catch (failure) {
       if (mounted && operation == _operation) {
         setState(() => _error = _message(failure));
