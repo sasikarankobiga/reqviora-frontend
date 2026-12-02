@@ -45,7 +45,9 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
       if(substep==0){setState((){substep=1;selectedScreen=0;});return;}
       if(substep==1){
         if(d.screens.any((s)=>s.features.isEmpty)){message('Add at least one feature to every screen.');return;}
-        c.change((){for(final screen in d.screens.where((s)=>!s.generated))seedStudioLayout(screen);});
+        c.change((){for(final screen in d.screens.where((s)=>!s.generated)) {
+          seedStudioLayout(screen);
+        }});
         setState(()=>substep=2);return;
       }
     }
@@ -70,7 +72,6 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
     return StudioShell(projectId:widget.projectId,title:'Builder  /  ${studioSteps[step-1]}',step:step,child:AnimatedBuilder(animation:c,builder:(context,_){
       if(c.loading||!c.loaded)return const Center(child:Padding(padding:EdgeInsets.all(66),child:CircularProgressIndicator()));
       if(step==2 && !c.draft.screenSuggestionsShown && c.draft.screens.isEmpty){WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)c.ensureSuggestedScreens();});}
-      final d=c.draft;
       Widget content=switch(step){
         1=>StudioIdentityPanel(controller:c),
         2=>Column(children:[_screens(c),if(substep!=2)...[const SizedBox(height:12),StudioAiPrompt(controller:c)]]),
@@ -177,11 +178,13 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
       ]))]);
     }
     if(d.screens.isEmpty)return studioCard(child:const Text('No screens selected. Go back to choose screens.'));
-    if(substep==2)return studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    if(substep==2) {
+      return studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       heading('Screens & Features Summary',subtitle:'Review your selected screens and confirmed features.'),
       const SizedBox(height:10),...d.screens.map((s)=>ListTile(title:Text(s.name),subtitle:Text(s.features.join(', ')),
         onTap:()=>c.change(()=>d.selectedScreenId=s.id))),
     ]));
+    }
     if(selectedScreen>=d.screens.length)selectedScreen=0;
     final s=d.screens[selectedScreen];
     final suggested=suggestFeaturesForDraft(d,s.name);

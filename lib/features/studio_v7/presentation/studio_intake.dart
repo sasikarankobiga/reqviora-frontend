@@ -28,7 +28,11 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage>{
  if(!mounted)return;c.change((){if(!c.draft.sourceNames.contains(file.name))c.draft.sourceNames.add(file.name);if(text!=null)c.draft.sourceTexts[file.name]=text.substring(0,text.length.clamp(0,50000).toInt());});
  setState(()=>notice=text==null?'PDF attached. Local PDF text extraction is unavailable; use Add extracted text before analysis.':'Document text extracted. Review or edit before analysis.');
  }catch(e){if(mounted)setState(()=>notice='Upload failed: $e');}finally{if(mounted)setState(()=>busy=false);}}
- Future<void> record()async{setState(()=>voiceBusy=true);try{if(recording){audio=await recorder.stop();if(mounted)setState((){recording=false;paused=false;});}else{await recorder.start();if(mounted)setState(()=>recording=true);else recorder.cancel();}}catch(e){if(mounted)setState((){notice='$e';recording=false;});}finally{if(mounted)setState(()=>voiceBusy=false);}}
+ Future<void> record()async{setState(()=>voiceBusy=true);try{if(recording){audio=await recorder.stop();if(mounted)setState((){recording=false;paused=false;});}else{await recorder.start();if(mounted) {
+   setState(()=>recording=true);
+ } else {
+   recorder.cancel();
+ }}}catch(e){if(mounted)setState((){notice='$e';recording=false;});}finally{if(mounted)setState(()=>voiceBusy=false);}}
  Future<void> dictate(StudioController c)async{
  if(dictating){dictation.stop();return;}
  if(!dictation.supported){setState(()=>notice='Browser speech recognition unavailable. Record audio and enter the transcript manually.');return;}
@@ -55,7 +59,11 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage>{
  saved=await c.save(ref.read(apiClientProvider));if(saved){progress.value=1;phase.value='Project context ready';await WidgetsBinding.instance.endOfFrame;}
  }catch(e){if(mounted)setState(()=>notice='Preparation failed: $e');}
  finally{if(mounted){Navigator.of(context,rootNavigator:true).pop();await dialog;if(mounted)setState(()=>busy=false);}progress.dispose();phase.dispose();}
- if(mounted&&saved)context.go('/projects/${widget.projectId}/studio/1');else if(mounted)setState(()=>notice='Unable to save project. Please retry.');
+ if(mounted&&saved) {
+   context.go('/projects/${widget.projectId}/studio/1');
+ } else if(mounted) {
+    setState(()=>notice='Unable to save project. Please retry.');
+  }
  }
  @override Widget build(BuildContext context){final c=studioFor(widget.projectId);return StudioShell(projectId:widget.projectId,title:'Idea & sources',child:AnimatedBuilder(animation:c,builder:(context,_){if(c.loading||!c.loaded)return const Center(child:CircularProgressIndicator());final d=c.draft;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Tell us about your idea',subtitle:'Use one or combine several input methods.'),const SizedBox(height:16),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Wrap(spacing:12,runSpacing:10,children:[for(final item in [('Type',Icons.keyboard_outlined),('Voice',Icons.mic_none),('Documents',Icons.upload_file_outlined)])ChoiceChip(avatar:Icon(item.$2,color:violet),label:Text(item.$1),selected:mode==item.$1,onSelected:(_)=>setState(()=>mode=item.$1))]),const Divider(height:28),
  if(mode=='Type')TextFormField(key:ValueKey('idea-${widget.projectId}'),initialValue:d.typedBrief??d.idea,maxLines:8,decoration:const InputDecoration(labelText:'Project brief',hintText:'Describe your requirements...'),onChanged:(v)=>c.change((){d.typedBrief=v;d.idea=v;})),

@@ -77,9 +77,12 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
     final d=widget.controller.draft;
     widget.controller.change((){
       final kind=item['kind'],title=item['title']??'';
-      if(kind=='screen'&&!d.screens.any((s)=>s.name==title)) d.screens.add(StudioScreen(id:widget.controller.newId(),name:title,features:[]));
-      else if(kind=='feature'&&d.screens.isNotEmpty){final selected=d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull??d.screens.first;if(!selected.features.contains(title)){selected.features.add(title);selected.generated=false;}}
-      else if(kind=='requirement')d.idea='${d.idea}\n$title'.trim();
+      if(kind=='screen'&&!d.screens.any((s)=>s.name==title)) {
+        d.screens.add(StudioScreen(id:widget.controller.newId(),name:title,features:[]));
+      } else if(kind=='feature'&&d.screens.isNotEmpty){final selected=d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull??d.screens.first;if(!selected.features.contains(title)){selected.features.add(title);selected.generated=false;}}
+      else if(kind=='requirement') {
+        d.idea='${d.idea}\n$title'.trim();
+      }
       item['status']='accepted';
     });
   }

@@ -123,7 +123,9 @@ class FrontendIdentity extends ChangeNotifier {
   }
   bool resetPassword(String email, String code, String password) {
     if (password.length < 8 || _resetEmail != email.trim().toLowerCase() ||
-        _resetCode != code.trim()) return false;
+        _resetCode != code.trim()) {
+      return false;
+    }
     final all = _accounts();
     final i = all.indexWhere((a) => a['email'] == _resetEmail);
     if (i < 0) return false;
