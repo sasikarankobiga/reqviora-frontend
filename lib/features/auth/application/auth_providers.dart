@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/auth_session_provider.dart';
 import '../../projects/application/projects_providers.dart';
@@ -16,4 +18,13 @@ final authenticatedProfileProvider = FutureProvider<AuthenticatedProfile>((
   ref.watch(authSessionGenerationProvider);
   final raw = await ref.watch(authRepositoryProvider).getProfile();
   return AuthenticatedProfile.fromJson(raw);
+});
+
+final authenticatedProfileImageProvider = FutureProvider.autoDispose<Uint8List?>((
+  ref,
+) async {
+  ref.watch(authSessionGenerationProvider);
+  final profile = await ref.watch(authenticatedProfileProvider.future);
+  if (profile.avatarUrl == null) return null;
+  return ref.watch(authRepositoryProvider).getProfileImage();
 });

@@ -8,6 +8,8 @@ import '../../../core/auth/auth_session.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_error_message.dart';
 import '../domain/auth_validation.dart';
+import '../data/profile_image_picker_stub.dart'
+    if (dart.library.html) '../data/profile_image_picker_web.dart';
 
 class AccountProfilePage extends ConsumerStatefulWidget {
   const AccountProfilePage({
@@ -86,6 +88,111 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
         setState(() => _busy = false);
       }
     }
+  }
+
+  Future<void> _changeProfile(
+    Future<bool> Function() action,
+  ) async {
+    if (_busy || !authSession.authenticated) return;
+    final generation = authSession.generation;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final changed = await action();
+      if (!mounted || generation != authSession.generation) return;
+      if (changed) {
+        ref.invalidate(authenticatedProfileImageProvider);
+        ref.invalidate(authenticatedProfileProvider);
+        await ref.read(authenticatedProfileProvider.future);
+        if (!mounted || generation != authSession.generation) return;
+        setState(() => _notice = 'Profile updated.');
+      }
+    } catch (error) {
+      if (mounted && generation == authSession.generation) {
+        setState(() => _error = authErrorMessage(error));
+      }
+    } finally {
+      if (mounted && generation == authSession.generation) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _editName(String currentName) async {
+    final generation = authSession.generation;
+    var name = currentName;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const LocalizedUiText('Edit display name'),
+        content: TextFormField(
+          key: const ValueKey('profile-edit-name'),
+          initialValue: currentName,
+          maxLength: 200,
+          onChanged: (value) => name = value,
+          decoration: const InputDecoration(labelText: 'Display name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const LocalizedUiText('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, name.trim()),
+            child: const LocalizedUiText('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null ||
+        generation != authSession.generation) return;
+    await _changeProfile(() async {
+      await ref.read(authRepositoryProvider).updateProfile(result);
+      return true;
+    });
+  }
+
+  Future<void> _uploadImage() async {
+    final generation = authSession.generation;
+    await _changeProfile(() async {
+      final selected = await pickProfileImage();
+      if (!mounted || selected == null ||
+          generation != authSession.generation) return false;
+      await ref.read(authRepositoryProvider).uploadProfileImage(
+        selected.name,
+        selected.bytes,
+      );
+      return true;
+    });
+  }
+
+  Future<void> _removeImage() async {
+    final generation = authSession.generation;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const LocalizedUiText('Remove profile image?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const LocalizedUiText('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const LocalizedUiText('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true ||
+        generation != authSession.generation) return;
+    await _changeProfile(() async {
+      await ref.read(authRepositoryProvider).deleteProfileImage();
+      return true;
+    });
   }
 
   Future<void> _submit() async {
@@ -215,6 +322,59 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                                 (profile) => Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    Center(
+                                      child: CircleAvatar(
+                                        radius: 38,
+                                        child: profile.avatarUrl == null
+                                            ? Text(profile.initials)
+                                            : ref.watch(
+                                                authenticatedProfileImageProvider,
+                                              ).when(
+                                                data: (bytes) => bytes == null
+                                                    ? Text(profile.initials)
+                                                    : ClipOval(
+                                                        child: Image.memory(
+                                                          bytes,
+                                                          width: 76,
+                                                          height: 76,
+                                                          fit: BoxFit.cover,
+                                                          errorBuilder: (_, _, _) =>
+                                                              Text(profile.initials),
+                                                        ),
+                                                      ),
+                                                error: (_, _) => Text(profile.initials),
+                                                loading: () =>
+                                                    const CircularProgressIndicator(),
+                                              ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          key: const ValueKey('profile-edit'),
+                                          onPressed: _busy ? null :
+                                              () => _editName(profile.displayName),
+                                          icon: const Icon(Icons.edit_outlined),
+                                          label: const LocalizedUiText('Edit profile'),
+                                        ),
+                                        OutlinedButton.icon(
+                                          key: const ValueKey('profile-upload'),
+                                          onPressed: _busy ? null : _uploadImage,
+                                          icon: const Icon(Icons.photo_camera_outlined),
+                                          label: const LocalizedUiText('Upload image'),
+                                        ),
+                                        if (profile.avatarUrl != null)
+                                          TextButton(
+                                            key: const ValueKey('profile-remove-image'),
+                                            onPressed: _busy ? null : _removeImage,
+                                            child: const LocalizedUiText('Remove image'),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
                                     Text(
                                       profile.displayName,
                                       key: const ValueKey(
