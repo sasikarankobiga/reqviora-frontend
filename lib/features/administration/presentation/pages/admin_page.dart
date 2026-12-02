@@ -7,8 +7,8 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../data/repositories/admin_repository.dart';
+import '../../../studio_v7/presentation/studio_ui.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../l10n/language_settings.dart';
 
 class AdminPage extends ConsumerStatefulWidget {
   const AdminPage({super.key});
@@ -229,116 +229,58 @@ class _AdminPageState extends ConsumerState<AdminPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.adminTitle),
-        actions: [
-          IconButton(
-            tooltip: uiText(context, 'MCP grants', 'MCP அனுமதிகள்'),
-            onPressed: () => context.go('/admin/mcp-grants'),
-            icon: const Icon(Icons.key_outlined),
-          ),
-          IconButton(
-            tooltip: uiText(
-              context,
-              'Export diagnostics',
-              'ஏற்றுமதி கண்டறிதல்',
-            ),
-            onPressed: () => context.go('/admin/export-diagnostics'),
-            icon: const Icon(Icons.analytics_outlined),
-          ),
-          TextButton(
-            onPressed: () => context.go('/projects'),
-            child: Text(l10n.workspace),
-          ),
+    final canRead = !isLocalDemo && authSession.authenticated;
+    final links = <(String, IconData, String)>[
+      ('MCP grants', Icons.key_outlined, '/admin/mcp-grants'),
+      ('Export diagnostics', Icons.inventory_2_outlined, '/admin/export-diagnostics'),
+      ('Validation health', Icons.fact_check_outlined, '/administration/validation-health'),
+      ('AI job queue', Icons.hourglass_top_outlined, '/administration/ai-queue'),
+      ('Platform & incidents', Icons.settings_suggest_outlined, '/administration/settings-incidents'),
+      ('Admin account', Icons.manage_accounts_outlined, '/administration/profile-sessions'),
+      ('Billing oversight', Icons.receipt_long_outlined, '/administration/billing'),
+    ];
+    Widget panel() => ListView(padding: const EdgeInsets.all(23), children: [
+      Row(children:[studioTag('ADMINISTRATION',icon:Icons.admin_panel_settings_outlined),const Spacer(),studioTag('Backend authorized · MFA per read',tint:const Color(0xFF9E6A23))]),
+      const SizedBox(height:13),
+      heading(_authorized?_section.label:'Secure admin access',subtitle:'Operational metadata only. No project ideas, documents, blueprints or user secrets are displayed.'),
+      const SizedBox(height:18),
+      if(!canRead) studioCard(child:Row(children:[Icon(Icons.lock_outline,color:muted),SizedBox(width:10),Expanded(child:Text(l10n.adminRequiresAuthentication))]))
+      else ...[
+        if(_section.searchable)Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:_search,maxLength:120,enabled:!_busy,decoration:const InputDecoration(labelText:'Search allowlisted metadata',prefixIcon:Icon(Icons.search)))),
+        if(_section==AdminSection.audit)Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:_status,enabled:!_busy,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'HTTP status filter (optional)'))),
+        studioCard(color:const Color(0xFFFAF9FF),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Verify each admin data request',style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:ink)),
+          const SizedBox(height:5),const Text('A fresh six-digit authenticator code is required by the backend for every protected read.',style:TextStyle(fontSize:12,color:muted)),
+          const SizedBox(height:13),
+          TextField(controller:_code,enabled:!_busy,obscureText:true,autocorrect:false,enableSuggestions:false,keyboardType:TextInputType.number,maxLength:6,decoration:const InputDecoration(labelText:'Authenticator code',prefixIcon:Icon(Icons.shield_outlined)),onSubmitted:(_)=>_load(1)),
+          const SizedBox(height:9),FilledButton.icon(onPressed:_busy?null:()=>_load(1),icon:const Icon(Icons.verified_user_outlined),label:Text(_authorized?'Refresh protected data':'Verify admin access')),
+        ])),
+        if(_busy)const Padding(padding:EdgeInsets.all(16),child:LinearProgressIndicator()),
+        if(_error!=null)Padding(padding:const EdgeInsets.only(top:13),child:studioCard(color:const Color(0xFFFFF5F4),child:Text(_error!,style:const TextStyle(color:Color(0xFFB54740),fontSize:12)))),
+        if(_authorized&&!_busy)...[
+          const SizedBox(height:16),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[const Icon(Icons.analytics_outlined,color:violet),const SizedBox(width:9),Expanded(child:Text(_section.label,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16))),studioTag('Read-only metrics')]),
+            const Divider(height:24,color:border),
+            _result==null?const Text('Choose a section and enter a new authenticator code to read its data.',style:TextStyle(color:muted)):_data(),
+          ])),
         ],
-      ),
-      body: SafeArea(
-        child:
-            isLocalDemo || !authSession.authenticated
-                ? Center(child: Text(l10n.adminRequiresAuthentication))
-                : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1000),
-                    child: ListView(
-                      padding: const EdgeInsets.all(20),
-                      children: [
-                        Text(
-                          _authorized ? _section.label : l10n.verifyAdminAccess,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        Text(l10n.adminMetadataDescription),
-                        const SizedBox(height: 16),
-                        if (_authorized)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final section in AdminSection.values)
-                                ChoiceChip(
-                                  label: Text(section.label),
-                                  selected: section == _section,
-                                  onSelected:
-                                      _busy ? null : (_) => _select(section),
-                                ),
-                            ],
-                          ),
-                        const SizedBox(height: 16),
-                        if (_section.searchable)
-                          TextField(
-                            controller: _search,
-                            maxLength: 120,
-                            enabled: !_busy,
-                            decoration: InputDecoration(
-                              labelText: 'Search metadata',
-                            ),
-                          ),
-                        if (_section == AdminSection.audit)
-                          TextField(
-                            controller: _status,
-                            enabled: !_busy,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'HTTP status (optional)',
-                            ),
-                          ),
-                        TextField(
-                          controller: _code,
-                          enabled: !_busy,
-                          obscureText: true,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          decoration: InputDecoration(
-                            labelText: l10n.authenticatorCode,
-                          ),
-                          onSubmitted: (_) => _load(1),
-                        ),
-                        FilledButton(
-                          onPressed: _busy ? null : () => _load(1),
-                          child: Text(
-                            _authorized ? l10n.loadRefresh : l10n.verifyAccess,
-                          ),
-                        ),
-                        if (_busy) const LinearProgressIndicator(),
-                        if (_error != null)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 12),
-                        if (!_busy && _authorized) _data(),
-                      ],
-                    ),
-                  ),
-                ),
-      ),
-    );
+      ],
+      const SizedBox(height:26),const Text('Only the server can grant admin roles, audit access and change platform settings.',style:TextStyle(color:muted,fontSize:11)),
+    ]);
+    Widget nav()=>Container(width:265,color:Colors.white,padding:const EdgeInsets.fromLTRB(15,22,15,14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[const Icon(Icons.layers_rounded,color:violet,size:30),const SizedBox(width:8),const Text('reqviora',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:ink))]),
+      const SizedBox(height:9),studioTag('ADMIN CONTROL CENTER'),const SizedBox(height:20),
+      Expanded(child:ListView(children:[
+        const Padding(padding:EdgeInsets.all(8),child:Text('OPERATIONS',style:TextStyle(fontSize:10,color:muted,letterSpacing:1.3,fontWeight:FontWeight.w800))),
+        for(final section in AdminSection.values)Padding(padding:const EdgeInsets.only(bottom:4),child:ListTile(
+          dense:true,selected:section==_section,selectedTileColor:const Color(0xFFF2EDFF),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(11)),leading:Icon(switch(section){AdminSection.overview=>Icons.grid_view_rounded,AdminSection.users=>Icons.people_outline,AdminSection.roles=>Icons.badge_outlined,AdminSection.projects=>Icons.folder_outlined,AdminSection.audit=>Icons.history_rounded,AdminSection.login=>Icons.security_outlined,AdminSection.report=>Icons.analytics_outlined,AdminSection.health=>Icons.monitor_heart_outlined},color:section==_section?violet:muted,size:18),title:Text(section.label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),onTap:_authorized?()=>_select(section):null,
+        )),
+        const SizedBox(height:10),const Divider(color:border),
+        const Padding(padding:EdgeInsets.all(8),child:Text('SPECIALIST MODULES',style:TextStyle(fontSize:10,color:muted,letterSpacing:1.3,fontWeight:FontWeight.w800))),
+        for(final link in links)ListTile(dense:true,leading:Icon(link.$2,color:muted,size:18),title:Text(link.$1,style:const TextStyle(fontSize:12)),onTap:_authorized?()=>context.go(link.$3):null),
+      ])),
+      OutlinedButton.icon(onPressed:()=>context.go('/projects'),icon:const Icon(Icons.arrow_back),label:const Text('Return to workspace')),
+    ]));
+    return Scaffold(backgroundColor:canvas,appBar:MediaQuery.sizeOf(context).width>=1020?null:AppBar(title:Text(l10n.adminTitle),actions:[IconButton(onPressed:()=>context.go('/projects'),icon:const Icon(Icons.home_outlined))]),drawer:MediaQuery.sizeOf(context).width>=1020?null:Drawer(width:265,child:nav()),body:SafeArea(child:Row(children:[if(MediaQuery.sizeOf(context).width>=1020)nav(),Expanded(child:panel())])));
   }
 }

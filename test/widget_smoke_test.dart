@@ -22,7 +22,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('REQVIORA'), findsOneWidget);
-    expect(find.text('Your design workspace'), findsOneWidget);
+    expect(find.text('Plan, design and organize your product ideas with REQVIORA.'), findsOneWidget);
+    expect(find.text('Your next big idea starts here'), findsOneWidget);
     expect(find.text('Create project'), findsWidgets);
   });
 }

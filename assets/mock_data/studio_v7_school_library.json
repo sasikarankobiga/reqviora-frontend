@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "studio-v7.1",
+  "name": "School Library Portal",
+  "category": "Education",
+  "target": "Mobile",
+  "webStack": "Default (recommended)",
+  "purpose": "UI/UX Design",
+  "audience": "Students and librarians",
+  "idea": "Allow students to explore and request books, with librarian review",
+  "componentPack": "Aurora",
+  "screens": [
+    {
+      "id": "sc-1",
+      "name": "Welcome",
+      "features": [
+        "Quick links",
+        "Primary action"
+      ]
+    },
+    {
+      "id": "sc-2",
+      "name": "Sign in",
+      "features": [
+        "Email field",
+        "Password field",
+        "Validation"
+      ]
+    },
+    {
+      "id": "sc-3",
+      "name": "Student dashboard",
+      "features": [
+        "Search books",
+        "Library cards",
+        "Borrowed books"
+      ]
+    }
+  ],
+  "notes": "Demo fixture only, not a real user project or approved export."
+}
