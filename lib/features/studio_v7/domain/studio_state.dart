@@ -11,6 +11,13 @@ export 'studio_models.dart';
 
 class StudioController extends ChangeNotifier {
   StudioController(this.projectId);
+
+  final int _sessionGeneration = authSession.generation;
+  final String _storageScope = frontendIdentity.storageScope;
+
+  bool get _sessionCurrent =>
+      authSession.generation == _sessionGeneration &&
+      (!isLocalDemo || frontendIdentity.storageScope == _storageScope);
   final String projectId;
   StudioDraft draft = StudioDraft();
   bool loading = false;
@@ -27,7 +34,7 @@ class StudioController extends ChangeNotifier {
   bool get canRedo => _redoStack.isNotEmpty && !draft.approved;
 
   void _persistLocal() {
-    if (!isLocalDemo) return;
+    if (!isLocalDemo || !_sessionCurrent) return;
     try {
       demoWrite('studio:${frontendIdentity.storageScope}:$projectId', jsonEncode(draft.toJson()));
       serverSaved = true;
@@ -39,21 +46,21 @@ class StudioController extends ChangeNotifier {
   }
 
   void undo() {
-    if (!canUndo) return;
+    if (!_sessionCurrent || !canUndo) return;
     _redoStack.add(jsonEncode(draft.toJson()));
     draft = StudioDraft.fromJson(Map<String,dynamic>.from(jsonDecode(_undoStack.removeLast()) as Map));
     localRevision++; serverSaved = false; _persistLocal(); notifyListeners();
   }
 
   void redo() {
-    if (!canRedo) return;
+    if (!_sessionCurrent || !canRedo) return;
     _undoStack.add(jsonEncode(draft.toJson()));
     draft = StudioDraft.fromJson(Map<String,dynamic>.from(jsonDecode(_redoStack.removeLast()) as Map));
     localRevision++; serverSaved = false; _persistLocal(); notifyListeners();
   }
 
   bool restoreSnapshot(int index) {
-    if (draft.approved || index < 0 || index >= draft.revisions.length) return false;
+    if (!_sessionCurrent || draft.approved || index < 0 || index >= draft.revisions.length) return false;
     final raw = draft.revisions[index]['data'];
     if (raw is! String) return false;
     try {
@@ -69,7 +76,7 @@ class StudioController extends ChangeNotifier {
   }
 
   void change(VoidCallback operation) {
-    if (draft.approved) return;
+    if (!_sessionCurrent || draft.approved) return;
     final before = jsonEncode(draft.toJson());
     operation();
     final after = jsonEncode(draft.toJson());
@@ -95,7 +102,7 @@ class StudioController extends ChangeNotifier {
   String newId() => 'sc-${DateTime.now().microsecondsSinceEpoch}-${draft.screens.length}';
 
   Future<void> load(ApiClient api) async {
-    if (loaded || loading) return;
+    if (!_sessionCurrent || loaded || loading) return;
     loading = true;
     notifyListeners();
     if (isLocalDemo) {
@@ -129,6 +136,7 @@ class StudioController extends ChangeNotifier {
           if (rawDraft['studioV7'] is Map) draft = StudioDraft.fromJson(Map<String, dynamic>.from(rawDraft['studioV7'] as Map));
         }
       } on ApiException catch(e) {if (e.statusCode != 404) rethrow;}
+      if (!_sessionCurrent) return;
       final project = await api.get('/api/projects/$projectId');
       if (project is Map && draft.name == 'Untitled project') {
         draft.name = '${project['name'] ?? draft.name}';
@@ -148,7 +156,7 @@ class StudioController extends ChangeNotifier {
   }
 
   Future<bool> save(ApiClient api) async {
-    if (saving || draft.approved) return false;
+    if (!_sessionCurrent || saving || draft.approved) return false;
     saving = true;
     error = null;
     notifyListeners();
@@ -192,7 +200,7 @@ class StudioController extends ChangeNotifier {
 
   /// Local snapshot only. This is NOT server-side project approval.
   void snapshot() {
-    if (draft.approved) return;
+    if (!_sessionCurrent || draft.approved) return;
     final json = jsonEncode({...draft.toJson(), 'revisions': []});
     change(() {
       draft.revision += 1;
@@ -203,6 +211,17 @@ class StudioController extends ChangeNotifier {
 }
 
 final Map<String, StudioController> _controllers = {};
-StudioController studioFor(String projectId) => _controllers.putIfAbsent(
+
+int _controllerGeneration = authSession.generation;
+
+void _clearPreviousSessionControllers() {
+  if (_controllerGeneration == authSession.generation) return;
+  _controllers.clear();
+  _controllerGeneration = authSession.generation;
+}
+StudioController studioFor(String projectId) {
+  _clearPreviousSessionControllers();
+  return _controllers.putIfAbsent(
   '${authSession.generation}/$projectId', () => StudioController(projectId),
 );
+}
