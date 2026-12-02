@@ -108,7 +108,7 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
         ref.invalidate(authenticatedProfileProvider);
         await ref.read(authenticatedProfileProvider.future);
         if (!mounted || generation != authSession.generation) return;
-        setState(() => _notice = 'Profile updated.');
+        setState(() => _notice = uiText(context, 'Profile updated.', 'சுயவிவரம் புதுப்பிக்கப்பட்டது.'));
       }
     } catch (error) {
       if (mounted && generation == authSession.generation) {
@@ -133,7 +133,7 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
           initialValue: currentName,
           maxLength: 200,
           onChanged: (value) => name = value,
-          decoration: const InputDecoration(labelText: 'Display name'),
+          decoration: InputDecoration(labelText: uiText(context, 'Display name', 'காட்சிப் பெயர்')),
         ),
         actions: [
           TextButton(
@@ -148,7 +148,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
       ),
     );
     if (!mounted || result == null ||
-        generation != authSession.generation) return;
+        generation != authSession.generation) {
+      return;
+    }
     await _changeProfile(() async {
       await ref.read(authRepositoryProvider).updateProfile(result);
       return true;
@@ -160,7 +162,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
     await _changeProfile(() async {
       final selected = await pickProfileImage();
       if (!mounted || selected == null ||
-          generation != authSession.generation) return false;
+          generation != authSession.generation) {
+        return false;
+      }
       await ref.read(authRepositoryProvider).uploadProfileImage(
         selected.name,
         selected.bytes,
@@ -188,7 +192,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
       ),
     );
     if (!mounted || confirmed != true ||
-        generation != authSession.generation) return;
+        generation != authSession.generation) {
+      return;
+    }
     await _changeProfile(() async {
       await ref.read(authRepositoryProvider).deleteProfileImage();
       return true;

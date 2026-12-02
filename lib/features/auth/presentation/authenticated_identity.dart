@@ -28,18 +28,20 @@ class AuthenticatedAvatar extends ConsumerWidget {
       maxLines: 1,
       style: TextStyle(fontSize: radius * .72, fontWeight: FontWeight.w800),
     );
-    final url = profile?.avatarUrl;
+    final image = profile?.avatarUrl == null
+        ? null
+        : ref.watch(authenticatedProfileImageProvider).asData?.value;
 
     return CircleAvatar(
       radius: radius,
       backgroundColor: const Color(0xFFE8DFFF),
       foregroundColor: const Color(0xFF5B3CC4),
       child:
-          url == null
+          image == null
               ? fallback
               : ClipOval(
-                child: Image.network(
-                  url,
+                child: Image.memory(
+                  image,
                   width: radius * 2,
                   height: radius * 2,
                   fit: BoxFit.cover,
