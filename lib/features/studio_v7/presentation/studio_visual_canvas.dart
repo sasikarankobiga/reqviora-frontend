@@ -35,7 +35,11 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
   bool pan=false;
   double zoom=0.65;
   @override void initState(){super.initState();transform.value=Matrix4.diagonal3Values(zoom,zoom,1);
-    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&widget.controller.draft.screens.any((s)=>!s.generated))widget.controller.change((){for(final s in widget.controller.draft.screens.where((s)=>!s.generated))seedStudioLayout(s);});});
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&widget.controller.draft.screens.any((s)=>!s.generated)) {
+      widget.controller.change((){for(final s in widget.controller.draft.screens.where((s)=>!s.generated)) {
+      seedStudioLayout(s);
+    }});
+    }});
   }
   @override void dispose(){transform.dispose();super.dispose();}
   StudioDraft get d=>widget.controller.draft;
@@ -48,7 +52,9 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     if(source==target.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a different destination screen.')));return;}
     final c=widget.controller;
     c.change((){final existing=d.rules.where((r)=>r.screenId==source&&r.source==component&&r.action=='Navigate').firstOrNull;
-      if(existing!=null){existing.target=target.id;d.rules.removeWhere((r)=>r!=existing&&r.screenId==source&&r.source==component&&r.action=='Navigate');}else d.rules.add(StudioRule(screenId:source!,source:component!,target:target.id));});
+      if(existing!=null){existing.target=target.id;d.rules.removeWhere((r)=>r!=existing&&r.screenId==source&&r.source==component&&r.action=='Navigate');}else {
+        d.rules.add(StudioRule(screenId:source!,source:component!,target:target.id));
+      }});
     setState((){source=null;component=null;});
   }
   void selectScreen(int i){if(widget.navigation&&component!=null){connect(d.screens[i]);return;}widget.onScreen?.call(i);widget.controller.change(()=>d.selectedScreenId=d.screens[i].id);setState(()=>source=d.screens[i].id);}
@@ -88,11 +94,15 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
 }
 class _LinkPainter extends CustomPainter{
   _LinkPainter(this.positions,this.rules,this.w,this.h,this.anchors);final Map<String,Offset> positions,anchors;final List<StudioRule> rules;final double w,h;
-  @override void paint(Canvas c,Size size){final dots=Paint()..color=const Color(0xFFDCD7E8);for(double x=0;x<size.width;x+=25){for(double y=0;y<size.height;y+=25)c.drawCircle(Offset(x,y),.8,dots);}final p=Paint()..color=violet..strokeWidth=2.5..style=PaintingStyle.stroke;for(final r in rules){final a=positions[r.screenId]!+(anchors['${r.screenId}|${r.source}']??Offset(w,h*.6)),b=positions[r.target]!+Offset(0,h*.5);final mid=(a.dx+b.dx)/2;c.drawPath(Path()..moveTo(a.dx,a.dy)..cubicTo(mid,a.dy,mid,b.dy,b.dx,b.dy),p);c.drawPath(Path()..moveTo(b.dx-10,b.dy-6)..lineTo(b.dx,b.dy)..lineTo(b.dx-10,b.dy+6),p);}}
+  @override void paint(Canvas c,Size size){final dots=Paint()..color=const Color(0xFFDCD7E8);for(double x=0;x<size.width;x+=25){for(double y=0;y<size.height;y+=25) {
+    c.drawCircle(Offset(x,y),.8,dots);
+  }}final p=Paint()..color=violet..strokeWidth=2.5..style=PaintingStyle.stroke;for(final r in rules){final a=positions[r.screenId]!+(anchors['${r.screenId}|${r.source}']??Offset(w,h*.6)),b=positions[r.target]!+Offset(0,h*.5);final mid=(a.dx+b.dx)/2;c.drawPath(Path()..moveTo(a.dx,a.dy)..cubicTo(mid,a.dy,mid,b.dy,b.dx,b.dy),p);c.drawPath(Path()..moveTo(b.dx-10,b.dy-6)..lineTo(b.dx,b.dy)..lineTo(b.dx-10,b.dy+6),p);}}
   @override bool shouldRepaint(covariant _LinkPainter old)=>true;
 }
 class _MiniMap extends CustomPainter{
   _MiniMap(this.positions,this.w,this.h,this.fw,this.fh);final Map<String,Offset> positions;final double w,h,fw,fh;
-  @override void paint(Canvas c,Size size){final p=Paint()..color=violet.withValues(alpha:.45);for(final o in positions.values)c.drawRect(Rect.fromLTWH(o.dx/w*size.width,o.dy/h*size.height,fw/w*size.width,fh/h*size.height),p);}
+  @override void paint(Canvas c,Size size){final p=Paint()..color=violet.withValues(alpha:.45);for(final o in positions.values) {
+    c.drawRect(Rect.fromLTWH(o.dx/w*size.width,o.dy/h*size.height,fw/w*size.width,fh/h*size.height),p);
+  }}
   @override bool shouldRepaint(covariant _MiniMap old)=>true;
 }

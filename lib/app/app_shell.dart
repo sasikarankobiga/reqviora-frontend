@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../core/auth/auth_session.dart';
 import '../core/config/app_config.dart';
 import '../core/frontend_identity/frontend_identity.dart';
-import '../core/network/backend_connection.dart';
 import '../features/auth/application/auth_providers.dart';
 import '../features/auth/presentation/authenticated_identity.dart';
 import '../features/privacy/presentation/policy_pages.dart';

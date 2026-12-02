@@ -66,9 +66,11 @@ class AuthenticatedName extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (isLocalDemo) return AnimatedBuilder(animation: frontendIdentity,
+    if (isLocalDemo) {
+      return AnimatedBuilder(animation: frontendIdentity,
       builder: (_, _) => Text(frontendIdentity.displayName, maxLines: 1,
         overflow: TextOverflow.ellipsis));
+    }
     if (!authSession.authenticated) return Text(fallback);
     final profile = ref.watch(authenticatedProfileProvider);
     return Text(

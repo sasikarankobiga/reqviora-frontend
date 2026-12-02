@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/studio_v7/domain/studio_state.dart';
-import '../lib/features/studio_v7/domain/studio_quality.dart';
-import '../lib/features/studio_v7/data/studio_export.dart';
+import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
+import 'package:reqviora_frontend/features/studio_v7/domain/studio_quality.dart';
+import 'package:reqviora_frontend/features/studio_v7/data/studio_export.dart';
 
 void main() {
   test('quality checker detects missing information and low contrast', () {

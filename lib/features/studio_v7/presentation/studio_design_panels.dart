@@ -15,8 +15,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         Text('${screen.elements.length} ELEMENTS · DRAG TO REORDER',style:const TextStyle(color:muted,fontSize:10,letterSpacing:.7,fontWeight:FontWeight.w700)),
         const SizedBox(height:7),
         ReorderableListView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
-          onReorder:(oldIndex,newIndex) {
-            if(oldIndex<newIndex)newIndex--;
+          onReorderItem:(oldIndex,newIndex) {
             final element=screen.elements[oldIndex];
             if(propertiesOf(screen,element)['locked']==true)return;
             edit(() {final moved=screen.elements.removeAt(oldIndex);screen.elements.insert(newIndex,moved);});

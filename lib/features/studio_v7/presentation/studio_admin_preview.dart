@@ -143,10 +143,12 @@ class _StudioAdminPreviewPageState extends State<StudioAdminPreviewPage> {
             ]),
           )),
         );
-        if (wide) return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (wide) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 248, child: SingleChildScrollView(child: nav)),
           Expanded(child: content),
         ]);
+        }
         return Column(children: [
           SizedBox(height: 130, child: ListView(scrollDirection: Axis.horizontal, children: [
             for (int i = 0; i < _sections.length; i++)

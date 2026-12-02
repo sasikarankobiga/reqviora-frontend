@@ -72,10 +72,10 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
         const Divider(height:24),
         Row(children:[const Expanded(child:Text('Project image library',style:TextStyle(fontSize:13,fontWeight:FontWeight.w800))),
           OutlinedButton.icon(onPressed:d.assets.length>=8?null:()async{
-            try{final data=await pickStudioLogo();if(data==null||!mounted)return;
+            try{final data=await pickStudioLogo();if(data==null||!context.mounted)return;
               final title=await editText(context,title:'Name asset',initial:'Image ${d.assets.length+1}');
               if(title!=null)c.change(()=>d.assets.add({'name':title,'data':data}));
-            }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
+            }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
           },icon:const Icon(Icons.add_photo_alternate_outlined),label:const Text('Add image'))]),
         const SizedBox(height:9),
         Wrap(spacing:10,runSpacing:10,children:[for(final asset in List<Map<String,String>>.of(d.assets))

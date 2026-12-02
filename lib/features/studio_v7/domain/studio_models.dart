@@ -187,9 +187,11 @@ class StudioDraft {
     m.category = '${json['category'] ?? m.category}';
     m.target = '${json['target'] ?? m.target}';
     m.targets.clear();
-    if(json['targets'] is List) m.targets.addAll(
+    if(json['targets'] is List) {
+      m.targets.addAll(
       (json['targets'] as List).map((v) => '$v')
         .where((v) => ['Mobile','Web','Desktop'].contains(v)));
+    }
     if(m.targets.isEmpty) m.targets.add(m.target);
     m.webStack = '${json['webStack'] ?? m.webStack}';
     m.audience = '${json['audience'] ?? ''}';

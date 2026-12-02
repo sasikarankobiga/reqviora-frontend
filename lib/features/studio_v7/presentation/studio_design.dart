@@ -27,9 +27,13 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
   void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted) _generateMissing();});}
   void _generateMissing(){
     final d=widget.controller.draft;
-    if(d.screens.any((s)=>!s.generated))widget.controller.change(() {
-      for(final screen in d.screens.where((s)=>!s.generated))_generate(screen);
+    if(d.screens.any((s)=>!s.generated)) {
+      widget.controller.change(() {
+      for(final screen in d.screens.where((s)=>!s.generated)) {
+        _generate(screen);
+      }
     });
+    }
   }
   void _generate(StudioScreen screen)=>seedStudioLayout(screen);
   final simulation=StudioBehaviorPreview();
@@ -162,7 +166,11 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
         OutlinedButton.icon(onPressed:()async{
           final ok=await confirmAction(context,'Rebuild all layouts?',
             'This replaces existing layer arrangements with suggested ones. Create a snapshot first to preserve your current design.');
-          if(ok)edit((){for(final screen in d.screens)_generate(screen);});
+          if(ok) {
+            edit((){for(final screen in d.screens) {
+            _generate(screen);
+          }});
+          }
         },icon:const Icon(Icons.auto_fix_high_outlined,size:17),label:const Text('Rebuild layout')),
       ])),const SizedBox(height:12),
       LayoutBuilder(builder:(context,size){
