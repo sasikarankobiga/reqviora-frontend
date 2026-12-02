@@ -1,0 +1,208 @@
+import 'package:flutter/foundation.dart';
+import '../../../core/auth/auth_session.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/demo/demo_storage.dart';
+import '../../../core/frontend_identity/frontend_identity.dart';
+import '../../projects/data/demo_projects_repository.dart';
+import 'dart:convert';
+import 'studio_models.dart';
+export 'studio_models.dart';
+
+class StudioController extends ChangeNotifier {
+  StudioController(this.projectId);
+  final String projectId;
+  StudioDraft draft = StudioDraft();
+  bool loading = false;
+  bool loaded = false;
+  bool saving = false;
+  bool serverSaved = false;
+  String? error;
+  String? token;
+  Map<String, dynamic> rawDraft = {};
+  int localRevision = 0;
+  final List<String> _undoStack = [];
+  final List<String> _redoStack = [];
+  bool get canUndo => _undoStack.isNotEmpty && !draft.approved;
+  bool get canRedo => _redoStack.isNotEmpty && !draft.approved;
+
+  void _persistLocal() {
+    if (!isLocalDemo) return;
+    try {
+      demoWrite('studio:${frontendIdentity.storageScope}:$projectId', jsonEncode(draft.toJson()));
+      serverSaved = true;
+      error = null;
+    } catch (_) {
+      serverSaved = false;
+      error = 'Browser storage is unavailable. Export a draft ZIP for backup.';
+    }
+  }
+
+  void undo() {
+    if (!canUndo) return;
+    _redoStack.add(jsonEncode(draft.toJson()));
+    draft = StudioDraft.fromJson(Map<String,dynamic>.from(jsonDecode(_undoStack.removeLast()) as Map));
+    localRevision++; serverSaved = false; _persistLocal(); notifyListeners();
+  }
+
+  void redo() {
+    if (!canRedo) return;
+    _undoStack.add(jsonEncode(draft.toJson()));
+    draft = StudioDraft.fromJson(Map<String,dynamic>.from(jsonDecode(_redoStack.removeLast()) as Map));
+    localRevision++; serverSaved = false; _persistLocal(); notifyListeners();
+  }
+
+  bool restoreSnapshot(int index) {
+    if (draft.approved || index < 0 || index >= draft.revisions.length) return false;
+    final raw = draft.revisions[index]['data'];
+    if (raw is! String) return false;
+    try {
+      final parsed = StudioDraft.fromJson(Map<String,dynamic>.from(jsonDecode(raw) as Map));
+      final history = List<Map<String,dynamic>>.from(draft.revisions);
+      change(() {
+        draft = parsed;
+        draft.revisions.addAll(history);
+        if (draft.revisions.length > 20) draft.revisions.removeRange(0, draft.revisions.length - 20);
+      });
+      return true;
+    } catch (_) { return false; }
+  }
+
+  void change(VoidCallback operation) {
+    if (draft.approved) return;
+    final before = jsonEncode(draft.toJson());
+    operation();
+    final after = jsonEncode(draft.toJson());
+    if (after == before) return;
+    _undoStack.add(before);
+    if (_undoStack.length > 30) _undoStack.removeAt(0);
+    _redoStack.clear();
+    localRevision++;
+    serverSaved = false;
+    _persistLocal();
+    notifyListeners();
+  }
+
+  void seed({required String name, required String category, required String target, required String webStack}) {
+    change(() {draft.name = name; draft.category = category; draft.target = target; draft.targets..clear()..add(target); draft.webStack = webStack;});
+  }
+
+  void ensureSuggestedScreens() {
+    if(draft.screenSuggestionsShown) return;
+    change(()=>draft.screenSuggestionsShown=true);
+  }
+
+  String newId() => 'sc-${DateTime.now().microsecondsSinceEpoch}-${draft.screens.length}';
+
+  Future<void> load(ApiClient api) async {
+    if (loaded || loading) return;
+    loading = true;
+    notifyListeners();
+    if (isLocalDemo) {
+      try {
+        final record = DemoProjectsRepository().lookup(projectId);
+        if (record != null) {
+          draft.name = '${record['name'] ?? draft.name}';
+          draft.category = '${record['industry'] ?? draft.category}';
+          final target = '${record['primaryPlatform'] ?? 'mobile'}'.toLowerCase();
+          draft.target = target == 'web' ? 'Web' : target == 'desktop' ? 'Desktop' : 'Mobile';
+          draft.targets..clear()..add(draft.target);
+          draft.idea = '${record['description'] ?? ''}';
+        }
+        final saved = demoRead('studio:${frontendIdentity.storageScope}:$projectId');
+        if (saved != null) draft = StudioDraft.fromJson(Map<String, dynamic>.from(jsonDecode(saved) as Map));
+        serverSaved = true;
+      } catch (_) {
+        error = 'This project could not be loaded from local browser storage.';
+      } finally {
+        loaded = true; loading = false; notifyListeners();
+      }
+      return;
+    }
+    try {
+      try {
+        final response = await api.get('/api/projects/$projectId/drafts/current');
+        if (response is Map) {
+          final value = Map<String, dynamic>.from(response);
+          token = value['concurrencyToken']?.toString();
+          rawDraft = Map<String, dynamic>.from(value['draft'] as Map? ?? {});
+          if (rawDraft['studioV7'] is Map) draft = StudioDraft.fromJson(Map<String, dynamic>.from(rawDraft['studioV7'] as Map));
+        }
+      } on ApiException catch(e) {if (e.statusCode != 404) rethrow;}
+      final project = await api.get('/api/projects/$projectId');
+      if (project is Map && draft.name == 'Untitled project') {
+        draft.name = '${project['name'] ?? draft.name}';
+        draft.category = '${project['industry'] ?? draft.category}';
+        final t = '${project['primaryPlatform'] ?? 'mobile'}'.toLowerCase();
+        draft.target = t == 'web' ? 'Web' : t == 'desktop' ? 'Desktop' : 'Mobile';
+        draft.targets..clear()..add(draft.target);
+      }
+      serverSaved = rawDraft['studioV7'] is Map;
+    } catch (_) {
+      error = 'Backend unavailable: continue editing locally. Draft is not saved to the server.';
+    } finally {
+      loaded = true;
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> save(ApiClient api) async {
+    if (saving || draft.approved) return false;
+    saving = true;
+    error = null;
+    notifyListeners();
+    if (isLocalDemo) {
+      try {
+        draft.lastSavedAt = DateTime.now().toUtc().toIso8601String();
+        demoWrite('studio:${frontendIdentity.storageScope}:$projectId', jsonEncode(draft.toJson()));
+        serverSaved = true;
+        return true;
+      } catch (_) {
+        serverSaved = false;
+        error = 'Browser storage is blocked. Download the draft ZIP before closing.';
+        return false;
+      } finally {
+        saving = false; notifyListeners();
+      }
+    }
+    final before = localRevision;
+    try {
+      final data = {...rawDraft, 'studioV7': draft.toJson()};
+      final response = await api.put('/api/projects/$projectId/drafts/current', {
+        'draft': data, 'expectedConcurrencyToken': token,
+      });
+      if (response is! Map) throw const FormatException('Invalid save response.');
+      token = response['concurrencyToken']?.toString();
+      rawDraft = data;
+      serverSaved = before == localRevision;
+      draft.lastSavedAt = DateTime.now().toUtc().toIso8601String();
+      return serverSaved;
+    } catch (e) {
+      error = e is ApiException && e.statusCode == 409
+          ? 'Draft conflict: reload and compare remote changes before saving.'
+          : 'Draft was not saved to the backend. ${e is ApiException ? e.message : 'Check your connection.'}';
+      serverSaved = false;
+      return false;
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Local snapshot only. This is NOT server-side project approval.
+  void snapshot() {
+    if (draft.approved) return;
+    final json = jsonEncode({...draft.toJson(), 'revisions': []});
+    change(() {
+      draft.revision += 1;
+      draft.revisions.add({'label': 'Draft snapshot ${draft.revision}', 'createdAt': DateTime.now().toUtc().toIso8601String(), 'data': json});
+      if (draft.revisions.length > 20) draft.revisions.removeAt(0);
+    });
+  }
+}
+
+final Map<String, StudioController> _controllers = {};
+StudioController studioFor(String projectId) => _controllers.putIfAbsent(
+  '${authSession.generation}/$projectId', () => StudioController(projectId),
+);

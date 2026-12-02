@@ -9,6 +9,11 @@ external JSPromise<JSBoolean> _start();
 @JS('reqvioraVoiceRecorder.stop')
 external JSPromise<_RecordingResult> _stop();
 
+@JS('reqvioraVoiceRecorder.pause')
+external void _pause();
+@JS('reqvioraVoiceRecorder.resume')
+external void _resume();
+
 @JS('reqvioraVoiceRecorder.cancel')
 external void _cancel();
 
@@ -43,5 +48,7 @@ class BrowserVoiceRecorder {
 
   void stopPlayback() => _stopPlayback();
 
+  void pause()=>_pause();
+  void resume()=>_resume();
   void cancel() => _cancel();
 }

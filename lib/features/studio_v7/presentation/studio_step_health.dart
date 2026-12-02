@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import '../domain/studio_state.dart';
+import 'studio_ui.dart';
+
+class StudioStepHealth extends StatelessWidget {
+  const StudioStepHealth({super.key, required this.controller,
+    required this.step});
+  final StudioController controller;
+  final int step;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = controller.draft;
+    final checks = <(String,bool)>[
+      ('Project name added', d.name.trim().isNotEmpty),
+      ('Purpose / requirements defined', d.idea.trim().isNotEmpty),
+      ('Target audience selected', d.audiences.isNotEmpty || d.audience.isNotEmpty),
+      if (step > 1) ('Screens selected', d.screens.isNotEmpty),
+      if (step > 1) ('Each screen has features', d.screens.isNotEmpty &&
+        d.screens.every((s) => s.features.isNotEmpty)),
+      if (step > 2) ('Navigation actions defined', d.rules.isNotEmpty),
+      if (step > 3) ('Brand palette selected', d.primaryColor != 0),
+      if (step > 4) ('Component pack selected', d.componentPack.isNotEmpty),
+      if (step > 6) ('Design screens configured', d.screens.any((s) => s.generated)),
+    ];
+    return studioCard(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.assignment_turned_in_outlined, color: violet),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('Project Setup Health', style: TextStyle(
+            fontWeight: FontWeight.w800, color: ink, fontSize: 14))),
+          studioTag('Step $step of 8'),
+        ]),
+        const SizedBox(height: 9),
+        const Text('Live checks based on your current project settings.',
+          style: TextStyle(color: muted, fontSize: 11)),
+        const SizedBox(height: 13),
+        for (final item in checks) Padding(padding: const EdgeInsets.only(bottom: 9),
+          child: Row(children: [
+            Icon(item.$2 ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+              size: 19, color: item.$2 ? const Color(0xFF0BA878) : muted),
+            const SizedBox(width: 9),
+            Expanded(child: Text(item.$1,
+              style: const TextStyle(fontSize: 11.5, color: ink))),
+          ])),
+      ],
+    ));
+  }
+}

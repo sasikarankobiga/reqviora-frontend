@@ -17,5 +17,7 @@ class BrowserVoiceRecorder {
 
   void stopPlayback() {}
 
+  void pause() {}
+  void resume() {}
   void cancel() {}
 }
