@@ -157,28 +157,22 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                       true,
                     ),
                     (
-                      Icons.tune_rounded,
-                      'Manual',
-                      'Enter features directly in Step 02',
+                      Icons.mic_none_rounded,
+                      'Voice',
+                      'Describe your project in Tamil or English',
                       true,
                     ),
                     (
                       Icons.file_upload_outlined,
                       'Documents',
-                      'PDF, DOCX, TXT · private upload',
-                      true,
-                    ),
-                    (
-                      Icons.mic_none_rounded,
-                      'Voice',
-                      'Tamil / English audio transcription',
+                      'Upload PDF, DOCX or TXT project requirements',
                       true,
                     ),
                   ])
                     SizedBox(
                       width:
                           size.maxWidth >= 710
-                              ? (size.maxWidth - 36) / 4
+                              ? (size.maxWidth - 24) / 3
                               : size.maxWidth >= 440
                               ? (size.maxWidth - 12) / 2
                               : size.maxWidth,
@@ -191,12 +185,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                           item.$4 ? 'Available' : 'Not connected',
                         ),
                         active: item.$4,
-                        onTap:
-                            item.$2 == 'Manual'
-                                ? () => context.go(
-                                  '/projects/${widget.projectId}/builder/2',
-                                )
-                                : null,
+                        onTap: null,
                       ),
                     ),
                 ],
@@ -223,7 +212,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SectionTitle(
-                              localizedLabel(context, 'Add a text source'),
+                              uiText(context, '1. Describe your project', '1. உங்கள் திட்டத்தை விவரிக்கவும்'),
                               subtitle:
                                   'A stable source ID is saved with the current project version.',
                             ),
@@ -259,16 +248,6 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                               spacing: 10,
                               runSpacing: 9,
                               children: [
-                                OutlinedButton.icon(
-                                  onPressed: busy ? null : () => uploadFile(w),
-                                  icon: const Icon(Icons.upload_file_outlined),
-                                  label: Text(
-                                    localizedLabel(
-                                      context,
-                                      'Upload PDF / DOCX / TXT',
-                                    ),
-                                  ),
-                                ),
                                 FilledButton.icon(
                                   onPressed: busy ? null : () => saveText(w),
                                   icon: const Icon(Icons.save_outlined),
@@ -341,6 +320,24 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                         key: ValueKey('voice-${w.projectId}'),
                         workspace: w,
                         disabled: busy,
+                      ),
+                      const SizedBox(height: 15),
+                      SurfaceCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionTitle(
+                              '3. Project documents',
+                              subtitle: 'Upload documents that explain your project and its requirements.',
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: busy ? null : () => uploadFile(w),
+                              icon: const Icon(Icons.upload_file_outlined),
+                              label: Text(localizedLabel(context, 'Upload PDF / DOCX / TXT')),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 15),
                       AiExtractionPanel(
