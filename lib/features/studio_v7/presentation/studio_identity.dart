@@ -24,18 +24,19 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
       heading('Project Identity & Audience',subtitle:'Define your project identity, purpose, platform and target audience.'),
       const SizedBox(height:14),
       LayoutBuilder(builder: (ctx, size) => Wrap(spacing:12,runSpacing:12,children:[
-        SizedBox(width:size.maxWidth>570?(size.maxWidth-12)/2:size.maxWidth,
+        SizedBox(width:size.maxWidth>800?(size.maxWidth-12)/2:size.maxWidth,
           child: TextFormField(key:ValueKey('name-${c.projectId}'),
             initialValue:d.name,
             decoration:const InputDecoration(labelText:'Project Name *',
               prefixIcon: Icon(Icons.inventory_2_outlined)),
             onChanged:(v)=>c.change(()=>d.name=v))),
-        SizedBox(width:size.maxWidth>570?(size.maxWidth-12)/2:size.maxWidth,
+        SizedBox(width:size.maxWidth>800?(size.maxWidth-12)/2:size.maxWidth,
           child: DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue:categories.contains(d.category)?d.category:'Other',
             decoration:const InputDecoration(labelText:'Category *',
               prefixIcon:Icon(Icons.category_outlined)),
-            items:[for(final k in categories)DropdownMenuItem(value:k,child:Text(k))],
+            items:[for(final k in categories)DropdownMenuItem(value:k,child:Text(k,overflow:TextOverflow.ellipsis))],
             onChanged:(v)=>c.change(()=>d.category=v??d.category))),
       ])),
       const SizedBox(height:13),
@@ -58,12 +59,13 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
       ]),
       if(d.targets.contains('Web')) Padding(padding:const EdgeInsets.only(top:12),
         child: DropdownButtonFormField<String>(
+            isExpanded: true,
           initialValue:['Default (recommended)','HTML / CSS / JavaScript','Angular',
             'React','Vue','Flutter Web'].contains(d.webStack)?d.webStack:'Default (recommended)',
           decoration:const InputDecoration(labelText:'Preferred web technology',
             helperText:'Default is recommended if you are unsure.'),
           items:[for(final t in ['Default (recommended)','HTML / CSS / JavaScript',
-            'Angular','React','Vue','Flutter Web'])DropdownMenuItem(value:t,child:Text(t))],
+            'Angular','React','Vue','Flutter Web'])DropdownMenuItem(value:t,child:Text(t,overflow:TextOverflow.ellipsis))],
           onChanged:(v)=>c.change(()=>d.webStack=v??d.webStack))),
       const SizedBox(height:22),
       const Text('Target Audiences',style:TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
@@ -79,7 +81,25 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
       const SizedBox(height:13),
       Wrap(spacing:6,runSpacing:6,children:[for(final audience in d.audiences)EditableChip(label:audience,onRemove:()=>c.change((){d.audiences.remove(audience);d.audience=d.audiences.join(', ');}),onEdit:()async{
         final edited=await editText(context,title:'Edit audience',initial:audience);
-        if(edited!=null)c.change((){final index=d.audiences.indexOf(audience);if(index>=0)d.audiences[index]=edited;d.audience=d.audiences.toSet().join(', ');});
+        if (!mounted || !context.mounted || edited == null || !identical(c.draft, d) || d.approved) return;
+        final value = edited.trim();
+        if (value.isEmpty) return;
+        final index = d.audiences.indexOf(audience);
+        if (index < 0) return;
+        final duplicate = d.audiences.asMap().entries.any(
+          (entry) => entry.key != index &&
+              entry.value.trim().toLowerCase() == value.toLowerCase(),
+        );
+        if (duplicate) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('This audience already exists.')),
+          );
+          return;
+        }
+        c.change(() {
+          d.audiences[index] = value;
+          d.audience = d.audiences.join(', ');
+        });
       })]),
       const SizedBox(height:15),
       Wrap(spacing:7,children:[studioTag('Platform: ${d.targets.join(' + ')}'),studioTag('Technology: ${d.webStack}'),studioTag('Selected: ${d.audiences.length}')]),

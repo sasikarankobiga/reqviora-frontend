@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../voice_processing/data/datasources/recorded_audio.dart';
 import '../../voice_processing/data/datasources/browser_voice_recorder_stub.dart'
     if (dart.library.js_interop) '../../voice_processing/data/datasources/browser_voice_recorder.dart';
@@ -56,10 +57,13 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   }
 
   Future<void> upload(StudioController c) async {
+    if (busy || c.draft.approved) return;
+    final originalDraft = c.draft;
+    final generation = authSession.generation;
     setState(() => busy = true);
     try {
       final file = await ref.read(sourcePickerProvider).pick();
-      if (file == null || !mounted) return;
+      if (file == null || !mounted || authSession.generation != generation || !identical(c.draft, originalDraft) || c.draft.approved) return;
       if (!isLocalDemo) {
         if (c.draft.sourceNames.contains(file.name)) {
           setState(
@@ -74,10 +78,21 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
           'Process document?',
           'The document will be uploaded to the project backend for local text extraction.',
         );
-        if (!consent || !mounted) return;
+        if (!consent || !mounted ||
+            authSession.generation != generation ||
+            !identical(c.draft, originalDraft) ||
+            c.draft.approved) {
+          return;
+        }
         final repository = StudioInputRepository(ref.read(apiClientProvider));
         final id = await repository.uploadDocument(widget.projectId, file);
-        if (!mounted) return;
+        if (!mounted ||
+            authSession.generation != generation ||
+            !identical(c.draft, originalDraft) ||
+            c.draft.approved ||
+            c.draft.sourceNames.contains(file.name)) {
+          return;
+        }
         c.change(() {
           c.draft.documentIds[file.name] = id;
           c.draft.sourceNames.add(file.name);
@@ -117,23 +132,35 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     String name, {
     bool useOcr = false,
   }) async {
-    final id = c.draft.documentIds[name];
-    if (id == null) return;
+    final originalDraft = c.draft;
+    final generation = authSession.generation;
+    final originalText = originalDraft.sourceTexts[name];
+    final id = originalDraft.documentIds[name];
+    if (id == null || originalDraft.approved) return;
     if (useOcr) {
       final confirmed = await confirmAction(
         context,
         'Use external OCR?',
         'The PDF will be sent to the configured OCR provider for text extraction.',
       );
-      if (!mounted || !confirmed) return;
+      if (!mounted || !confirmed || authSession.generation != generation || !identical(c.draft, originalDraft) || c.draft.approved || c.draft.documentIds[name] != id || c.draft.sourceTexts[name] != originalText) return;
     }
     setState(() => busy = true);
     try {
       final text = await StudioInputRepository(
         ref.read(apiClientProvider),
       ).parseDocument(widget.projectId, id, useOcr: useOcr);
-      if (!mounted) return;
-      if (text.isNotEmpty) c.change(() => c.draft.sourceTexts[name] = text);
+      if (!mounted ||
+          authSession.generation != generation ||
+          !identical(c.draft, originalDraft) ||
+          c.draft.approved ||
+          c.draft.documentIds[name] != id ||
+          c.draft.sourceTexts[name] != originalText) {
+        return;
+      }
+      if (text.isNotEmpty) {
+        c.change(() => c.draft.sourceTexts[name] = text);
+      }
       setState(
         () =>
             notice =
@@ -154,7 +181,11 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
 
   Future<void> transcribe(StudioController c) async {
     final recording = audio;
-    if (recording == null || busy) return;
+    if (recording == null || busy || c.draft.approved) return;
+    final originalDraft = c.draft;
+    final originalTranscript = originalDraft.voiceTranscript;
+    final generation = authSession.generation;
+    final originalLanguage = language;
     setState(() => busy = true);
     try {
       final consent = await confirmAction(
@@ -162,7 +193,15 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         'Transcribe recording?',
         'Your recording will be sent to the project backend for voice processing.',
       );
-      if (!consent || !mounted) return;
+      if (!consent || !mounted ||
+          authSession.generation != generation ||
+          !identical(c.draft, originalDraft) ||
+          c.draft.approved ||
+          !identical(audio, recording) ||
+          c.draft.voiceTranscript != originalTranscript ||
+          language != originalLanguage) {
+        return;
+      }
       final text = await StudioInputRepository(
         ref.read(apiClientProvider),
       ).transcribe(
@@ -170,7 +209,15 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         recording,
         language == 'en-US' ? 'en' : 'ta-LK',
       );
-      if (!mounted) return;
+      if (!mounted ||
+          authSession.generation != generation ||
+          !identical(c.draft, originalDraft) ||
+          c.draft.approved ||
+          !identical(audio, recording) ||
+          c.draft.voiceTranscript != originalTranscript ||
+          language != originalLanguage) {
+        return;
+      }
       c.change(() => c.draft.voiceTranscript = text);
       voice.text = text;
       setState(
@@ -664,6 +711,15 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                             child: Text('Use external OCR: $name'),
                           ),
                       ],
+                    if (busy) ...[
+                      const SizedBox(height: 12),
+                      const LinearProgressIndicator(),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Processing source data...',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ],
                     if (!isLocalDemo) ExternalAiPolicyButton(disabled: busy),
                     if (notice != null)
                       Padding(

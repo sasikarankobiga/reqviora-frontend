@@ -19,8 +19,12 @@ class StudioReviewOverview extends StatelessWidget {
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       studioCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
-        Row(children: [const Expanded(child: Text('Review Summary',
-          style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:ink))),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [const Text('Review Summary',
+          style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:ink)),
           studioTag(draft.validate().isEmpty ? 'Draft checks passed' : 'Needs review',
             tint:draft.validate().isEmpty?const Color(0xFF12966F):const Color(0xFFB36B1E))]),
         const SizedBox(height:7),

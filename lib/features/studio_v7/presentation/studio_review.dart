@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/presentation/simulated_preview.dart';
 import '../data/studio_blueprint_repository.dart';
@@ -78,10 +79,29 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           for(int i=d.revisions.length-1;i>=0;i--)Padding(padding:const EdgeInsets.only(bottom:7),child:Row(children:[
             const Icon(Icons.history,size:17,color:muted),const SizedBox(width:8),
             Expanded(child:Text('${d.revisions[i]['label']??'Draft snapshot'}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
-            TextButton(onPressed:d.approved?null:()async{
-              final ok=await confirmAction(context,'Restore local snapshot?',
+            TextButton(onPressed:d.approved || c.saving ? null : () async {
+              final revision = c.localRevision;
+              final projectId = widget.projectId;
+              final generation = authSession.generation;
+              final snapshot = d.revisions[i];
+              final ok = await confirmAction(context,'Restore local snapshot?',
                 'Current changes will be replaced. You can use Undo to return to the current state.');
-              if(ok && mounted)setState(()=>message=c.restoreSnapshot(i)?'Snapshot restored.':'Snapshot could not be restored.');
+              if (!ok ||
+                  !mounted ||
+                  authSession.generation != generation ||
+                  widget.projectId != projectId ||
+                  !identical(widget.controller, c) ||
+                  !identical(c.draft, d) ||
+                  c.localRevision != revision ||
+                  c.saving ||
+                  d.approved ||
+                  i >= d.revisions.length ||
+                  !identical(d.revisions[i], snapshot)) {
+                return;
+              }
+              setState(() => message = c.restoreSnapshot(i)
+                ? 'Snapshot restored.'
+                : 'Snapshot could not be restored.');
             },child:const Text('Restore')),
           ])),
         ])),const SizedBox(height:14),
@@ -121,24 +141,49 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${labels[i]}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),
       const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${labels[section]}',subtitle:'Review this section before moving to the next.'),const Divider(height:28,color:border),body,
         if(message!=null)Padding(padding:const EdgeInsets.only(top:13),child:Text(message!,style:const TextStyle(color:muted,fontSize:12))),
-        const SizedBox(height:23),Row(children:[OutlinedButton(onPressed:section==0?null:back,child:const Text('Previous')),const Spacer(),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Next review'))else studioTag('Last review section')]),
+        const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:const Text('Previous')),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Next review'))else studioTag('Last review section')]),
       ])),
     ]);
   }
   Future<void> openServerBuilder(int step) async {
     final controller = widget.controller;
-    if (controller.saving) return;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+    final revision = controller.localRevision;
+    if (controller.saving || mapping) return;
     if (!controller.serverSaved && !controller.draft.approved &&
         !await controller.save(ref.read(apiClientProvider))) {
       if (mounted) setState(() => message = 'Save the Studio draft before opening the server workflow.');
       return;
     }
-    if (mounted) context.go('/projects/${widget.projectId}/builder/$step');
+    if (mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        authSession.generation == generation &&
+        controller.localRevision == revision &&
+        !controller.saving &&
+        (controller.serverSaved || controller.draft.approved)) {
+      context.go('/projects/$projectId/builder/$step');
+    }
   }
 
   Future<void> mapBlueprint() async {
     final c = widget.controller;
-    if (mapping || !c.canUseServerAi) return;
+    if (mapping || !c.canUseServerAi || c.draft.approved || c.saving) {
+      return;
+    }
+    final originalDraft = c.draft;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, c) &&
+        identical(c.draft, originalDraft) &&
+        authSession.generation == generation &&
+        !c.draft.approved;
+
     setState(() => mapping = true);
     try {
       final api = ref.read(apiClientProvider);
@@ -148,11 +193,14 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       }
       final revision = c.localRevision;
       final requirements = await StudioBlueprintRepository(api).confirmedCandidates(widget.projectId);
-      if (!mounted || !c.canUseServerAi || c.localRevision != revision) return;
+      if (!mounted || !current() || !c.canUseServerAi || c.localRevision != revision || c.saving) return;
       final links = await showStudioMappingDialog(context, c.draft, requirements);
-      if (!mounted || links == null || !c.canUseServerAi || c.localRevision != revision) return;
+      if (!mounted || !current() || links == null || !c.canUseServerAi || c.localRevision != revision || c.saving) return;
       final ok = await c.mapCanonicalBlueprint(api, links, revision);
-      if (mounted) {
+      if (mounted &&
+          widget.projectId == projectId &&
+          identical(widget.controller, c) &&
+          authSession.generation == generation) {
         setState(() => message = ok
           ? 'Canonical Blueprint saved. Open server review to validate and approve.'
           : c.error ?? 'Draft changed. Review mappings again.');
@@ -165,19 +213,39 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
   }
 
   Future<void> previewProjection() async {
-    if (projecting) return;
+    if (projecting || mapping) return;
     setState(() => projecting = true);
     final controller = widget.controller;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
     final api = ref.read(apiClientProvider);
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        authSession.generation == generation;
     try {
       if (!controller.serverSaved && !controller.draft.approved &&
           !await controller.save(api)) {
         if (mounted) setState(() => message = 'Save the Studio draft before requesting the projection.');
         return;
       }
-      if (!mounted) return;
-      final preview = await StudioBlueprintRepository(api).projectDraft(widget.projectId);
-      if (!mounted) return;
+      if (!mounted || !current() || controller.saving ||
+          (!controller.serverSaved && !controller.draft.approved)) {
+        return;
+      }
+      final originalDraft = controller.draft;
+      final revision = controller.localRevision;
+      final token = controller.token;
+      final preview = await StudioBlueprintRepository(api).projectDraft(projectId);
+      if (!mounted || !current() ||
+          !identical(controller.draft, originalDraft) ||
+          controller.localRevision != revision ||
+          controller.token != token ||
+          controller.saving) {
+        return;
+      }
       await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text('Blueprint projection · Draft ${preview.draftVersion}'),
         content: SizedBox(width: 780, child: SingleChildScrollView(child: Column(
@@ -202,6 +270,12 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
   }
 
   Future<void> exportDraft()async{
+    if (!mounted ||
+        exporting ||
+        widget.controller.saving ||
+        widget.controller.draft.validate().isNotEmpty) {
+      return;
+    }
     setState(()=>exporting=true);
     try{
       final archive=buildStudioDraftZip(widget.controller.draft,widget.projectId);
