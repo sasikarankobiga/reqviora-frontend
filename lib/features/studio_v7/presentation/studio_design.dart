@@ -68,12 +68,28 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
   }
 
   Future<void> addElement(StudioScreen screen) async {
+    final controller = widget.controller;
+    final originalDraft = controller.draft;
+    final revision = controller.localRevision;
+    if (originalDraft.approved || controller.saving ||
+        !originalDraft.screens.contains(screen)) {
+      return;
+    }
     final chosen = await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('Add component to this screen'),children:[
         for(final kind in componentKinds) SimpleDialogOption(
           onPressed:()=>Navigator.pop(ctx,kind),child:Row(children:[const Icon(Icons.add_box_outlined,size:18,color:violet),const SizedBox(width:9),Text(kind)])),
       ],));
-    if(chosen == null) return;
+    if (chosen == null ||
+        !mounted ||
+        !identical(widget.controller, controller) ||
+        !identical(controller.draft, originalDraft) ||
+        controller.localRevision != revision ||
+        controller.saving ||
+        originalDraft.approved ||
+        !originalDraft.screens.contains(screen)) {
+      return;
+    }
     final label = uniqueName(screen, chosen);
     edit(() {screen.elements.add(label);propertiesOf(screen,label)['kind']=chosen;});
     setState(() => selectedElement = label);
@@ -101,8 +117,32 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
   }
 
   Future<void> renameElement(StudioScreen screen,String label) async {
-    final replacement=await editText(context,title:'Rename UI element',initial:label);
-    if(replacement==null || replacement==label)return;
+    final controller = widget.controller;
+    final originalDraft = controller.draft;
+    final revision = controller.localRevision;
+    if (originalDraft.approved || controller.saving ||
+        !originalDraft.screens.contains(screen) ||
+        !screen.elements.contains(label) ||
+        screen.properties[label]?['locked'] == true) {
+      return;
+    }
+    final edited = await editText(context,title:'Rename UI element',initial:label);
+    if (edited == null ||
+        !mounted ||
+        !identical(widget.controller, controller) ||
+        !identical(controller.draft, originalDraft) ||
+        controller.localRevision != revision ||
+        controller.saving ||
+        originalDraft.approved ||
+        !originalDraft.screens.contains(screen) ||
+        !screen.elements.contains(label) ||
+        screen.properties[label]?['locked'] == true) {
+      return;
+    }
+    final replacement = edited.trim();
+    if (replacement.isEmpty || replacement == label) {
+      return;
+    }
     if(screen.elements.contains(replacement)){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('A layer with this name already exists.')));
       return;
@@ -124,6 +164,13 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
     setState(()=>selectedElement=replacement);
   }
   Future<void> editNavigation(StudioScreen screen,String element) async {
+    final controller = widget.controller;
+    final originalDraft = controller.draft;
+    final revision = controller.localRevision;
+    if (originalDraft.approved || controller.saving ||
+        !originalDraft.screens.contains(screen)) {
+      return;
+    }
     final existing=widget.controller.draft.rules.where((r)=>r.screenId==screen.id && r.source==element).firstOrNull;
     String action=existing?.action??'Navigate';
     String target=existing?.target??widget.controller.draft.screens.first.id;
@@ -137,7 +184,21 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
         const SizedBox(height:10),const Text('The click-through preview simulates the defined action; it does not execute a customer transaction.',style:TextStyle(color:muted,fontSize:11)),
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save interaction'))],
     )));
-    if(result!=true)return;
+    if (result != true ||
+        !mounted ||
+        !identical(widget.controller, controller) ||
+        !identical(controller.draft, originalDraft) ||
+        controller.localRevision != revision ||
+        controller.saving ||
+        originalDraft.approved ||
+        !originalDraft.screens.contains(screen) ||
+        (!screen.elements.contains(element) &&
+         !screen.features.contains(element)) ||
+        (existing != null && !originalDraft.rules.contains(existing)) ||
+        (action == 'Navigate' &&
+         !originalDraft.screens.any((s) => s.id == target))) {
+      return;
+    }
     edit((){
       final rule=existing??StudioRule(screenId:screen.id,source:element);
       if(existing==null)widget.controller.draft.rules.add(rule);
@@ -187,7 +248,7 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
         final center=StudioVisualCanvas(controller:c,navigation:false,interactive:previewClicks,simulation:simulation,onElement:handleElementTap,onScreen:(i)=>setState(()=>selected=i),selectedScreen:active?.id,selectedElement:selectedElement);
         return size.maxWidth>650?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[if(showLayers)...[SizedBox(width:220,child:left),const SizedBox(width:10)],Expanded(child:center)]):Column(children:[if(showLayers)left,center]);
       }),
-      const SizedBox(height:17),Row(children:[OutlinedButton.icon(onPressed:d.approved?null:()=>widget.controller.snapshot(),icon:const Icon(Icons.history_rounded),label:const Text('Create local snapshot')),const Spacer(),FilledButton.icon(onPressed:widget.onContinue,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Review designs'))]),
+      const SizedBox(height:17),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton.icon(onPressed:d.approved?null:()=>widget.controller.snapshot(),icon:const Icon(Icons.history_rounded),label:const Text('Create local snapshot')),FilledButton.icon(onPressed:widget.onContinue,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Review designs'))]),
     ])));
   }
   void openComponentEditor(){

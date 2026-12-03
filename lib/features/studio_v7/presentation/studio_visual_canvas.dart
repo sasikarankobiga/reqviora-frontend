@@ -48,7 +48,18 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
   Offset position(int i){final s=d.screens[i];if(dragId==s.id&&dragPosition!=null)return dragPosition!;final xy=d.framePositions[s.id];return xy==null?Offset(40+(i%4)*(frameWidth+100),40+(i~/4)*(frameHeight+90)):Offset(xy[0],xy[1]);}
   void setZoom(double v){setState(()=>zoom=v.clamp(.12,2.0).toDouble());transform.value=Matrix4.diagonal3Values(zoom,zoom,1);}
   void connect(StudioScreen target){
-    if(source==null||component==null)return;
+    if (d.approved || widget.controller.saving ||
+        source == null || component == null ||
+        !d.screens.contains(target)) {
+      return;
+    }
+    final origin = d.screens.where((s) => s.id == source).firstOrNull;
+    if (origin == null ||
+        (!origin.elements.contains(component) &&
+         !origin.features.contains(component))) {
+      setState(() { source = null; component = null; });
+      return;
+    }
     if(source==target.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a different destination screen.')));return;}
     final c=widget.controller;
     c.change((){final existing=d.rules.where((r)=>r.screenId==source&&r.source==component&&r.action=='Navigate').firstOrNull;
@@ -59,7 +70,26 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
   }
   void selectScreen(int i){if(widget.navigation&&component!=null){connect(d.screens[i]);return;}widget.onScreen?.call(i);widget.controller.change(()=>d.selectedScreenId=d.screens[i].id);setState(()=>source=d.screens[i].id);}
   void selectElement(int i,String element){if(!widget.navigation){widget.onElement?.call(i,element);return;}if(component!=null&&source!=d.screens[i].id){connect(d.screens[i]);return;}setState((){source=d.screens[i].id;component=element;});}
-  Future<void> editLink(StudioRule r)async{String target=r.target;final result=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:Text('Destination · ${r.source}'),children:[for(final s in d.screens.where((s)=>s.id!=r.screenId))SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,s.id),child:Text(s.name)),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'delete'),child:const Text('Delete connection'))]));if(result==null)return;widget.controller.change((){if(result=='delete'){d.rules.remove(r);}else{target=result;r.target=target;}});}
+  Future<void> editLink(StudioRule r)async{
+    final controller = widget.controller;
+    final originalDraft = d;
+    final revision = controller.localRevision;
+    if (d.approved || controller.saving || !d.rules.contains(r)) {
+      return;
+    }
+    String target=r.target;final result=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:Text('Destination · ${r.source}'),children:[for(final s in d.screens.where((s)=>s.id!=r.screenId))SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,s.id),child:Text(s.name)),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'delete'),child:const Text('Delete connection'))]));if (result == null ||
+        !mounted ||
+        !identical(widget.controller, controller) ||
+        !identical(d, originalDraft) ||
+        controller.localRevision != revision ||
+        controller.saving ||
+        d.approved ||
+        !d.rules.contains(r) ||
+        (result != 'delete' &&
+         !d.screens.any((s) => s.id == result && s.id != r.screenId))) {
+      return;
+    }
+    widget.controller.change((){if(result=='delete'){d.rules.remove(r);}else{target=result;r.target=target;}});}
   @override Widget build(BuildContext context){final c=widget.controller;return AnimatedBuilder(animation:c,builder:(context,_){
     final positions={for(int i=0;i<d.screens.length;i++)d.screens[i].id:position(i)};
     final w=positions.values.fold<double>(1400,(a,p)=>p.dx+frameWidth+100>a?p.dx+frameWidth+100:a);

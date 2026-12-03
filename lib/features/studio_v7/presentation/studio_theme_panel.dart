@@ -26,7 +26,7 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
         const SizedBox(height:13),
         Wrap(spacing:9,runSpacing:9,children:[for(final item in presetPalettes.entries)
           OutlinedButton(onPressed:()=>c.change((){d.palette=item.key;d.primaryColor=item.value[0];d.accentColor=item.value[1];d.backgroundColor=item.value[2];}),
-          child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:8,backgroundColor:Color(item.value[0])),const SizedBox(width:7),Text(item.key)]))]),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:8,backgroundColor:Color(item.value[0])),const SizedBox(width:7),Flexible(child:Text(item.key,softWrap:true))]))]),
         const SizedBox(height:12),
         Wrap(spacing:9,runSpacing:9,children:[SizedBox(width:178,child:ColorEditor(label:'Primary',value:d.primaryColor,onChanged:(v)=>c.change(()=>d.primaryColor=v))),
           SizedBox(width:178,child:ColorEditor(label:'Accent',value:d.accentColor,onChanged:(v)=>c.change(()=>d.accentColor=v))),

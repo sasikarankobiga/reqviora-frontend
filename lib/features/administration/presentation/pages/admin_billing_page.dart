@@ -110,6 +110,12 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
       _busy = true;
       _error = null;
       _notice = null;
+      if (_refundMode) {
+        _refunds = null;
+      } else {
+        _summary = null;
+        _payments = null;
+      }
     });
     try {
       if (_refundMode) {
@@ -202,17 +208,26 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
   }
 
   Future<void> _details(AdminPaymentItem item) async {
+    if (_busy || !authSession.authenticated || isLocalDemo) return;
+    final generation = authSession.generation;
+    final previousOperation = _operation;
     final code = await _requestCode(
       _t('Verify payment access', 'கட்டண அணுகலை உறுதிப்படுத்து'),
     );
-    if (code == null || _busy) return;
+    if (!mounted ||
+        code == null ||
+        _busy ||
+        !_current(previousOperation, generation)) {
+      return;
+    }
+    final operation = ++_operation;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final details = await _repository.paymentDetails(item.paymentId, code);
-      if (!mounted) return;
+      if (!mounted || !_current(operation, generation)) return;
       await showDialog<void>(
         context: context,
         builder:
@@ -228,9 +243,9 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
             ),
       );
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = _apiError(error));
+      if (_current(operation, generation)) setState(() => _error = _apiError(error));
     } on ArgumentError {
-      if (mounted) {
+      if (_current(operation, generation)) {
         setState(
           () =>
               _error = _t(
@@ -240,11 +255,14 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (_current(operation, generation)) setState(() => _busy = false);
     }
   }
 
   Future<void> _review(AdminRefundItem item, String decision) async {
+    if (_busy || !authSession.authenticated || isLocalDemo) return;
+    final generation = authSession.generation;
+    final previousOperation = _operation;
     final code = await _requestCode(
       decision == 'reviewed'
           ? _t(
@@ -256,7 +274,13 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
             'பணத்திருப்பல் கோரிக்கையை நிராகரிக்கவா?',
           ),
     );
-    if (code == null || _busy) return;
+    if (!mounted ||
+        code == null ||
+        _busy ||
+        !_current(previousOperation, generation)) {
+      return;
+    }
+    final operation = ++_operation;
     setState(() {
       _busy = true;
       _error = null;
@@ -268,7 +292,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
         code: code,
         decision: decision,
       );
-      if (!mounted) return;
+      if (!_current(operation, generation)) return;
       setState(() {
         _busy = false;
         _notice =
@@ -278,9 +302,9 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
       _code.text = code;
       await _load(_refunds?.page ?? 1);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = _apiError(error));
+      if (_current(operation, generation)) setState(() => _error = _apiError(error));
     } on StateError {
-      if (mounted) {
+      if (_current(operation, generation)) {
         setState(
           () =>
               _error = _t(
@@ -290,7 +314,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (_current(operation, generation)) setState(() => _busy = false);
     }
   }
 
@@ -408,6 +432,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
               child: TextField(
                 key: const ValueKey('billing-project-filter'),
                 controller: _project,
+                enabled: !_busy,
                 decoration: InputDecoration(
                   labelText: _t(
                     'Project ID (optional)',
