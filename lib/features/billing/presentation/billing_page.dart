@@ -224,7 +224,14 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          if (pricing != null)
+          if (pricing != null) ...[
+            Chip(label: Text(pricing.amountMinor == 0
+                ? uiText(context, 'Zero-price project', 'கட்டணமில்லா விலை')
+                : status?.entitled == true
+                    ? uiText(context, 'Access verified', 'அணுகல் உறுதிசெய்யப்பட்டது')
+                    : status?.status == PaymentStatus.pending || status?.status == PaymentStatus.processing
+                        ? uiText(context, 'Payment pending', 'கட்டணம் நிலுவையில்')
+                        : uiText(context, 'Payment required / not verified', 'கட்டணம் தேவை / சரிபார்க்கப்படவில்லை'))),
             BillingPricingCard(
               pricing: pricing,
               checkoutEnabled:
@@ -234,6 +241,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                   !_busy,
               onCheckout: _checkout,
             ),
+          ],
           const SizedBox(height: 12),
           BillingStatusCard(status: status, busy: _busy, onVerify: _poll),
           const SizedBox(height: 12),

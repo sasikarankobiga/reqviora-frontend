@@ -55,6 +55,10 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
     }
     if(widget.step==6&&d.rules.any((r)=>r.action=='Navigate' && !d.screens.any((s)=>s.id==r.target))){message('One navigation action has no valid destination.');return;}
     if(nextBusy)return;
+    if (d.approved) {
+      context.go('/projects/${widget.projectId}/studio/${(widget.step+1).clamp(1,8)}');
+      return;
+    }
     setState(()=>nextBusy=true);
     update(c,()=>d.highestStep=d.highestStep>(widget.step+1)?d.highestStep:(widget.step+1).clamp(1,8).toInt());
     final saved=await c.save(ref.read(apiClientProvider));
@@ -64,7 +68,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
   void message(String text){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text)));}
   Widget navigation(StudioController c,{bool hideNext=false,String? nextTitle})=>Padding(padding:const EdgeInsets.only(top:22),child:Row(children:[
     OutlinedButton.icon(onPressed:()=>widget.step==1?context.go('/projects/${widget.projectId}/studio/input'):widget.step==2&&substep>0?setState(()=>substep--):context.go('/projects/${widget.projectId}/studio/${widget.step-1}'),icon:const Icon(Icons.arrow_back_rounded,size:18),label:const Text('Back')),
-    const Spacer(),OutlinedButton.icon(onPressed:nextBusy?null:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)message(ok?'Draft saved successfully': 'Save failed — export a draft ZIP to keep a copy');},icon:const Icon(Icons.cloud_upload_outlined,size:18),label:const Text('Save draft')),
+    const Spacer(),OutlinedButton.icon(onPressed:nextBusy||c.draft.approved?null:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)message(ok?'Draft saved successfully': 'Save failed — export a draft ZIP to keep a copy');},icon:const Icon(Icons.cloud_upload_outlined,size:18),label:const Text('Save draft')),
     if(!hideNext)...[const SizedBox(width:10),FilledButton.icon(onPressed:nextBusy?null:()=>next(c),icon:const Icon(Icons.arrow_forward_rounded,size:18),label:Text(nextBusy?'Saving…':nextTitle??'Save & continue'))],
   ]));
   @override
@@ -76,7 +80,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
       if(step==2 && !c.draft.screenSuggestionsShown && c.draft.screens.isEmpty){WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)c.ensureSuggestedScreens();});}
       Widget content=switch(step){
         1=>StudioIdentityPanel(controller:c),
-        2=>Column(children:[_screens(c),if(substep!=2)...[const SizedBox(height:12),StudioAiPrompt(controller:c)]]),
+        2=>Column(children:[_screens(c),if(substep!=2)...[const SizedBox(height:12),StudioAiPrompt(key: ValueKey('studio-ai-${c.projectId}'),controller:c)]]),
         3=>StudioThemePanel(controller:c),
         4=>StudioBrandAssets(controller:c),
         5=>StudioPackLibrary(controller:c),
@@ -121,6 +125,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
               ),
             ),
           )),
+        if (c.draft.approved) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Approved revision — read-only.')),
         const SizedBox(height:22),
         if(step>=3&&step<=6 && MediaQuery.sizeOf(context).width>=1050)
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[

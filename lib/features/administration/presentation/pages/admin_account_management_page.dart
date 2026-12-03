@@ -354,6 +354,7 @@ class _AdminAccountManagementPageState
               runSpacing: 8,
               children: [
                 Chip(label: Text(account.role)),
+                Chip(label: Text(tr('Free allowance: not supplied', 'இலவச ஒதுக்கீடு: கிடைக்கவில்லை'))),
                 if (account.projectCount case final count?)
                   Chip(
                     key: ValueKey('account-project-count-${account.id}'),

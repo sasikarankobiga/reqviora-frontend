@@ -87,7 +87,8 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           const Row(children:[Icon(Icons.lock_outline,color:muted,size:18),SizedBox(width:9),Expanded(child:Text('Available only after a passing backend validation run on the exact revision. No fake approval is offered here.',style:TextStyle(fontSize:12,color:muted)))]),
           if (!isLocalDemo) ...[
             const SizedBox(height: 12),
-            const Text('Official approval uses the project’s canonical Blueprint. Studio changes require review in the Blueprint workflow.'),
+            const Text('Official approval uses the project’s canonical Blueprint. The Studio projection is read-only; theme, assets and custom interaction mappings are not fully persisted by this contract. Review and save the canonical Blueprint before approval.'),
+            if (d.approved) const Text('Server reports an approved revision. Studio editing is locked.'),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(
@@ -108,6 +109,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       ]),
     };
     return Column(children:[
+      if (d.approved) studioTag('Approved revision · read-only', icon: Icons.lock_outline),
       StudioReviewOverview(draft:d),
       const SizedBox(height:14),
       studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${labels[i]}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),

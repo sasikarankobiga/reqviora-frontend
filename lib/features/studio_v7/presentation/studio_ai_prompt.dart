@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/auth/auth_session.dart';
+import '../data/studio_job_recovery.dart';
 import '../../projects/application/projects_providers.dart';
 import '../data/studio_ai_repository.dart';
 import '../domain/studio_state.dart';
@@ -25,6 +27,18 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
   String? jobId;
   String? requestKey;
   String? requestContext;
+  String? recoveryKey;
+  String? completedJob;
+
+  @override
+  void initState() {
+    super.initState();
+    recoveryKey = StudioJobRecovery.key(authSession.browserUserId, widget.controller.projectId);
+    if (widget.controller.canUseServerAi) {
+      jobId = StudioJobRecovery.read(recoveryKey);
+      if (jobId != null) status = 'Previous AI job found. Resume to retrieve its status and suggestions.';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +59,14 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
           decoration: const InputDecoration(labelText: 'Describe screens, features or design improvements'),
           onChanged: (v) => c.change(() => d.aiPrompt = v),
         ),
-        CheckboxListTile(
+        Material(type: MaterialType.transparency, child: CheckboxListTile(
           contentPadding: EdgeInsets.zero, value: consent,
           title: const Text('I consent to sending project context and this prompt to the configured AI provider.'),
           onChanged: busy ? null : (v) => setState(() => consent = v ?? false),
-        ),
+        )),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
-            onPressed: disabled || !consent ? null : _submit,
+            onPressed: disabled || (jobId == null && !consent) ? null : _submit,
             icon: Icon(busy ? Icons.hourglass_top : Icons.auto_awesome, size: 18),
             label: Text(busy ? 'Waiting for provider…' : jobId != null
                 ? 'Resume job' : requestKey != null ? 'Retry submission' : 'Request AI suggestions'),
@@ -108,6 +122,10 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
     setState(() => busy = true);
     try {
       final ok = await widget.controller.save(ref.read(apiClientProvider));
+      if (ok && completedJob != null) {
+        StudioJobRecovery.clear(recoveryKey, completedJob!);
+        completedJob = null;
+      }
       if (mounted) setState(() => status = ok ? 'Reviewed suggestions saved.' : 'Save failed; review draft status.');
     } finally {
       if (mounted) setState(() => busy = false);
@@ -116,7 +134,7 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
 
   Future<void> _submit() async {
     final c = widget.controller;
-    if (!c.canUseServerAi || busy || !consent) return;
+    if (!c.canUseServerAi || busy || (jobId == null && !consent)) return;
     setState(() { busy = true; status = 'Preparing authenticated request…'; });
     try {
       final repo = StudioAiRepository(ref.read(apiClientProvider), c.projectId);
@@ -138,6 +156,8 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
           requestKey = const Uuid().v4();
         }
         final receipt = await repo.submitBuilder(requestContext!, requestKey!);
+        repo.ensureSession();
+        StudioJobRecovery.remember(recoveryKey, receipt.id);
         if (!mounted) return;
         jobId = receipt.id;
       }
@@ -158,7 +178,10 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
                 }
               }
             });
+            completedJob = id;
             setState(() => status = 'Received ${additions.length} suggestions. Review before saving.');
+          } else {
+            StudioJobRecovery.clear(recoveryKey, id);
           }
           jobId = null; requestKey = null; requestContext = null;
           return;
@@ -183,7 +206,10 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
       if (!mounted || jobId != id) return;
       setState(() {
         status = job.state == 'cancelled' ? 'Job cancelled.' : 'Cancellation requested; check job status.';
-        if (job.state == 'cancelled') { jobId = null; requestKey = null; requestContext = null; }
+        if (job.state == 'cancelled') {
+          StudioJobRecovery.clear(recoveryKey, id);
+          jobId = null; requestKey = null; requestContext = null;
+        }
       });
     } catch (e) {
       if (mounted) setState(() => status = studioAiError(e));

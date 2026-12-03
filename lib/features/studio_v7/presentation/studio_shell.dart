@@ -27,8 +27,8 @@ class StudioShell extends ConsumerWidget {
       final navigation = _StudioNavigation(projectId: projectId, active: step, controller: controller);
       final content = Column(children: [
         Container(height: 64, padding: const EdgeInsets.symmetric(horizontal: 26), decoration: const BoxDecoration(color:Colors.white,border:Border(bottom:BorderSide(color:border))), child: Row(children: [
-          const Icon(Icons.menu_rounded, color: ink, size: 22),
-          const SizedBox(width: 14),
+          if (desktop) const Icon(Icons.menu_rounded, color: ink, size: 22),
+          if (desktop) const SizedBox(width: 14),
           Expanded(child: Text('Builder / Project Studio', maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ink, fontSize: 16,
@@ -58,7 +58,7 @@ class StudioShell extends ConsumerWidget {
           if(box.maxWidth>740)studioTag(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes',tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
           const SizedBox(width: 14),
           IconButton(tooltip:'Project settings',onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
-          const LanguageSwitcher(),
+          if (desktop) const LanguageSwitcher(),
           const AuthenticatedAvatar(radius: 16),
           const SizedBox(width: 8),
           TextButton.icon(onPressed:(authSession.authenticated || (isLocalDemo && frontendIdentity.signedIn))?()async{
@@ -85,7 +85,7 @@ class StudioShell extends ConsumerWidget {
       return Scaffold(
         backgroundColor:canvas,
         drawer:desktop?null:Drawer(width:266,child:navigation),
-        appBar:desktop?null:AppBar(title:const Text('reqviora',style:TextStyle(color:ink,fontWeight:FontWeight.w900)),backgroundColor:Colors.white),
+        appBar:desktop?null:AppBar(title:const Text('reqviora',style:TextStyle(color:ink,fontWeight:FontWeight.w900)),backgroundColor:Colors.white,actions:const [LanguageSwitcher(),SizedBox(width:8)]),
         body:SafeArea(child:Row(children:[if(desktop)SizedBox(width:252,child:navigation),Expanded(child:content)])),
       );
     }));

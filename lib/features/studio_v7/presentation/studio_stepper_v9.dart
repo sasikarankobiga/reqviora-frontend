@@ -19,7 +19,7 @@ class StudioStepperV9 extends StatelessWidget {
       borderRadius: BorderRadius.circular(17),
       border: Border.all(color: const Color(0xFFE9E2F7))),
     child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      const SizedBox(width: 205, child: Column(
+      if (MediaQuery.sizeOf(context).width >= 850) const SizedBox(width: 205, child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('8-Step Guided Builder', style: TextStyle(
             fontSize: 16, fontWeight: FontWeight.w900, color: ink)),

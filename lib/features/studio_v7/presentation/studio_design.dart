@@ -19,7 +19,6 @@ class StudioDesignWorkspace extends StatefulWidget {
 class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
   int selected=0;
   String? selectedElement;
-  bool showFlow=false;
   bool showLayers=true;
   bool previewClicks=false;
 
@@ -155,14 +154,14 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
       },
       child:Focus(autofocus:true,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       studioCard(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),child:Wrap(spacing:7,runSpacing:6,crossAxisAlignment:WrapCrossAlignment.center,children:[
-        SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Design'),icon:Icon(Icons.dashboard_customize_outlined)),ButtonSegment(value:true,label:Text('Flow'),icon:Icon(Icons.account_tree_outlined))],selected:{showFlow},onSelectionChanged:(v)=>setState(()=>showFlow=v.first)),
+        const Text('Design editor', style: TextStyle(fontWeight: FontWeight.w700)),
         studioTag(d.target=='Mobile'?'Mobile 9:19':d.target=='Web'?'Web 16:9':'Desktop 16:10'),
         FilterChip(label:Text(previewClicks?'Preview on':'Preview off'),selected:previewClicks,
           avatar:Icon(previewClicks?Icons.play_arrow_rounded:Icons.touch_app_outlined,size:16),onSelected:(v)=>setState(()=>previewClicks=v)),
         IconButton(tooltip:'Undo · Ctrl+Z',onPressed:c.canUndo?c.undo:null,icon:const Icon(Icons.undo_rounded)),
         IconButton(tooltip:'Redo · Ctrl+Y',onPressed:c.canRedo?c.redo:null,icon:const Icon(Icons.redo_rounded)),
         IconButton(tooltip:'Toggle layers',onPressed:()=>setState(()=>showLayers=!showLayers),icon:Icon(Icons.layers_outlined,color:showLayers?violet:muted)),
-        IconButton(tooltip:'Edit selected component',onPressed:selectedElement==null?null:openComponentEditor,icon:const Icon(Icons.edit_outlined)),
+        IconButton(tooltip:'Edit selected component',onPressed:d.approved||selectedElement==null?null:openComponentEditor,icon:const Icon(Icons.edit_outlined)),
         IconButton(tooltip:'Fullscreen canvas',onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(insetPadding:const EdgeInsets.all(12),child:SingleChildScrollView(child:Column(children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),StudioVisualCanvas(controller:c,navigation:false,interactive:previewClicks,simulation:simulation,onElement:handleElementTap)])))),icon:const Icon(Icons.open_in_full)),
         if (c.canUseServerAi)
           OutlinedButton.icon(
@@ -173,7 +172,7 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
             icon: const Icon(Icons.auto_awesome, size: 17),
             label: const Text('Google Stitch'),
           ),
-        OutlinedButton.icon(onPressed:()async{
+        OutlinedButton.icon(onPressed:d.approved?null:()async{
           final ok=await confirmAction(context,'Rebuild all layouts?',
             'This replaces existing layer arrangements with suggested ones. Create a snapshot first to preserve your current design.');
           if(ok) {
@@ -185,10 +184,10 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
       ])),const SizedBox(height:12),
       LayoutBuilder(builder:(context,size){
         final left=_layers(c);
-        final center=StudioVisualCanvas(key:ValueKey(showFlow),controller:c,navigation:showFlow,interactive:previewClicks,simulation:simulation,onElement:handleElementTap,onScreen:(i)=>setState(()=>selected=i),selectedScreen:active?.id,selectedElement:selectedElement);
+        final center=StudioVisualCanvas(controller:c,navigation:false,interactive:previewClicks,simulation:simulation,onElement:handleElementTap,onScreen:(i)=>setState(()=>selected=i),selectedScreen:active?.id,selectedElement:selectedElement);
         return size.maxWidth>650?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[if(showLayers)...[SizedBox(width:220,child:left),const SizedBox(width:10)],Expanded(child:center)]):Column(children:[if(showLayers)left,center]);
       }),
-      const SizedBox(height:17),Row(children:[OutlinedButton.icon(onPressed:()=>widget.controller.snapshot(),icon:const Icon(Icons.history_rounded),label:const Text('Create local snapshot')),const Spacer(),FilledButton.icon(onPressed:widget.onContinue,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Review designs'))]),
+      const SizedBox(height:17),Row(children:[OutlinedButton.icon(onPressed:d.approved?null:()=>widget.controller.snapshot(),icon:const Icon(Icons.history_rounded),label:const Text('Create local snapshot')),const Spacer(),FilledButton.icon(onPressed:widget.onContinue,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Review designs'))]),
     ])));
   }
   void openComponentEditor(){
