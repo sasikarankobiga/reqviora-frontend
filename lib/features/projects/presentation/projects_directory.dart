@@ -15,88 +15,174 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = widget.items.map((p) => p.category)
-      .where((name) => name.isNotEmpty).toSet().toList()..sort();
+    final categories =
+        widget.items
+            .map((p) => p.category)
+            .where((name) => name.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
     return ValueListenableBuilder<String>(
       valueListenable: projectSearch,
       builder: (context, globalQuery, _) {
         final needle = query.trim().isNotEmpty ? query : globalQuery;
-        final filtered = filterProjectSummaries(widget.items,
-          query: needle, category: category);
-        final visible = filtered.where((p) {
-          final value = p.status.toLowerCase();
-          if (statusFilter == 'Drafts') return value.contains('draft');
-          if (statusFilter == 'Completed') {
-            return value.contains('complete') || value.contains('approved');
-          }
-          return true;
-        }).toList();
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          LayoutBuilder(builder: (context, box) => Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12, runSpacing: 12, children: [
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                const Text('My Projects', style: TextStyle(fontSize: 24,
-                  fontWeight: FontWeight.w900, color: AppColors.ink)),
-                const SizedBox(width: 10),
-                SmallLabel('${widget.items.length} Projects'),
-              ]),
-              Wrap(spacing: 9, runSpacing: 8, children: [
-                for (final filter in ['All', 'Drafts', 'Completed'])
-                  ChoiceChip(label: Text(filter == 'All' ? 'All (${widget.items.length})' : filter),
-                    selected: statusFilter == filter,
-                    onSelected: (_) => setState(() => statusFilter = filter)),
-                const SizedBox(width: 7),
-                IconButton(tooltip: 'Grid view', icon: const Icon(Icons.grid_view_rounded),
-                  color: gridView ? AppColors.purple : AppColors.muted,
-                  onPressed: () => setState(() => gridView = true)),
-                IconButton(tooltip: 'List view', icon: const Icon(Icons.view_list_rounded),
-                  color: !gridView ? AppColors.purple : AppColors.muted,
-                  onPressed: () => setState(() => gridView = false)),
-              ]),
-            ],
-          )),
-          const SizedBox(height: 17),
-          Wrap(spacing: 12, runSpacing: 10, children: [
-            SizedBox(width: 280, child: TextField(
-              key: const ValueKey('project-search'),
-              onChanged: (value) => setState(() => query = value),
-              decoration: const InputDecoration(
-                hintText: 'Search your projects',
-                prefixIcon: Icon(Icons.search_rounded)),
-            )),
-            if (categories.isNotEmpty)
-              SizedBox(width: 255, child: DropdownButtonFormField<String?>(
-                key: const ValueKey('project-category-filter'),
-                initialValue: category,
-                isExpanded: true,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.filter_list_rounded)),
-                hint: const Text('All categories'),
-                items: [
-                  const DropdownMenuItem<String?>(value: null,
-                    child: Text('All categories')),
-                  for (final c in categories)
-                    DropdownMenuItem<String?>(value: c, child: Text(c)),
-                ],
-                onChanged: (value) => setState(() => category = value),
-              )),
-          ]),
-          const SizedBox(height: 18),
-          if (visible.isEmpty)
-            const SurfaceCard(child: Padding(padding: EdgeInsets.all(25),
-              child: Text('No projects match your search or filters.')))
-          else
-            LayoutBuilder(builder: (context, box) {
-              final columns = gridView
-                ? box.maxWidth >= 1120 ? 3 : box.maxWidth >= 680 ? 2 : 1 : 1;
-              final width = (box.maxWidth - (columns - 1) * 17) / columns;
-              return Wrap(spacing: 17, runSpacing: 17, children: [
-                for (final project in visible)
-                  SizedBox(width: width, child: _ProjectCard(project: project)),
-              ]);
-            }),
-        ]);
+        final filtered = filterProjectSummaries(
+          widget.items,
+          query: needle,
+          category: category,
+        );
+        final visible =
+            filtered.where((p) {
+              final value = p.status.toLowerCase();
+              if (statusFilter == 'Drafts') return value.contains('draft');
+              if (statusFilter == 'Completed') {
+                return value.contains('complete') || value.contains('approved');
+              }
+              return true;
+            }).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LayoutBuilder(
+              builder:
+                  (context, box) => Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            'My Projects',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SmallLabel('${widget.items.length} Projects'),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 9,
+                        runSpacing: 8,
+                        children: [
+                          for (final filter in ['All', 'Drafts', 'Completed'])
+                            ChoiceChip(
+                              label: Text(
+                                filter == 'All'
+                                    ? 'All (${widget.items.length})'
+                                    : filter,
+                              ),
+                              selected: statusFilter == filter,
+                              onSelected:
+                                  (_) => setState(() => statusFilter = filter),
+                            ),
+                          const SizedBox(width: 7),
+                          IconButton(
+                            tooltip: 'Grid view',
+                            icon: const Icon(Icons.grid_view_rounded),
+                            color:
+                                gridView ? AppColors.purple : AppColors.muted,
+                            onPressed: () => setState(() => gridView = true),
+                          ),
+                          IconButton(
+                            tooltip: 'List view',
+                            icon: const Icon(Icons.view_list_rounded),
+                            color:
+                                !gridView ? AppColors.purple : AppColors.muted,
+                            onPressed: () => setState(() => gridView = false),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+            ),
+            const SizedBox(height: 17),
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                SizedBox(
+                  width: 280,
+                  child: TextField(
+                    key: const ValueKey('project-search'),
+                    onChanged: (value) => setState(() => query = value),
+                    decoration: const InputDecoration(
+                      hintText: 'Search your projects',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                ),
+                if (categories.isNotEmpty)
+                  SizedBox(
+                    width: 255,
+                    child: DropdownButtonFormField<String?>(
+                      key: const ValueKey('project-category-filter'),
+                      initialValue: category,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.filter_list_rounded),
+                      ),
+                      hint: const Text('All categories'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All categories'),
+                        ),
+                        for (final c in categories)
+                          DropdownMenuItem<String?>(
+                            value: c,
+                            child: Text(
+                              c,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) => setState(() => category = value),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            if (visible.isEmpty)
+              const SurfaceCard(
+                child: Padding(
+                  padding: EdgeInsets.all(25),
+                  child: Text('No projects match your search or filters.'),
+                ),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, box) {
+                  final columns =
+                      gridView
+                          ? box.maxWidth >= 1120
+                              ? 3
+                              : box.maxWidth >= 680
+                              ? 2
+                              : 1
+                          : 1;
+                  final width = (box.maxWidth - (columns - 1) * 17) / columns;
+                  return Wrap(
+                    spacing: 17,
+                    runSpacing: 17,
+                    children: [
+                      for (final project in visible)
+                        SizedBox(
+                          width: width,
+                          child: _ProjectCard(project: project),
+                        ),
+                    ],
+                  );
+                },
+              ),
+          ],
+        );
       },
     );
   }
