@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,6 +40,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final otpController = TextEditingController();
+  final otpFocus = FocusNode();
+  Timer? _resendTimer;
 
   late bool isRegister;
 
@@ -44,6 +49,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   bool showPassword = false;
   bool showConfirmPassword = false;
   bool showAuthenticatorCode = false;
+  bool emailOtpRequired = false;
 
   String? errorMessage;
   String? successMessage;
@@ -91,6 +97,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     passwordController.dispose();
     confirmPasswordController.dispose();
     otpController.dispose();
+    otpFocus.dispose();
+    _resendTimer?.cancel();
 
     super.dispose();
   }
@@ -101,10 +109,12 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     context.go(isRegister ? '/login' : '/register');
   }
 
-  Future<void> submitForm() async {
+  Future<void> submitForm({bool resend = false}) async {
     if (isLoading || registrationComplete || isLocalDemo) return;
 
+    _requestingNewCode = resend;
     _hasValidationErrors = !(formKey.currentState?.validate() ?? false);
+    _requestingNewCode = false;
     if (_hasValidationErrors) {
       return;
     }
@@ -157,7 +167,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         await repository.signIn(
           emailController.text.trim(),
           passwordController.text,
-          otpCode: showAuthenticatorCode ? otpController.text.trim() : null,
+          otpCode:
+              !resend && (showAuthenticatorCode || emailOtpRequired)
+                  ? otpController.text.trim()
+                  : null,
         );
 
         if (!mounted) return;
@@ -173,7 +186,33 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             e.statusCode == 401 &&
             (e.message == 'One-time password required.' ||
                 e.message == 'One-time password required. (HTTP 401)')) {
-          showAuthenticatorCode = true;
+          if (!showAuthenticatorCode) {
+            final firstChallenge = !emailOtpRequired;
+            emailOtpRequired = true;
+            if (firstChallenge || resend) {
+              otpController.clear();
+              _resendTimer?.cancel();
+              _resendTimer = Timer(const Duration(seconds: 60), () {
+                if (mounted) setState(() => _resendTimer = null);
+              });
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) otpFocus.requestFocus();
+              });
+            }
+            errorMessage =
+                firstChallenge || resend
+                    ? uiText(
+                      context,
+                      'Check your email for a sign-in code.',
+                      'உள்நுழைவுக் குறியீட்டிற்கு உங்கள் மின்னஞ்சலைப் பார்க்கவும்.',
+                    )
+                    : uiText(
+                      context,
+                      'The code could not be verified. Check the code or request a new one.',
+                      'குறியீட்டை உறுதிப்படுத்த முடியவில்லை. சரிபார்க்கவும் அல்லது புதியதைக் கோரவும்.',
+                    );
+            return;
+          }
         }
 
         errorMessage = authErrorMessage(e);
@@ -186,6 +225,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       }
     }
   }
+
+  bool _requestingNewCode = false;
 
   Widget buildAuthForm(BuildContext context) {
     return Padding(
@@ -206,18 +247,28 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                   )
                   : uiText(context, 'Welcome back', 'மீண்டும் வரவேற்கிறோம்'),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF14182F), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -.8),
+              style: const TextStyle(
+                color: Color(0xFF14182F),
+                fontSize: 34,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -.8,
+              ),
             ),
 
             const SizedBox(height: 8),
 
             const SizedBox(height: 4),
-            const Align(alignment: Alignment.centerRight, child: LanguageSwitcher()),
+            const Align(
+              alignment: Alignment.centerRight,
+              child: LanguageSwitcher(),
+            ),
 
             Text(
               uiText(
                 context,
-                isRegister ? 'Get started with REQVIORA and build your next product with a structured second brain.' : 'Log in to your REQVIORA account',
+                isRegister
+                    ? 'Get started with REQVIORA and build your next product with a structured second brain.'
+                    : 'Log in to your REQVIORA account',
                 'உங்கள் REQVIORA பணியிடத்திற்கான பாதுகாப்பான அணுகல்',
               ),
               textAlign: TextAlign.center,
@@ -225,15 +276,23 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             ),
 
             if (isLocalDemo) ...[
-              Container(padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFFF0EBFF),
-                  borderRadius: BorderRadius.circular(12)),
-                child: const Text('Design preview only. Authentication requires the backend; open the demo workspace to explore safely.',
-                  style: TextStyle(fontSize: 12, color: AppColors.purple))),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0EBFF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Design preview only. Authentication requires the backend; open the demo workspace to explore safely.',
+                  style: TextStyle(fontSize: 12, color: AppColors.purple),
+                ),
+              ),
               const SizedBox(height: 13),
-              OutlinedButton.icon(onPressed: () => context.go('/projects'),
+              OutlinedButton.icon(
+                onPressed: () => context.go('/projects'),
                 icon: const Icon(Icons.dashboard_outlined),
-                label: const Text('Open demo workspace')),
+                label: const Text('Open demo workspace'),
+              ),
               const SizedBox(height: 12),
             ],
             const SizedBox(height: 24),
@@ -331,7 +390,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       : const [AutofillHints.password],
               decoration: InputDecoration(
                 labelText: uiText(context, 'Password', 'கடவுச்சொல்'),
-                hintText: isRegister ? 'Create a password' : 'Enter your password',
+                hintText:
+                    isRegister ? 'Create a password' : 'Enter your password',
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   tooltip:
@@ -439,7 +499,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             ],
 
             // Optional authenticator code toggle.
-            if (!isRegister) ...[
+            if (!isRegister && !emailOtpRequired) ...[
               const SizedBox(height: 8),
 
               Align(
@@ -477,40 +537,67 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             ],
 
             // OTP is displayed only when requested.
-            if (!isRegister && showAuthenticatorCode) ...[
+            if (!isRegister && (showAuthenticatorCode || emailOtpRequired)) ...[
               const SizedBox(height: 12),
 
               TextFormField(
                 key: const ValueKey('auth-otp'),
                 controller: otpController,
+                focusNode: otpFocus,
                 enabled: !isLoading && !registrationComplete,
                 keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
                 decoration: InputDecoration(
                   labelText: uiText(
                     context,
-                    'Authenticator code',
-                    'அங்கீகாரக் குறியீடு',
+                    emailOtpRequired ? 'Email code' : 'Authenticator code',
+                    emailOtpRequired
+                        ? 'மின்னஞ்சல் குறியீடு'
+                        : 'அங்கீகாரக் குறியீடு',
                   ),
                   helperText: uiText(
                     context,
-                    'Enter the code from your authenticator app.',
-                    'அங்கீகார செயலியிலுள்ள குறியீட்டை உள்ளிடவும்.',
+                    emailOtpRequired
+                        ? 'Enter the six-digit sign-in code.'
+                        : 'Enter the code from your authenticator app.',
+                    emailOtpRequired
+                        ? 'ஆறு இலக்க உள்நுழைவுக் குறியீட்டை உள்ளிடவும்.'
+                        : 'அங்கீகார செயலியிலுள்ள குறியீட்டை உள்ளிடவும்.',
                   ),
                   helperMaxLines: 2,
                   prefixIcon: const Icon(Icons.security_outlined),
                 ),
                 validator: (value) {
+                  if (_requestingNewCode) return null;
                   final code = (value ?? '').trim();
 
                   return RegExp(r'^\d{6}$').hasMatch(code)
                       ? null
                       : uiText(
                         context,
-                        'Enter a valid 6-digit authenticator code',
-                        'சரியான 6 இலக்க அங்கீகாரக் குறியீட்டை உள்ளிடவும்',
+                        'Enter a valid 6-digit code',
+                        'சரியான 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
                       );
                 },
               ),
+              if (emailOtpRequired)
+                TextButton(
+                  onPressed:
+                      isLoading || _resendTimer != null
+                          ? null
+                          : () => submitForm(resend: true),
+                  child: Text(
+                    uiText(
+                      context,
+                      'Request a new code',
+                      'புதிய குறியீட்டைக் கோரவும்',
+                    ),
+                  ),
+                ),
             ],
 
             const SizedBox(height: 24),
@@ -518,7 +605,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             // Submit button.
             AuthGradientButton(
               buttonKey: const ValueKey('auth-submit'),
-              onPressed: isLocalDemo || isLoading || registrationComplete ? null : submitForm,
+              onPressed:
+                  isLocalDemo || isLoading || registrationComplete
+                      ? null
+                      : submitForm,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child:
@@ -544,15 +634,28 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
             if (!isRegister) ...[
               const SizedBox(height: 12),
-              const Row(children: [Expanded(child: Divider()),
-                Padding(padding: EdgeInsets.symmetric(horizontal: 14),
-                  child: Text('Or continue with', style: TextStyle(color: AppColors.muted))),
-                Expanded(child: Divider()),]),
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: Text(
+                      'Or continue with',
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
               const SizedBox(height: 12),
-              Tooltip(message: 'Google sign-in is not configured on this backend.',
-                child: OutlinedButton.icon(onPressed: null,
+              Tooltip(
+                message: 'Google sign-in is not configured on this backend.',
+                child: OutlinedButton.icon(
+                  onPressed: null,
                   icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
-                  label: const Text('Continue with Google · Unavailable'))),
+                  label: const Text('Continue with Google · Unavailable'),
+                ),
+              ),
             ],
 
             // Switch Login / Registration mode.

@@ -75,7 +75,9 @@ class AuthRepository {
     final attempt = ++_loginAttempt;
     final generation = authSession.generation;
 
-    final result = await api.post('/api/auth/login', {
+    final path =
+        api.browserSessions ? '/api/auth/browser/login' : '/api/auth/login';
+    final result = await api.post(path, {
       'email': email.trim(),
       'password': password,
       if (otpCode != null && otpCode.isNotEmpty) 'otpCode': otpCode,
@@ -88,6 +90,16 @@ class AuthRepository {
       );
     }
 
+    if (api.browserSessions) {
+      final credentials = ApiClient.parseBrowserSession(result);
+      authSession.startBrowserSession(
+        credentials.userId,
+        credentials.token,
+        credentials.expiresAt,
+        credentials.csrf,
+      );
+      return;
+    }
     if (result is! Map) {
       throw const ApiException(502, 'Invalid authentication response.');
     }
@@ -307,7 +319,9 @@ class AuthRepository {
     _loginAttempt++;
 
     try {
-      if (refreshToken != null) {
+      if (api.browserSessions && authSession.authenticated) {
+        await api.logoutBrowserSession(generation);
+      } else if (refreshToken != null) {
         await api.post('/api/auth/logout', {'refreshToken': refreshToken});
       }
     } finally {

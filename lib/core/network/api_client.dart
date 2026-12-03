@@ -9,6 +9,9 @@ import '../config/app_config.dart';
 import '../auth/auth_session.dart';
 import 'backend_connection.dart';
 
+typedef BrowserCredentials =
+    ({String userId, String token, DateTime expiresAt, String csrf});
+
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
 
@@ -32,13 +35,19 @@ class _SessionSnapshot {
 }
 
 class ApiClient {
-  ApiClient(this._http, {this.requestTimeout = const Duration(seconds: 60)});
+  ApiClient(
+    this._http, {
+    this.requestTimeout = const Duration(seconds: 60),
+    this.browserSessions = kIsWeb && !isLocalDemo,
+  });
 
   final http.Client _http;
   final Duration requestTimeout;
+  final bool browserSessions;
 
   Future<bool>? _refreshInFlight;
   int? _refreshGeneration;
+  int? _browserLogoutGeneration;
 
   Future<T> _network<T>(Future<T> Function() send) async {
     backendConnection.setPhase(
@@ -130,7 +139,10 @@ class ApiClient {
       !path.startsWith('/api/auth/') &&
       authSession.generation == snapshot.generation &&
       authSession.authenticated &&
-      snapshot.refreshToken != null;
+      _browserLogoutGeneration != snapshot.generation &&
+      (browserSessions
+          ? authSession.csrfToken != null
+          : snapshot.refreshToken != null);
 
   Future<bool> _recoverUnauthorized(
     String path,
@@ -160,7 +172,7 @@ class ApiClient {
   Future<bool> _refreshOnce(_SessionSnapshot snapshot) async {
     if (authSession.generation != snapshot.generation ||
         !authSession.authenticated ||
-        snapshot.refreshToken == null) {
+        (!browserSessions && snapshot.refreshToken == null)) {
       return false;
     }
 
@@ -190,6 +202,30 @@ class ApiClient {
   }
 
   Future<bool> _exchangeRefresh(_SessionSnapshot snapshot) async {
+    if (browserSessions) {
+      try {
+        final csrf = authSession.csrfToken;
+        if (csrf == null) return false;
+        final result = await _browserRefresh(snapshot.generation, csrf);
+        if (authSession.generation != snapshot.generation) return false;
+        if (result.userId != authSession.browserUserId) {
+          authSession.signOut(expired: true);
+          return false;
+        }
+        return authSession.refreshBrowserSession(
+          snapshot.generation,
+          result.token,
+          result.expiresAt,
+          result.csrf,
+        );
+      } on ApiException catch (error) {
+        if (authSession.generation == snapshot.generation &&
+            (error.statusCode == 401 || error.statusCode == 403)) {
+          authSession.signOut(expired: true);
+        }
+        return false;
+      }
+    }
     final currentToken = snapshot.refreshToken;
 
     if (currentToken == null) {
@@ -262,6 +298,96 @@ class ApiClient {
       // a potentially valid authentication session.
       return false;
     }
+  }
+
+  Future<void> restoreBrowserSession() async {
+    if (!browserSessions || authSession.authenticated) return;
+    final generation = authSession.generation;
+    try {
+      final csrf = await _browserCsrf(generation);
+      final result = await _browserRefresh(generation, csrf);
+      if (authSession.generation == generation) {
+        authSession.startBrowserSession(
+          result.userId,
+          result.token,
+          result.expiresAt,
+          result.csrf,
+        );
+      }
+    } on ApiException {
+      // An absent cookie or unavailable service leaves the app signed out.
+    }
+  }
+
+  Future<void> logoutBrowserSession(int generation) async {
+    _browserLogoutGeneration = generation;
+    await _refreshInFlight;
+    _ensureSession(generation);
+    final csrf = authSession.csrfToken;
+    if (csrf == null) return;
+    final response = await _network(
+      () => _http.post(
+        _uri('/api/auth/browser/logout'),
+        headers: {'X-CSRF-Token': csrf},
+      ),
+    );
+    _ensureSession(generation);
+    _parse(response);
+  }
+
+  Future<BrowserCredentials> _browserRefresh(
+    int generation,
+    String csrf,
+  ) async {
+    _ensureSession(generation);
+    final response = await _network(
+      () => _http.post(
+        _uri('/api/auth/browser/refresh'),
+        headers: {'Accept': 'application/json', 'X-CSRF-Token': csrf},
+      ),
+    );
+    _ensureSession(generation);
+    return parseBrowserSession(_parse(response));
+  }
+
+  Future<String> _browserCsrf(int generation) async {
+    _ensureSession(generation);
+    final response = await _network(
+      () => _http.get(
+        _uri('/api/auth/browser/csrf'),
+        headers: {'Accept': 'application/json'},
+      ),
+    );
+    _ensureSession(generation);
+    return _readCsrf(_parse(response));
+  }
+
+  static String _readCsrf(Object? data) {
+    final csrf = data is Map ? data['csrfToken'] : null;
+    if (csrf is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(csrf)) {
+      throw const ApiException(502, 'Invalid browser session response.');
+    }
+    return csrf;
+  }
+
+  static BrowserCredentials parseBrowserSession(Object? data) {
+    final csrf = _readCsrf(data);
+    final response = data as Map;
+    final token = response['accessToken'];
+    final userId = response['userId'];
+    final rawExpiry = response['accessTokenExpiresAt'];
+    final expiry = rawExpiry is String ? DateTime.tryParse(rawExpiry) : null;
+    if (userId is! String ||
+        !RegExp(
+          r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
+        ).hasMatch(userId) ||
+        token is! String ||
+        token.trim().isEmpty ||
+        expiry == null ||
+        !expiry.isAfter(DateTime.now().toUtc())) {
+      throw const ApiException(502, 'Invalid browser session credentials.');
+    }
+    return (userId: userId, token: token, expiresAt: expiry, csrf: csrf);
   }
 
   Future<http.Response> _sendAuthenticated(
@@ -353,7 +479,8 @@ class ApiClient {
     final body = jsonEncode(data);
     final response = await _sendAuthenticated(
       path,
-      (token) => _http.patch(_uri(path), headers: _headersFor(token), body: body),
+      (token) =>
+          _http.patch(_uri(path), headers: _headersFor(token), body: body),
     );
     return _parse(response);
   }
@@ -375,12 +502,15 @@ class ApiClient {
     final response = await _sendAuthenticated(path, (token) async {
       final request = http.MultipartRequest('POST', _uri(path));
       request.headers.addAll(_multipartHeadersFor(token));
-      request.files.add(http.MultipartFile.fromBytes(
-        'file',
-        bytes,
-        filename: 'avatar.${mediaType.subtype == 'jpeg' ? 'jpg' : mediaType.subtype}',
-        contentType: mediaType,
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename:
+              'avatar.${mediaType.subtype == 'jpeg' ? 'jpg' : mediaType.subtype}',
+          contentType: mediaType,
+        ),
+      );
       return http.Response.fromStream(await _http.send(request));
     });
     final result = _parse(response);

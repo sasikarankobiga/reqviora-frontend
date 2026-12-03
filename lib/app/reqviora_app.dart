@@ -67,6 +67,7 @@ String? safeLocalDestination(String? candidate) {
       path == '/projects' ||
       path.startsWith('/projects/') ||
       path == '/account' ||
+      path == '/settings' ||
       path == '/security/mfa' ||
       path == '/ai-jobs' ||
       path == '/admin' ||
