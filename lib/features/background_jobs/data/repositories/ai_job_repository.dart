@@ -2,7 +2,7 @@ import '../../../../core/auth/auth_session.dart';
 import '../../../../core/business_reference.dart';
 import '../../../../core/network/api_client.dart';
 
-enum AiJobState { queued, running, completed, failed }
+enum AiJobState { queued, running, completed, failed, cancelled }
 
 bool _validGuid(String value) =>
     RegExp(
@@ -12,10 +12,11 @@ bool _validGuid(String value) =>
 
 AiJobState _parseState(dynamic value) {
   return switch (value) {
-    'queued' => AiJobState.queued,
+    'queued' || 'pending' => AiJobState.queued,
     'running' => AiJobState.running,
     'completed' => AiJobState.completed,
     'failed' => AiJobState.failed,
+    'cancelled' => AiJobState.cancelled,
     _ => throw const ApiException(502, 'Invalid AI job state.'),
   };
 }
@@ -36,7 +37,8 @@ class AiJobStatus {
   final String? referenceId;
 
   bool get isTerminal =>
-      state == AiJobState.completed || state == AiJobState.failed;
+      state == AiJobState.completed || state == AiJobState.failed ||
+      state == AiJobState.cancelled;
 
   String? get failureMessage =>
       state == AiJobState.failed ? 'AI provider request failed.' : null;
@@ -79,7 +81,10 @@ class AiJobRepository {
     }
   }
 
-  Future<AiJobStatus> submit(String prompt) async {
+  Future<AiJobStatus> submit(String prompt, {
+    required String projectId,
+    required String requestKey,
+  }) async {
     final generation = _captureSession();
     final value = prompt.trim();
 
@@ -89,14 +94,22 @@ class AiJobRepository {
       );
     }
 
-    final raw = await api.post(basePath, {'prompt': value});
+    if (!_validGuid(projectId) || requestKey.trim().isEmpty ||
+        requestKey.length > 128 || requestKey.trimLeft().toLowerCase().startsWith('builder-assist/') ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(requestKey)) {
+      throw ArgumentError('A valid project ID and request key are required.');
+    }
+    final raw = await api.post(basePath, {
+      'projectId': projectId,
+      'prompt': value,
+    }, key: requestKey);
 
     _checkSession(generation);
 
     if (raw is! Map ||
         raw['id'] is! String ||
         !_validGuid(raw['id'] as String) ||
-        raw['state'] != 'queued') {
+        !['pending', 'queued', 'running', 'completed', 'failed', 'cancelled'].contains(raw['state'])) {
       throw const ApiException(502, 'Invalid AI job receipt.');
     }
 
