@@ -17,6 +17,7 @@ import 'studio_live_preview.dart';
 import 'studio_step_health.dart';
 import 'studio_theme_panel.dart';
 import 'studio_ai_prompt.dart';
+import 'studio_preview_dialog.dart';
 
 class StudioBuilderPage extends ConsumerStatefulWidget {
   const StudioBuilderPage({super.key,required this.projectId,required this.step});
@@ -83,7 +84,16 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
         _=>StudioReviewPage(projectId:widget.projectId,controller:c),
       };
       return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[studioTag('STEP $step OF 8'),const Spacer(),Text('${((step/8)*100).round()}% journey',style:const TextStyle(color:muted,fontSize:12))]),
+        Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          studioTag('STEP $step OF 8'),
+          Text('${((step/8)*100).round()}% journey', style: const TextStyle(color: muted, fontSize: 12)),
+          OutlinedButton.icon(
+            key: const ValueKey('studio-step-preview'),
+            onPressed: () => showStudioPreview(context, c, step),
+            icon: const Icon(Icons.visibility_outlined, size: 17),
+            label: const Text('Live preview'),
+          ),
+        ]),
         const SizedBox(height:13),heading('Step $step — ${studioSteps[step-1]}',subtitle:const [
           'Define audience, identity, scope and project requirements.',
           'Screens → features → summary.',
@@ -110,7 +120,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
         if(step>=4&&step<=6 && MediaQuery.sizeOf(context).width>=1050)
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Expanded(child:SingleChildScrollView(child:Column(children:[content,const SizedBox(height:12),StudioStepHealth(controller:c,step:step)]))),
-            const SizedBox(width:14),SizedBox(width:320,child:StudioLivePreview(controller:c,interactive:step==6)),
+            const SizedBox(width:14),SizedBox(width:320,child:SingleChildScrollView(child:StudioLivePreview(controller:c,interactive:step==6))),
           ]))
         else if(step>=4&&step<=6) Column(children:[content,const SizedBox(height:12),StudioLivePreview(controller:c,interactive:step==6),const SizedBox(height:12),StudioStepHealth(controller:c,step:step)])
         else content,
