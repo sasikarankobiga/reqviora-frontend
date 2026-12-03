@@ -1,0 +1,105 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:reqviora_frontend/core/auth/auth_session.dart';
+import 'package:reqviora_frontend/core/network/api_client.dart';
+import 'package:reqviora_frontend/features/projects/application/projects_providers.dart';
+import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
+import 'package:reqviora_frontend/features/studio_v7/presentation/studio_builder.dart';
+import 'package:reqviora_frontend/l10n/app_localizations.dart';
+
+void main() {
+  setUp(authSession.signOut);
+  tearDown(authSession.signOut);
+
+  const widths = <double>[320, 375, 768, 1024, 1200, 1440];
+
+  for (final width in widths) {
+    for (final step in [3, 4, 5, 6, 7]) {
+      testWidgets('V11 Builder step $step at width $width', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 900);
+
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        authSession.signIn('test-account');
+
+        final projectId = 'responsive-$step-$width';
+
+        final draft =
+            StudioDraft()
+              ..name = 'Library Project'
+              ..idea = 'Help students find books'
+              ..audience = 'Students'
+              ..highestStep = step;
+
+        draft.screens.add(
+          StudioScreen(
+            id: 'screen-1',
+            name: 'Home',
+            features: ['Search books'],
+          ),
+        );
+
+        draft.selectedScreenId = 'screen-1';
+
+        final api = ApiClient(
+          MockClient((request) async {
+            if (request.url.path.endsWith('/drafts/current')) {
+              return http.Response(
+                jsonEncode({
+                  'draft': {'studioV7': draft.toJson()},
+                  'concurrencyToken': 'test-token',
+                }),
+                200,
+              );
+            }
+
+            if (request.url.path.endsWith('/projects/$projectId')) {
+              return http.Response(
+                jsonEncode({'id': projectId, 'name': 'Library Project'}),
+                200,
+              );
+            }
+
+            return http.Response('{}', 404);
+          }),
+        );
+
+        addTearDown(api.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(api)],
+            child: MaterialApp(
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StudioBuilderPage(projectId: projectId, step: step),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        final controller = studioFor(projectId);
+
+        expect(controller.loaded, isTrue);
+        expect(controller.error, isNull);
+
+        expect(
+          find.text('Step $step — ${studioSteps[step - 1]}'),
+          findsOneWidget,
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}

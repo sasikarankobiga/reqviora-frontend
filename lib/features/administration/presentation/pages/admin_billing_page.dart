@@ -19,6 +19,7 @@ class AdminBillingPage extends ConsumerStatefulWidget {
 class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
   final _code = TextEditingController();
   final _project = TextEditingController();
+  final _transactionSearch = TextEditingController();
   late final AdminBillingRepository _repository;
   AdminPaymentStatus _status = AdminPaymentStatus.all;
   AdminBillingCurrency _currency = AdminBillingCurrency.all;
@@ -45,6 +46,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
     _operation++;
     _code.clear();
     _project.clear();
+    _transactionSearch.clear();
     if (mounted) {
       setState(() {
         _summary = null;
@@ -62,6 +64,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
     authSession.removeListener(_sessionChanged);
     _code.dispose();
     _project.dispose();
+    _transactionSearch.dispose();
     super.dispose();
   }
 
@@ -546,6 +549,11 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
   Widget _paymentDirectory() {
     final page = _payments;
     if (page == null) return const SizedBox.shrink();
+    final query = _transactionSearch.text.trim().toLowerCase();
+    final visible = page.items.where((item) => query.isEmpty || [
+      item.paymentId, item.projectId, item.orderReference, item.status,
+      item.currency, item.amount.toStringAsFixed(2),
+    ].any((value) => value.toLowerCase().contains(query))).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -553,11 +561,29 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
           '${_t('Transactions', 'பரிவர்த்தனைகள்')}: ${page.total}',
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        if (page.items.isEmpty)
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('billing-current-page-search'),
+          controller: _transactionSearch,
+          enabled: !_busy,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: _t('Search current page', 'தற்போதைய பக்கத்தில் தேடு'),
+            hintText: _t('Order, payment, project or status', 'ஆணை, கட்டணம், திட்டம் அல்லது நிலை'),
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: _t('Clear search', 'தேடலை அழி'),
+              onPressed: _busy ? null : () => setState(_transactionSearch.clear),
+              icon: const Icon(Icons.clear),
+            ),
+          ),
+        ),
+        Text(_t('Search applies only to loaded transactions on this page. Use server filters for other pages.', 'இந்தப் பக்கத்தில் ஏற்றப்பட்ட பரிவர்த்தனைகளுக்கு மட்டும் தேடல் பொருந்தும். மற்ற பக்கங்களுக்கு பின்தள வடிகட்டிகளைப் பயன்படுத்தவும்.')),
+        if (visible.isEmpty)
           Text(
             _t('No matching transactions.', 'பொருந்தும் பரிவர்த்தனைகள் இல்லை.'),
           ),
-        for (final item in page.items)
+        for (final item in visible)
           Card(
             child: ListTile(
               title: Text(
