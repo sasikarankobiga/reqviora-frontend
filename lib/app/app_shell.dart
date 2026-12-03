@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/auth_session.dart';
 import '../core/config/app_config.dart';
+import '../core/constants/builder_stages.dart';
 import '../core/network/backend_connection.dart';
 import '../features/auth/application/auth_providers.dart';
 import '../features/auth/presentation/authenticated_identity.dart';
@@ -201,11 +202,6 @@ class _Sidebar extends ConsumerWidget {
 
             const SizedBox(height: 12),
 
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: LanguageSwitcher(),
-            ),
-
             const SizedBox(height: 20),
 
             const Padding(
@@ -224,7 +220,9 @@ class _Sidebar extends ConsumerWidget {
             link(
               context,
               Icons.space_dashboard_rounded,
-              uiText(context, 'Dashboard', 'முகப்புப் பலகை'),
+              projectId == null
+                  ? uiText(context, 'My Projects', 'எனது திட்டங்கள்')
+                  : uiText(context, 'Dashboard', 'முகப்புப் பலகை'),
               '/projects',
             ),
 
@@ -278,6 +276,15 @@ class _Sidebar extends ConsumerWidget {
                 uiText(context, '8-Step Builder', '8 படி வடிவமைப்பு'),
                 '/projects/$projectId/builder/1',
               ),
+
+              if (GoRouterState.of(context).uri.path.contains('/builder/'))
+                for (var i = 1; i <= builderStageNames.length; i++)
+                  link(
+                    context,
+                    Icons.looks_one_outlined,
+                    '$i. ${localizedStageName(context, i - 1, builderStageNames[i - 1])}',
+                    '/projects/$projectId/builder/$i',
+                  ),
 
               link(
                 context,
@@ -460,7 +467,7 @@ class _Topbar extends StatelessWidget {
           ),
         ),
 
-        const SmallLabel('V1 · PRODUCT CORE', color: AppColors.purple),
+        const LanguageSwitcher(),
 
         const SizedBox(width: 12),
 

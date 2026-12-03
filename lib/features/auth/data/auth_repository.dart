@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/auth/auth_session.dart';
 import '../domain/registration_result.dart';
@@ -140,6 +142,49 @@ class AuthRepository {
     }
 
     return result;
+  }
+
+  Future<Map<String, dynamic>> updateProfile(String displayName) async {
+    _requireProfileSession();
+    final name = displayName.trim();
+    if (name.length < 2 || name.length > 200) {
+      throw ArgumentError('Display name must contain 2 to 200 characters.');
+    }
+    final result = await api.patch('/api/users/me/profile', {
+      'displayName': name,
+    });
+    if (result is! Map<String, dynamic>) {
+      throw const ApiException(502, 'Invalid account profile response.');
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> uploadProfileImage(
+    String filename,
+    Uint8List bytes,
+  ) {
+    _requireProfileSession();
+    return api.uploadProfileImage(filename, bytes);
+  }
+
+  Future<Uint8List> getProfileImage() async {
+    _requireProfileSession();
+    final bytes = await api.getBytes('/api/users/me/profile-image');
+    if (bytes.isEmpty || bytes.length > 2 * 1024 * 1024) {
+      throw const ApiException(502, 'Invalid profile image response.');
+    }
+    return Uint8List.fromList(bytes);
+  }
+
+  Future<void> deleteProfileImage() {
+    _requireProfileSession();
+    return api.delete('/api/users/me/profile-image');
+  }
+
+  void _requireProfileSession() {
+    if (!authSession.authenticated) {
+      throw const ApiException(401, 'Sign in to manage your profile.');
+    }
   }
 
   Future<void> requestEmailChange(String newEmail) async {

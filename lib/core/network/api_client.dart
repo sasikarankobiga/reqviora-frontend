@@ -349,6 +349,47 @@ class ApiClient {
     return _parse(response);
   }
 
+  Future<dynamic> patch(String path, Map<String, dynamic> data) async {
+    final body = jsonEncode(data);
+    final response = await _sendAuthenticated(
+      path,
+      (token) => _http.patch(_uri(path), headers: _headersFor(token), body: body),
+    );
+    return _parse(response);
+  }
+
+  Future<Map<String, dynamic>> uploadProfileImage(
+    String filename,
+    Uint8List bytes,
+  ) async {
+    if (bytes.isEmpty || bytes.length > 2 * 1024 * 1024) {
+      throw ArgumentError('Choose an image no larger than 2 MB.');
+    }
+    final mediaType = switch (filename.split('.').last.toLowerCase()) {
+      'png' => MediaType('image', 'png'),
+      'jpg' || 'jpeg' => MediaType('image', 'jpeg'),
+      'webp' => MediaType('image', 'webp'),
+      _ => throw ArgumentError('Choose a PNG, JPEG or WebP image.'),
+    };
+    const path = '/api/users/me/profile-image';
+    final response = await _sendAuthenticated(path, (token) async {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.headers.addAll(_multipartHeadersFor(token));
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: 'avatar.${mediaType.subtype == 'jpeg' ? 'jpg' : mediaType.subtype}',
+        contentType: mediaType,
+      ));
+      return http.Response.fromStream(await _http.send(request));
+    });
+    final result = _parse(response);
+    if (result is! Map<String, dynamic>) {
+      throw const ApiException(502, 'Invalid profile image response.');
+    }
+    return result;
+  }
+
   // PUT request.
   Future<dynamic> put(String path, Map<String, dynamic> data) async {
     final body = jsonEncode(data);

@@ -38,8 +38,10 @@ class BuilderPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          _StageBar(projectId: projectId, selected: number),
-          const SizedBox(height: 22),
+          if (MediaQuery.sizeOf(context).width < 960) ...[
+            _StageBar(projectId: projectId, selected: number),
+            const SizedBox(height: 22),
+          ],
           if (number == 1)
             ref
                 .watch(projectDraftProvider(projectId))
