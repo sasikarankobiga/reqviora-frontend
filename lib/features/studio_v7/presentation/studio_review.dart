@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_quality.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,24 +58,24 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           ])),
           if(quality.findings.isEmpty)const Text('No issues in the current local rule set.',style:TextStyle(fontSize:12,color:muted)),
         ])),
-        const SizedBox(height:11),OutlinedButton.icon(onPressed:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)setState(()=>message=ok ? (isLocalDemo ? 'Working draft saved on this device.' : 'Working draft saved to backend.') : 'Draft save failed. Download the ZIP for backup.');},icon:const Icon(Icons.save_outlined),label:const Text('Save review draft')),
+        const SizedBox(height:11),OutlinedButton.icon(onPressed:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)setState(()=>message=ok ? (isLocalDemo ? 'Working draft saved on this device.' : 'Working draft saved to backend.') : 'Draft save failed. Download the ZIP for backup.');},icon:const Icon(Icons.save_outlined),label:Text(uiText(context, 'Save review draft', 'மதிப்பாய்வு வரைவைச் சேமி'))),
       ]),
       _=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        studioTag('Working draft · not approved',tint:const Color(0xFFB06F1E),icon:Icons.info_outline),const SizedBox(height:12),
+        studioTag(uiText(context, 'Working draft · not approved', 'பணி வரைவு · அங்கீகரிக்கப்படவில்லை'),tint:const Color(0xFFB06F1E),icon:Icons.info_outline),const SizedBox(height:12),
         const Text('Export a complete project reference with screen specifications, feature mapping, navigation, theme, components and decisions.',style:TextStyle(color:muted,fontSize:12,height:1.5)),
         const SizedBox(height:15),
         studioCard(color:const Color(0xFFF8F9FE),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           heading('Second Brain working draft ZIP',subtitle:'19 structured reference files + manifest.json'),
           const SizedBox(height:14),Wrap(spacing:10,runSpacing:10,children:[
-            FilledButton.icon(onPressed:problems.isEmpty&&!exporting?()=>exportDraft():null,icon:const Icon(Icons.download_rounded),label:Text(exporting?'Preparing…':'Export draft ZIP')),
-            Tooltip(message: isLocalDemo ? 'Invitations are unavailable without a backend. Copy or export instead.' : 'Invite collaborators',child:OutlinedButton.icon(onPressed:isLocalDemo?null:()=>share(),icon:const Icon(Icons.share_outlined),label:const Text('Share project'))),
-            OutlinedButton.icon(onPressed:()=>copySummary(),icon:const Icon(Icons.copy_outlined),label:const Text('Copy summary')),
+            FilledButton.icon(onPressed:problems.isEmpty&&!exporting?()=>exportDraft():null,icon:const Icon(Icons.download_rounded),label:Text(exporting?uiText(context, 'Preparing…', 'தயாராகிறது…'):uiText(context, 'Export draft ZIP', 'வரைவு ZIP ஏற்றுமதி'))),
+            Tooltip(message: isLocalDemo ? 'Invitations are unavailable without a backend. Copy or export instead.' : 'Invite collaborators',child:OutlinedButton.icon(onPressed:isLocalDemo?null:()=>share(),icon:const Icon(Icons.share_outlined),label:Text(uiText(context, 'Share project', 'திட்டத்தைப் பகிர்')))),
+            OutlinedButton.icon(onPressed:()=>copySummary(),icon:const Icon(Icons.copy_outlined),label:Text(uiText(context, 'Copy summary', 'சுருக்கத்தை நகலெடு'))),
           ]),
           const SizedBox(height:9),const Text('This download is an editable local draft export. Official approved exports require server validation, approval and permission checks.',style:TextStyle(color:muted,fontSize:11,height:1.5)),
         ])),const SizedBox(height:16),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           heading('Local version history',subtitle:'Create and restore editable snapshots in this browser.'),
-          const SizedBox(height:12),OutlinedButton.icon(onPressed:d.approved?null:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:const Text('Save snapshot')),
+          const SizedBox(height:12),OutlinedButton.icon(onPressed:d.approved?null:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:Text(uiText(context, 'Save snapshot', 'நிலைப்பதிவைச் சேமி'))),
           const SizedBox(height:10),if(d.revisions.isEmpty)const Text('No snapshots yet.',style:TextStyle(color:muted,fontSize:12)),
           for(int i=d.revisions.length-1;i>=0;i--)Padding(padding:const EdgeInsets.only(bottom:7),child:Row(children:[
             const Icon(Icons.history,size:17,color:muted),const SizedBox(width:8),
@@ -102,7 +103,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
               setState(() => message = c.restoreSnapshot(i)
                 ? 'Snapshot restored.'
                 : 'Snapshot could not be restored.');
-            },child:const Text('Restore')),
+            },child:Text(uiText(context, 'Restore', 'மீட்டெடு'))),
           ])),
         ])),const SizedBox(height:14),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Official approval & revision',subtitle:'Server-authorized owner approval only.'),const SizedBox(height:12),
@@ -123,11 +124,11 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
               ),
               OutlinedButton(
                 onPressed: c.saving || mapping ? null : () => openServerBuilder(7),
-                child: const Text('Open Blueprint workspace'),
+                child: Text(uiText(context, 'Open Blueprint workspace', 'வடிவமைப்புப் பணியிடத்தைத் திற')),
               ),
               OutlinedButton(
                 onPressed: c.saving ? null : () => openServerBuilder(8),
-                child: const Text('Open server review and exports'),
+                child: Text(uiText(context, 'Open server review and exports', 'பின்தள மதிப்பாய்வையும் ஏற்றுமதிகளையும் திற')),
               ),
             ]),
           ],
@@ -141,7 +142,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${labels[i]}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),
       const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${labels[section]}',subtitle:'Review this section before moving to the next.'),const Divider(height:28,color:border),body,
         if(message!=null)Padding(padding:const EdgeInsets.only(top:13),child:Text(message!,style:const TextStyle(color:muted,fontSize:12))),
-        const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:const Text('Previous')),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Next review'))else studioTag('Last review section')]),
+        const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:Text(uiText(context, 'Previous', 'முந்தையது'))),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:Text(uiText(context, 'Next review', 'அடுத்த மதிப்பாய்வு')))else studioTag('Last review section')]),
       ])),
     ]);
   }
