@@ -11,6 +11,7 @@ import '../../auth/presentation/authenticated_identity.dart';
 import '../../studio_v7/presentation/studio_project_setup.dart';
 import '../../../core/config/app_config.dart';
 import '../../billing/data/project_quota_repository.dart';
+import '../../../l10n/language_settings.dart';
 part 'projects_directory.dart';
 part 'projects_cards.dart';
 
@@ -31,7 +32,7 @@ class ProjectsPage extends ConsumerWidget {
     final categories = projects.asData == null ? '—'
         : '${items.map((p) => p.category).where((s) => s.isNotEmpty).toSet().length}';
 
-    return AppShell(pageTitle: 'Dashboard', child: Column(
+    return AppShell(pageTitle: uiText(context, 'My Projects', 'எனது திட்டங்கள்'), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         LayoutBuilder(builder: (context, size) => Wrap(
@@ -48,7 +49,7 @@ class ProjectsPage extends ConsumerWidget {
                   style: TextStyle(fontSize: 13, color: AppColors.muted)),
               ])),
             GradientActionButton(onPressed: () => openStudioProjectDialog(context, ref),
-              label: 'Create New Project'),
+              label: uiText(context, 'Create New Project', 'புதிய திட்டத்தை உருவாக்கு')),
           ],
         )),
         const SizedBox(height: 24),
@@ -59,23 +60,23 @@ class ProjectsPage extends ConsumerWidget {
           final width = (size.maxWidth - (columns - 1) * 13) / columns;
           return Wrap(spacing: 13, runSpacing: 13, children: [
             SizedBox(width: width, child: _Metric(
-              icon: Icons.folder_open_rounded, title: 'Total Projects', value: count,
+              icon: Icons.folder_open_rounded, title: uiText(context, 'Total Projects', 'மொத்த திட்டங்கள்'), value: count,
               color: AppColors.purple, tint: const Color(0xFFF5F0FF))),
             SizedBox(width: width, child: _Metric(
-              icon: Icons.edit_note_rounded, title: 'Drafts', value: drafts,
+              icon: Icons.edit_note_rounded, title: uiText(context, 'Drafts', 'வரைவுகள்'), value: drafts,
               color: const Color(0xFFD7961A), tint: const Color(0xFFFFFBED))),
             SizedBox(width: width, child: _Metric(
-              icon: Icons.check_circle_outline_rounded, title: 'Completed', value: completed,
+              icon: Icons.check_circle_outline_rounded, title: uiText(context, 'Completed', 'முடிந்தவை'), value: completed,
               color: AppColors.green, tint: const Color(0xFFF0FFF8))),
             SizedBox(width: width, child: _Metric(
-              icon: Icons.category_outlined, title: 'Categories', value: categories,
+              icon: Icons.category_outlined, title: uiText(context, 'Categories', 'வகைகள்'), value: categories,
               color: AppColors.blue, tint: const Color(0xFFF2F6FF))),
           ]);
         }),
         if (quota.asData?.value case final allowance?)
           Padding(padding: const EdgeInsets.only(top: 14), child: SurfaceCard(child: Text(allowance.enabled
-            ? 'Free projects remaining: ${allowance.remaining} / ${allowance.limit}'
-            : 'Free project quota enforcement is disabled by the server.'))),
+            ? uiText(context, 'Free projects remaining: ${allowance.remaining} / ${allowance.limit}', 'மீதமுள்ள இலவச திட்டங்கள்: ${allowance.remaining} / ${allowance.limit}')
+            : uiText(context, 'Free project quota enforcement is disabled by the server.', 'இலவச திட்ட வரம்பு சேவையகத்தில் முடக்கப்பட்டுள்ளது.')))),
         const SizedBox(height: 28),
         projects.when(
           data: (data) => data.isEmpty

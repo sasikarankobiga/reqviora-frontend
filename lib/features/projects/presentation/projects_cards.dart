@@ -55,8 +55,8 @@ class _ProjectCard extends ConsumerWidget {
     final access = ref.watch(projectAccessProvider(project.id)).asData?.value;
     final state = project.status.toLowerCase();
     final finished = state.contains('complete') || state.contains('approved');
-    final status = finished ? 'Completed'
-      : state.contains('draft') ? 'Draft' : 'In Progress';
+    final status = finished ? uiText(context, 'Completed', 'முடிந்தது')
+      : state.contains('draft') ? uiText(context, 'Draft', 'வரைவு') : uiText(context, 'In Progress', 'செயலில்');
     return Material(color: Colors.white, borderRadius: BorderRadius.circular(17),
       child: InkWell(
         borderRadius: BorderRadius.circular(17),
@@ -111,7 +111,7 @@ class _ProjectCard extends ConsumerWidget {
               child: OutlinedButton.icon(
                 onPressed: () => context.go('/projects/${project.id}/studio/input'),
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Continue'))),
+                label: Text(uiText(context, 'Continue', 'தொடரவும்')))),
           ]),
         ),
       ),

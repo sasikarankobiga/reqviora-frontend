@@ -148,9 +148,11 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       final links = await showStudioMappingDialog(context, c.draft, requirements);
       if (!mounted || links == null || !c.canUseServerAi || c.localRevision != revision) return;
       final ok = await c.mapCanonicalBlueprint(api, links, revision);
-      if (mounted) setState(() => message = ok
-        ? 'Canonical Blueprint saved. Open server review to validate and approve.'
-        : c.error ?? 'Draft changed. Review mappings again.');
+      if (mounted) {
+        setState(() => message = ok
+          ? 'Canonical Blueprint saved. Open server review to validate and approve.'
+          : c.error ?? 'Draft changed. Review mappings again.');
+      }
     } catch (_) {
       if (mounted) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
     } finally {

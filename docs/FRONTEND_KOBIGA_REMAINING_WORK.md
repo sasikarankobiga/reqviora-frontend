@@ -15,3 +15,7 @@ Unresolved: complete localization coverage, live provider and deployment tests, 
 ## Backend-contract follow-up
 
 Read-only inspection of backend develop a72a30e confirmed POST /api/projects/{id}/blueprints/map-studio. Frontend offers explicit confirmed requirement mapping and concurrency-token guarded canonical save. Existing canonical approval and export workflow remains the authorized route. Contract test added; live provider, deployed session and complete browser approval/export tests remain release gates. No backend writes.
+
+## Verification follow-up
+
+Fixed the analyzer lint reported for e717895. Dashboard navigation, quota text, card state, profile smoke and step labels now have additional Tamil localization coverage. The isolated workflow pins backend a72a30e and extends real HTTP coverage for display-name edit, profile image upload/replacement/removal, TXT upload/parse, quota/access, confirmed manual requirements, canonical Studio mapping, validation, approval lock and official ZIP download. Chrome smoke adds language switching and profile edit. These are newly added tests, not confirmed pass results. Provider flags remain disabled in isolated CI; no real provider or payment calls or backend writes are performed outside the disposable fixture. PDF/DOCX/OCR, microphone transcription, real Gemini/Stitch, PayHere, deployed session restore, broader localization and authorized per-user admin quota remain release gates.

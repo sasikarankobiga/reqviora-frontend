@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
+import '../../../l10n/language_settings.dart';
 
 class StudioStepperV9 extends StatelessWidget {
   const StudioStepperV9({super.key, required this.projectId,
@@ -48,7 +49,7 @@ class StudioStepperV9 extends StatelessWidget {
                       fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(height: 8),
-                Text(studioSteps[i-1], textAlign: TextAlign.center,
+                Text(uiText(context, studioSteps[i-1], const ['அடையாளம் மற்றும் பயனர்கள்', 'திரைகள் மற்றும் அம்சங்கள்', 'தோற்றம்', 'சின்னம் மற்றும் பிராண்ட்', 'கூறுகள் மற்றும் வழிசெலுத்தல்', 'இணைப்புகள் மற்றும் செயல்கள்', 'வடிவமைப்புப் பணியிடம்', 'மதிப்பாய்வு மற்றும் ஏற்றுமதி'][i-1]), textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10.5, height: 1.2,
                     color: i == step ? violet : ink,
                     fontWeight: i == step ? FontWeight.w900 : FontWeight.w600)),

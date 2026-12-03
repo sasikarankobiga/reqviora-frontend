@@ -108,6 +108,11 @@ void main() {
     final create = find.text('Create New Project');
     await _waitFor(tester, create);
     expect(authSession.authenticated, isTrue);
+    await _tap(tester, find.byKey(const ValueKey('app-language-switcher')));
+    await _tap(tester, find.text('தமிழ்'));
+    await _waitFor(tester, find.text('புதிய திட்டத்தை உருவாக்கு'));
+    await _tap(tester, find.byKey(const ValueKey('app-language-switcher')));
+    await _tap(tester, find.text('English'));
     await _tap(tester, create);
     final name = find.byKey(const ValueKey('v7-project-name'));
     await _waitFor(tester, name);
@@ -127,5 +132,14 @@ void main() {
     addTearDown(transport.dispose);
     final project = await transport.get('/api/projects/$id') as Map;
     expect(project['name'], 'Browser CI project');
-  }, timeout: const Timeout(Duration(minutes: 4)));
+    appRouter.go('/account');
+    await _tap(tester, find.byKey(const ValueKey('profile-edit')));
+    final editName = find.byKey(const ValueKey('profile-edit-name'));
+    await _waitFor(tester, editName);
+    await tester.enterText(editName, 'Browser Updated Profile');
+    await _tap(tester, find.text('Save'));
+    await _waitFor(tester, find.text('Browser Updated Profile'));
+    final persisted = await AuthRepository(transport).getProfile();
+    expect(persisted['displayName'], 'Browser Updated Profile');
+  }, timeout: const Timeout(Duration(minutes: 6)));
 }

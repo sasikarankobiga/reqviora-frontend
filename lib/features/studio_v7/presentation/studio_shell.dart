@@ -29,7 +29,7 @@ class StudioShell extends ConsumerWidget {
         Container(height: 64, padding: const EdgeInsets.symmetric(horizontal: 26), decoration: const BoxDecoration(color:Colors.white,border:Border(bottom:BorderSide(color:border))), child: Row(children: [
           if (desktop) const Icon(Icons.menu_rounded, color: ink, size: 22),
           if (desktop) const SizedBox(width: 14),
-          Expanded(child: Text('Builder / Project Studio', maxLines: 1,
+          Expanded(child: Text(uiText(context, 'Builder / Project Studio', 'வடிவமைப்பு / திட்ட மையம்'), maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ink, fontSize: 16,
               fontWeight: FontWeight.w800))),
