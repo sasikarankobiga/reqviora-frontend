@@ -24,6 +24,7 @@ class StudioShell extends ConsumerWidget {
     final controller = studioFor(projectId);
     return AnimatedBuilder(animation: controller, builder: (context, _) => LayoutBuilder(builder: (context, box) {
       final desktop = box.maxWidth >= 1000;
+      final headerWidth = box.maxWidth - (desktop ? 252 : 0);
       final navigation = _StudioNavigation(projectId: projectId, active: step, controller: controller);
       final content = Column(children: [
         Container(height: 64, padding: const EdgeInsets.symmetric(horizontal: 26), decoration: const BoxDecoration(color:Colors.white,border:Border(bottom:BorderSide(color:border))), child: Row(children: [
@@ -33,7 +34,7 @@ class StudioShell extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ink, fontSize: 16,
               fontWeight: FontWeight.w800))),
-          if(box.maxWidth>1050) SizedBox(width: 320, height: 40,
+          if(headerWidth>=1250) SizedBox(width: 320, height: 40,
             child: TextField(onSubmitted: (_) => context.go('/projects'),
               decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 19),
                 hintText: 'Search projects, templates, or docs...',
@@ -43,19 +44,19 @@ class StudioShell extends ConsumerWidget {
                     color: muted))),
               )),
           ),
-          if(box.maxWidth>800) IconButton(tooltip:'Notifications',
+          if(headerWidth>=950) IconButton(tooltip:'Notifications',
             onPressed: () => showDialog<void>(context:context, builder:(d) =>
               AlertDialog(title:const Text('Notifications'),
                 content:const Text('No new notifications on this device.'),
                 actions:[TextButton(onPressed:() => Navigator.pop(d),
                   child:const Text('Close'))])),
             icon:const Icon(Icons.notifications_none_rounded)),
-          if(box.maxWidth>800) IconButton(tooltip:'Help & Docs',
+          if(headerWidth>=950) IconButton(tooltip:'Help & Docs',
             onPressed: () => context.go('/policies'),
             icon:const Icon(Icons.help_outline_rounded)),
           if(controller.saving) const SizedBox(width: 16,height:16,child:CircularProgressIndicator(strokeWidth:2)),
-          if(box.maxWidth>740)const SizedBox(width: 8),
-          if(box.maxWidth>740)studioTag(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes',tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
+          if(headerWidth>=740)const SizedBox(width: 8),
+          if(headerWidth>=740)studioTag(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes',tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
           const SizedBox(width: 14),
           IconButton(tooltip:'Project settings',onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
           if (desktop) const LanguageSwitcher(),
@@ -72,7 +73,7 @@ class StudioShell extends ConsumerWidget {
         ])),
         if(step>=1 && step<=8) StudioStepperV9(
           projectId:projectId,step:step,draft:controller.draft),
-        Expanded(child: step>=3 && step<=6 && box.maxWidth>=1050
+        Expanded(child: step>=3 && step<=6 && box.maxWidth>=1360
           ? Padding(padding:const EdgeInsets.fromLTRB(23,16,23,16),child:Column(children:[
               if(controller.error!=null)Text(controller.error!,style:const TextStyle(color:Colors.redAccent,fontSize:12)),
               Expanded(child:child),
