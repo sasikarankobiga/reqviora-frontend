@@ -7,6 +7,7 @@ import '../../../core/frontend_identity/frontend_identity.dart';
 import '../../projects/data/demo_projects_repository.dart';
 import 'dart:convert';
 import 'studio_models.dart';
+import 'studio_review_sources.dart';
 export 'studio_models.dart';
 
 class StudioController extends ChangeNotifier {
@@ -197,6 +198,7 @@ class StudioController extends ChangeNotifier {
             Map<String, dynamic>.from(rawDraft['studioV7'] as Map),
           );
         }
+        if (response['approvedRevisionId'] != null) draft.approved = true;
       } on ApiException catch (e) {
         if (e.statusCode != 404) rethrow;
       }
@@ -232,7 +234,7 @@ class StudioController extends ChangeNotifier {
     }
   }
 
-  Future<bool> save(ApiClient api) async {
+  Future<bool> save(ApiClient api, {bool publishReviewSources = false}) async {
     if (!_sessionCurrent || saving || draft.approved) return false;
     if (!isLocalDemo && !_serverDraftReady) {
       error =
@@ -265,6 +267,7 @@ class StudioController extends ChangeNotifier {
     final before = localRevision;
     try {
       final data = {...rawDraft, 'studioV7': draft.toJson()};
+      if (publishReviewSources) appendStudioReviewSources(data, draft);
       final response = await api.put(
         '/api/projects/$projectId/drafts/current',
         {'draft': data, 'expectedConcurrencyToken': token},

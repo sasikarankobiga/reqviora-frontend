@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Session tokens remain in memory. They are never written to script-readable
-/// browser storage. Secure refresh restoration requires an HttpOnly backend
-/// cookie; until that contract exists, refresh safely returns to sign-in.
+/// Access tokens live in memory. Web refresh credentials live in backend cookies.
 enum AuthSessionPhase { signInRequired, restoring, authenticated, expired }
 
 class AuthSession extends ChangeNotifier {
@@ -12,6 +10,8 @@ class AuthSession extends ChangeNotifier {
 
   String? _token;
   String? _refreshToken;
+  String? _browserUserId;
+  String? _csrfToken;
   DateTime? _accessExpiresAt;
   AuthSessionPhase _phase = AuthSessionPhase.signInRequired;
 
@@ -22,6 +22,8 @@ class AuthSession extends ChangeNotifier {
   String? get token => _token;
 
   String? get refreshToken => _refreshToken;
+  String? get browserUserId => _browserUserId;
+  String? get csrfToken => _csrfToken;
 
   DateTime? get accessExpiresAt => _accessExpiresAt;
 
@@ -36,6 +38,8 @@ class AuthSession extends ChangeNotifier {
 
   /// Compatible with existing widget tests and one-token demo sessions.
   void signIn(String token) {
+    _browserUserId = null;
+    _csrfToken = null;
     _token = token;
     _refreshToken = null;
     _accessExpiresAt = null;
@@ -56,11 +60,45 @@ class AuthSession extends ChangeNotifier {
 
     _token = accessToken;
     _refreshToken = refreshToken;
+    _browserUserId = null;
+    _csrfToken = null;
     _accessExpiresAt = accessExpiresAt.toUtc();
     _phase = AuthSessionPhase.authenticated;
 
     _advanceGeneration();
     notifyListeners();
+  }
+
+  void startBrowserSession(
+    String userId,
+    String accessToken,
+    DateTime expiresAt,
+    String csrf,
+  ) {
+    _browserUserId = userId;
+    _csrfToken = csrf;
+    _token = accessToken;
+    _refreshToken = null;
+    _accessExpiresAt = expiresAt.toUtc();
+    _phase = AuthSessionPhase.authenticated;
+    _advanceGeneration();
+    notifyListeners();
+  }
+
+  bool refreshBrowserSession(
+    int generation,
+    String token,
+    DateTime expiresAt,
+    String csrf,
+  ) {
+    if (_generation != generation || !authenticated || _refreshToken != null) {
+      return false;
+    }
+    _token = token;
+    _csrfToken = csrf;
+    _accessExpiresAt = expiresAt.toUtc();
+    notifyListeners();
+    return true;
   }
 
   /// Replaces credentials only when the refresh response still belongs
@@ -117,6 +155,8 @@ class AuthSession extends ChangeNotifier {
   void signOut({bool expired = false}) {
     _token = null;
     _refreshToken = null;
+    _browserUserId = null;
+    _csrfToken = null;
     _accessExpiresAt = null;
     _phase =
         expired ? AuthSessionPhase.expired : AuthSessionPhase.signInRequired;

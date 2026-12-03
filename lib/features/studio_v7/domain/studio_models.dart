@@ -122,6 +122,7 @@ class StudioDraft {
   String purpose = 'UI/UX Design';
   String? logoData;
   final List<String> sourceNames = [];
+  final Map<String, String> documentIds = {};
   String palette = 'Violet Bloom';
   String font = 'Roboto';
   String logoPreset = 'Layers';
@@ -166,7 +167,7 @@ class StudioDraft {
     'headingFontSize': headingFontSize, 'bodyFontSize': bodyFontSize,
     'fontWeight': fontWeight, 'textAlign': textAlign, 'lineSpacing': lineSpacing,
     'idea': idea,
-    'purpose': purpose, 'logoData': logoData, 'sourceNames': sourceNames, 'palette': palette,
+    'purpose': purpose, 'logoData': logoData, 'sourceNames': sourceNames, 'documentIds': documentIds, 'palette': palette,
     'font': font, 'logoPreset': logoPreset, 'iconPreset': iconPreset, 'density': density, 'surface': surface, 'dark': dark,
     'primaryColor': primaryColor, 'accentColor': accentColor, 'backgroundColor': backgroundColor,
     'surfaceColor':surfaceColor,'textColor':textColor,'borderColor':borderColor,'gradientEnabled':gradientEnabled,'gradientEnd':gradientEnd,'gradientAngle':gradientAngle,
@@ -217,6 +218,13 @@ class StudioDraft {
     m.purpose = '${json['purpose'] ?? m.purpose}';
     m.logoData = json['logoData']?.toString();
     if (json['sourceNames'] is List) m.sourceNames.addAll((json['sourceNames'] as List).map((e) => '$e'));
+    if (json['documentIds'] case Map ids) {
+      for (final entry in ids.entries) {
+        if (entry.key is String && entry.value is String) {
+          m.documentIds[entry.key as String] = entry.value as String;
+        }
+      }
+    }
     m.palette = '${json['palette'] ?? m.palette}';
     m.font = '${json['font'] ?? m.font}';
     m.logoPreset = '${json['logoPreset'] ?? m.logoPreset}';
