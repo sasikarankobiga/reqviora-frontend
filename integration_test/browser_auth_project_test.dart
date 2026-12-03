@@ -16,7 +16,7 @@ const _password = 'IsolatedBrowserFixture123!';
 Future<String> _mail(http.Client client, String subject) async {
   for (var attempt = 0; attempt < 30; attempt++) {
     final response = await client.get(
-      Uri.parse('http://127.0.0.1:8025/api/v1/messages'),
+      Uri.parse('http://127.0.0.1:8026/api/v1/messages'),
     );
     if (response.statusCode == 200) {
       final messages = (jsonDecode(response.body) as Map)['messages'] as List;
@@ -27,7 +27,7 @@ Future<String> _mail(http.Client client, String subject) async {
           continue;
         }
         final detail = await client.get(Uri.parse(
-          'http://127.0.0.1:8025/api/v1/message/${message['ID']}',
+          'http://127.0.0.1:8026/api/v1/message/${message['ID']}',
         ));
         if (detail.statusCode == 200) {
           final value = (jsonDecode(detail.body) as Map)['Text'];

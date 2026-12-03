@@ -26,8 +26,6 @@ jobs:
           --health-retries 15
       mailpit:
         image: axllent/mailpit:v1.20.3
-        env:
-          MP_API_CORS: '127.0.0.1:3000,localhost:3000'
         ports:
           - 1025:1025
           - 8025:8025
@@ -83,6 +81,12 @@ jobs:
       - name: Run real Chrome UI authentication and project smoke
         shell: bash
         run: |
+          python3 scripts/ci/mailbox_bridge.py > "$RUNNER_TEMP/reqviora-mailbox-bridge.log" 2>&1 &
+          for i in {1..20}; do
+            if curl -fsS -H 'Origin: http://127.0.0.1:3000' http://127.0.0.1:8026/api/v1/messages >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS -D - -o /dev/null -H 'Origin: http://127.0.0.1:3000' http://127.0.0.1:8026/api/v1/messages | grep -i '^Access-Control-Allow-Origin: http://127.0.0.1:3000'
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
           flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3000 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false
