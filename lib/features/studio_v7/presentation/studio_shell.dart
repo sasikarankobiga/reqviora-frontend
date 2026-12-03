@@ -27,9 +27,9 @@ class StudioShell extends ConsumerWidget {
       final navigation = _StudioNavigation(projectId: projectId, active: step, controller: controller);
       final content = Column(children: [
         Container(height: 64, padding: const EdgeInsets.symmetric(horizontal: 26), decoration: const BoxDecoration(color:Colors.white,border:Border(bottom:BorderSide(color:border))), child: Row(children: [
-          const Icon(Icons.menu_rounded, color: ink, size: 22),
-          const SizedBox(width: 14),
-          Expanded(child: Text('Builder / Project Studio', maxLines: 1,
+          if (desktop) const Icon(Icons.menu_rounded, color: ink, size: 22),
+          if (desktop) const SizedBox(width: 14),
+          Expanded(child: Text(uiText(context, 'Builder / Project Studio', 'வடிவமைப்பு / திட்ட மையம்'), maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ink, fontSize: 16,
               fontWeight: FontWeight.w800))),
@@ -58,7 +58,7 @@ class StudioShell extends ConsumerWidget {
           if(box.maxWidth>740)studioTag(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes',tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
           const SizedBox(width: 14),
           IconButton(tooltip:'Project settings',onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
-          const LanguageSwitcher(),
+          if (desktop) const LanguageSwitcher(),
           const AuthenticatedAvatar(radius: 16),
           const SizedBox(width: 8),
           TextButton.icon(onPressed:(authSession.authenticated || (isLocalDemo && frontendIdentity.signedIn))?()async{
@@ -72,7 +72,7 @@ class StudioShell extends ConsumerWidget {
         ])),
         if(step>=1 && step<=8) StudioStepperV9(
           projectId:projectId,step:step,draft:controller.draft),
-        Expanded(child: step>=4 && step<=6 && box.maxWidth>=1050
+        Expanded(child: step>=3 && step<=6 && box.maxWidth>=1050
           ? Padding(padding:const EdgeInsets.fromLTRB(23,16,23,16),child:Column(children:[
               if(controller.error!=null)Text(controller.error!,style:const TextStyle(color:Colors.redAccent,fontSize:12)),
               Expanded(child:child),
@@ -85,7 +85,7 @@ class StudioShell extends ConsumerWidget {
       return Scaffold(
         backgroundColor:canvas,
         drawer:desktop?null:Drawer(width:266,child:navigation),
-        appBar:desktop?null:AppBar(title:const Text('reqviora',style:TextStyle(color:ink,fontWeight:FontWeight.w900)),backgroundColor:Colors.white),
+        appBar:desktop?null:AppBar(title:const Text('reqviora',style:TextStyle(color:ink,fontWeight:FontWeight.w900)),backgroundColor:Colors.white,actions:const [LanguageSwitcher(),SizedBox(width:8)]),
         body:SafeArea(child:Row(children:[if(desktop)SizedBox(width:252,child:navigation),Expanded(child:content)])),
       );
     }));
@@ -168,7 +168,6 @@ class _StudioNavigation extends ConsumerWidget {
             ]),
           )),
         const SizedBox(height: 22),
-        item(Icons.home_outlined, 'Dashboard', '/projects', false),
         item(Icons.folder_outlined, 'My Projects', '/projects', false),
         item(Icons.dashboard_customize_outlined, 'Templates', '/projects', false),
         item(Icons.description_outlined, 'Input Studio',
@@ -176,6 +175,10 @@ class _StudioNavigation extends ConsumerWidget {
         item(Icons.auto_fix_high_outlined, 'Builder / Project Studio',
           '/projects/$projectId/studio/1', active >= 1 && active <= 8,
           subtitle: '8 guided steps'),
+        if (active >= 1 && active <= 8)
+          for (var i = 1; i <= studioSteps.length; i++)
+            item(Icons.chevron_right, '$i. ${studioSteps[i-1]}',
+              '/projects/$projectId/studio/$i', active == i),
         const SizedBox(height: 11),
         const Divider(color: Color(0xFF69538E)),
         item(Icons.settings_outlined, 'Settings',

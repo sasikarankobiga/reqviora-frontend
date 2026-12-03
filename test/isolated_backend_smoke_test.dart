@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
+import 'package:reqviora_frontend/features/studio_v7/data/studio_blueprint_repository.dart';
+import 'package:reqviora_frontend/features/billing/data/project_quota_repository.dart';
+import 'package:reqviora_frontend/features/workspace/data/approval_export_repository.dart';
+import 'package:reqviora_frontend/features/workspace/domain/source_picker.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -75,6 +81,16 @@ void main() {
     expect(authSession.authenticated, isTrue);
     final profile = await auth.getProfile();
     expect(profile['email'], email);
+    await auth.updateProfile('CI Updated Profile');
+    expect((await auth.getProfile())['displayName'], 'CI Updated Profile');
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP0sAAAAASUVORK5CYII=');
+    await auth.uploadProfileImage('first.png', png);
+    expect(await auth.getProfileImage(), png);
+    await auth.uploadProfileImage('replacement.png', png);
+    expect(await auth.getProfileImage(), png);
+    await auth.deleteProfileImage();
+    await expectLater(auth.getProfileImage(),
+      throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 404)));
     final project = await projects.create(
       name: 'CI integration project',
       description: 'Synthetic isolated test project',
@@ -92,11 +108,58 @@ void main() {
     expect(saved.concurrencyToken, isNotNull);
     expect((await projects.draft(project.id)).identity['audience'],
         'Synthetic learners');
+    // Exercise the newest backend contracts with disposable synthetic data.
+    final quota = await ProjectQuotaRepository(api).quota();
+    expect(quota.count, 1);
+    expect(quota.remaining, inInclusiveRange(0, quota.limit));
+    final access = await ProjectQuotaRepository(api).access(project.id);
+    expect(access.free, isTrue);
+
+    final input = StudioInputRepository(api);
+    final fileId = await input.uploadDocument(project.id,
+      SourceFile('fixture.txt', Uint8List.fromList(utf8.encode('Learners can read a lesson.'))));
+    expect(await input.parseDocument(project.id, fileId), contains('Learners can read a lesson.'));
+
+    final projectPath = '/api/projects/${project.id}';
+    final candidate = await api.post('$projectPath/requirements/candidates/manual',
+      {'title': 'Read lesson', 'description': 'Learners can read a lesson.'}) as Map;
+    final reqId = candidate['id'] as String;
+    await api.post('$projectPath/requirements/$reqId/review',
+      {'expectedRevision': candidate['revision'], 'decision': 'accept'});
+    final mapping = StudioBlueprintRepository(api);
+    expect((await mapping.confirmedCandidates(project.id)).any((r) => r.id == reqId), isTrue);
+    final currentDraft = await api.get('$projectPath/drafts/current') as Map;
+    final envelope = Map<String, dynamic>.from(currentDraft['draft'] as Map);
+    envelope['studioV7'] = {
+      'targets': ['Web'],
+      'screens': [
+        {'id': 'home', 'name': 'Lesson', 'features': ['Read lesson'],
+          'elements': ['Header'], 'properties': {'Header': {'kind': 'Header'}}},
+      ],
+      'rules': [],
+    };
+    final studioSaved = await api.put('$projectPath/drafts/current',
+      {'draft': envelope, 'expectedConcurrencyToken': currentDraft['concurrencyToken']}) as Map;
+    final mapped = await mapping.mapStudio(project.id, studioSaved['concurrencyToken'] as String,
+      [{'screenId': 'home', 'feature': 'Read lesson', 'requirementIds': [reqId]}]);
+    final validation = await api.post('$projectPath/blueprints/validate',
+      {'expectedConcurrencyToken': mapped['concurrencyToken']}) as Map;
+    expect(validation['passed'], isTrue, reason: 'Canonical Blueprint must pass backend validation.');
+    final approvals = ApprovalExportRepository(api);
+    final approved = await approvals.approve(projectId: project.id,
+      expectedConcurrencyToken: mapped['concurrencyToken'] as String,
+      validationRunId: validation['id'] as String, explicitlyConfirmed: true);
+    final revisionId = (approved['revisionId'] ?? approved['id']) as String;
+    final locked = await api.get('$projectPath/drafts/current') as Map;
+    expect(locked['approvedRevisionId'], revisionId);
+    final metadata = await approvals.createExport(project.id, revisionId);
+    final exportId = (metadata['exportId'] ?? metadata['id']) as String;
+    expect(await approvals.downloadExport(project.id, exportId), isNotEmpty);
     await auth.logout();
     expect(authSession.authenticated, isFalse);
     await expectLater(
       projects.list(),
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
-  }, skip: !enabled, timeout: const Timeout(Duration(minutes: 3)));
+  }, skip: !enabled, timeout: const Timeout(Duration(minutes: 5)));
 }

@@ -2,17 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
-
-const _stepNames = [
-  'Identity &\nAudience',
-  'Screens, Features\n& Prototype',
-  'Navigation',
-  'Theme &\nBrand',
-  'Components &\nLayout',
-  'Interactions &\nStates',
-  'AI UI Design\nWorkspace',
-  'Review &\nExport',
-];
+import '../../../l10n/language_settings.dart';
 
 class StudioStepperV9 extends StatelessWidget {
   const StudioStepperV9({super.key, required this.projectId,
@@ -30,7 +20,7 @@ class StudioStepperV9 extends StatelessWidget {
       borderRadius: BorderRadius.circular(17),
       border: Border.all(color: const Color(0xFFE9E2F7))),
     child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      const SizedBox(width: 205, child: Column(
+      if (MediaQuery.sizeOf(context).width >= 850) const SizedBox(width: 205, child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('8-Step Guided Builder', style: TextStyle(
             fontSize: 16, fontWeight: FontWeight.w900, color: ink)),
@@ -50,16 +40,16 @@ class StudioStepperV9 extends StatelessWidget {
               child: SizedBox(width: 117, child: Column(children: [
                 CircleAvatar(radius: 17,
                   backgroundColor: i == step ? violet
-                    : i < step ? const Color(0xFF7D50DC)
+                    : i < draft.highestStep ? const Color(0xFF7D50DC)
                     : Colors.white,
-                  child: i < step
+                  child: i != step && i < draft.highestStep
                     ? const Icon(Icons.check, size: 17, color: Colors.white)
                     : Text('$i', style: TextStyle(
                       color: i == step ? Colors.white : ink,
                       fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(height: 8),
-                Text(_stepNames[i-1], textAlign: TextAlign.center,
+                Text(uiText(context, studioSteps[i-1], const ['அடையாளம் மற்றும் பயனர்கள்', 'திரைகள் மற்றும் அம்சங்கள்', 'தோற்றம்', 'சின்னம் மற்றும் பிராண்ட்', 'கூறுகள் மற்றும் வழிசெலுத்தல்', 'இணைப்புகள் மற்றும் செயல்கள்', 'வடிவமைப்புப் பணியிடம்', 'மதிப்பாய்வு மற்றும் ஏற்றுமதி'][i-1]), textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10.5, height: 1.2,
                     color: i == step ? violet : ink,
                     fontWeight: i == step ? FontWeight.w900 : FontWeight.w600)),

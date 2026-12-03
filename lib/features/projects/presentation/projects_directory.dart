@@ -54,9 +54,9 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text(
-                            'My Projects',
-                            style: TextStyle(
+                          Text(
+                            uiText(context, 'My Projects', 'எனது திட்டங்கள்'),
+                            style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w900,
                               color: AppColors.ink,
@@ -111,9 +111,9 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                   child: TextField(
                     key: const ValueKey('project-search'),
                     onChanged: (value) => setState(() => query = value),
-                    decoration: const InputDecoration(
-                      hintText: 'Search your projects',
-                      prefixIcon: Icon(Icons.search_rounded),
+                    decoration: InputDecoration(
+                      hintText: uiText(context, 'Search your projects', 'உங்கள் திட்டங்களைத் தேடுங்கள்'),
+                      prefixIcon: const Icon(Icons.search_rounded),
                     ),
                   ),
                 ),

@@ -8,8 +8,8 @@ void main(){
   test('Eight user-facing steps preserve navigation and design stages',(){
     expect(studioSteps.length,8);
     expect(studioSteps[1],'Screens & features');
-    expect(studioSteps[2],'Navigation');
-    expect(studioSteps[3],'Theme & brand');
+    expect(studioSteps[2], 'Theme');
+    expect(studioSteps[3], 'Logo & brand assets');
     expect(studioSteps[6],'AI UI Design workspace');
     expect(studioSteps.any((s)=>s=='Requirements'),isFalse);
   });

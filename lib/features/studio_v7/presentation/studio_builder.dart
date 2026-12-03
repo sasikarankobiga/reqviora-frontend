@@ -16,6 +16,7 @@ import 'studio_interactions_v10.dart';
 import 'studio_live_preview.dart';
 import 'studio_step_health.dart';
 import 'studio_theme_panel.dart';
+import 'studio_brand_assets.dart';
 import 'studio_ai_prompt.dart';
 import 'studio_preview_dialog.dart';
 
@@ -54,6 +55,10 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
     }
     if(widget.step==6&&d.rules.any((r)=>r.action=='Navigate' && !d.screens.any((s)=>s.id==r.target))){message('One navigation action has no valid destination.');return;}
     if(nextBusy)return;
+    if (d.approved) {
+      context.go('/projects/${widget.projectId}/studio/${(widget.step+1).clamp(1,8)}');
+      return;
+    }
     setState(()=>nextBusy=true);
     update(c,()=>d.highestStep=d.highestStep>(widget.step+1)?d.highestStep:(widget.step+1).clamp(1,8).toInt());
     final saved=await c.save(ref.read(apiClientProvider));
@@ -63,7 +68,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
   void message(String text){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text)));}
   Widget navigation(StudioController c,{bool hideNext=false,String? nextTitle})=>Padding(padding:const EdgeInsets.only(top:22),child:Row(children:[
     OutlinedButton.icon(onPressed:()=>widget.step==1?context.go('/projects/${widget.projectId}/studio/input'):widget.step==2&&substep>0?setState(()=>substep--):context.go('/projects/${widget.projectId}/studio/${widget.step-1}'),icon:const Icon(Icons.arrow_back_rounded,size:18),label:const Text('Back')),
-    const Spacer(),OutlinedButton.icon(onPressed:nextBusy?null:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)message(ok?'Draft saved successfully': 'Save failed — export a draft ZIP to keep a copy');},icon:const Icon(Icons.cloud_upload_outlined,size:18),label:const Text('Save draft')),
+    const Spacer(),OutlinedButton.icon(onPressed:nextBusy||c.draft.approved?null:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)message(ok?'Draft saved successfully': 'Save failed — export a draft ZIP to keep a copy');},icon:const Icon(Icons.cloud_upload_outlined,size:18),label:const Text('Save draft')),
     if(!hideNext)...[const SizedBox(width:10),FilledButton.icon(onPressed:nextBusy?null:()=>next(c),icon:const Icon(Icons.arrow_forward_rounded,size:18),label:Text(nextBusy?'Saving…':nextTitle??'Save & continue'))],
   ]));
   @override
@@ -75,11 +80,15 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
       if(step==2 && !c.draft.screenSuggestionsShown && c.draft.screens.isEmpty){WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)c.ensureSuggestedScreens();});}
       Widget content=switch(step){
         1=>StudioIdentityPanel(controller:c),
-        2=>Column(children:[_screens(c),if(substep!=2)...[const SizedBox(height:12),StudioAiPrompt(controller:c)]]),
-        3=>StudioVisualCanvas(controller:c),
-        4=>StudioThemePanel(controller:c),
+        2=>Column(children:[_screens(c),if(substep!=2)...[const SizedBox(height:12),StudioAiPrompt(key: ValueKey('studio-ai-${c.projectId}'),controller:c)]]),
+        3=>StudioThemePanel(controller:c),
+        4=>StudioBrandAssets(controller:c),
         5=>StudioPackLibrary(controller:c),
-        6=>StudioInteractionsV10(controller:c),
+        6=>Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          StudioVisualCanvas(controller:c),
+          const SizedBox(height: 14),
+          StudioInteractionsV10(controller:c),
+        ]),
         7=>StudioDesignWorkspace(controller:c,onContinue:()=>next(c)),
         _=>StudioReviewPage(projectId:widget.projectId,controller:c),
       };
@@ -97,10 +106,10 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
         const SizedBox(height:13),heading('Step $step — ${studioSteps[step-1]}',subtitle:const [
           'Define audience, identity, scope and project requirements.',
           'Screens → features → summary.',
-          'Link buttons and screens to define navigable journeys.',
-          'Apply project-only colors, typography, logos and assets.',
-          'Choose component pack and per-component design alternatives.',
-          'Define component behaviors and screen states.',
+          'Choose project-only colours, light or dark mode and typography.',
+          'Manage the project logo, illustrations and brand images.',
+          'Choose component styles and navigation placement.',
+          'Connect screens and configure component behaviors.',
           'Edit complete mockups, layers, properties and action routes.',
           'Review each section, validate and export project references.',
         ][step-1]),
@@ -116,13 +125,14 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
               ),
             ),
           )),
+        if (c.draft.approved) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Approved revision — read-only.')),
         const SizedBox(height:22),
-        if(step>=4&&step<=6 && MediaQuery.sizeOf(context).width>=1050)
+        if(step>=3&&step<=6 && MediaQuery.sizeOf(context).width>=1050)
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Expanded(child:SingleChildScrollView(child:Column(children:[content,const SizedBox(height:12),StudioStepHealth(controller:c,step:step)]))),
             const SizedBox(width:14),SizedBox(width:320,child:SingleChildScrollView(child:StudioLivePreview(controller:c,interactive:step==6))),
           ]))
-        else if(step>=4&&step<=6) Column(children:[content,const SizedBox(height:12),StudioLivePreview(controller:c,interactive:step==6),const SizedBox(height:12),StudioStepHealth(controller:c,step:step)])
+        else if(step>=3&&step<=6) Column(children:[content,const SizedBox(height:12),StudioLivePreview(controller:c,interactive:step==6),const SizedBox(height:12),StudioStepHealth(controller:c,step:step)])
         else content,
         if(step<7)navigation(c,nextTitle:step==2&&substep==0?'Continue: features':step==2&&substep==1?'Continue: summary':null),
       ]);

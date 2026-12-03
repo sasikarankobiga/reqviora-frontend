@@ -32,7 +32,7 @@ class _Metric extends StatelessWidget {
   );
 }
 
-class _ProjectCard extends StatelessWidget {
+class _ProjectCard extends ConsumerWidget {
   const _ProjectCard({required this.project});
   final ProjectSummary project;
 
@@ -51,11 +51,12 @@ class _ProjectCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(projectAccessProvider(project.id)).asData?.value;
     final state = project.status.toLowerCase();
     final finished = state.contains('complete') || state.contains('approved');
-    final status = finished ? 'Completed'
-      : state.contains('draft') ? 'Draft' : 'In Progress';
+    final status = finished ? uiText(context, 'Completed', 'முடிந்தது')
+      : state.contains('draft') ? uiText(context, 'Draft', 'வரைவு') : uiText(context, 'In Progress', 'செயலில்');
     return Material(color: Colors.white, borderRadius: BorderRadius.circular(17),
       child: InkWell(
         borderRadius: BorderRadius.circular(17),
@@ -85,6 +86,8 @@ class _ProjectCard extends StatelessWidget {
                 ])),
               const Icon(Icons.more_horiz_rounded, color: AppColors.muted),
             ]),
+            if (access != null) Padding(padding: const EdgeInsets.only(top: 8),
+              child: SmallLabel(projectAccessLabel(access))),
             const SizedBox(height: 15),
             Text(project.category.isEmpty ? 'UI/UX design workspace'
                 : project.category,
@@ -108,7 +111,7 @@ class _ProjectCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => context.go('/projects/${project.id}/studio/input'),
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Continue'))),
+                label: Text(uiText(context, 'Continue', 'தொடரவும்')))),
           ]),
         ),
       ),
