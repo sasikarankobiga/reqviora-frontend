@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../../core/config/app_config.dart';
 import '../../workspace/application/workspace_providers.dart';
+import '../../workspace/presentation/simulated_preview.dart';
+import '../data/studio_blueprint_repository.dart';
 import '../data/studio_export.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
@@ -21,6 +23,7 @@ class StudioReviewPage extends ConsumerStatefulWidget {
 class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
   int section=0;
   bool exporting=false;
+  bool projecting = false;
   String? message;
   static const labels=['Identity','Screens & features','Brand & components','Interactions','Validation','Export & share'];
   void next()=>setState(()=>section=(section+1).clamp(0,5).toInt());
@@ -88,6 +91,10 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(
+                onPressed: c.saving || projecting ? null : previewProjection,
+                child: Text(projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint'),
+              ),
+              OutlinedButton(
                 onPressed: c.saving ? null : () => openServerBuilder(7),
                 child: const Text('Open Blueprint workspace'),
               ),
@@ -119,6 +126,43 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       return;
     }
     if (mounted) context.go('/projects/${widget.projectId}/builder/$step');
+  }
+
+  Future<void> previewProjection() async {
+    if (projecting) return;
+    setState(() => projecting = true);
+    final controller = widget.controller;
+    final api = ref.read(apiClientProvider);
+    try {
+      if (!controller.serverSaved && !controller.draft.approved &&
+          !await controller.save(api)) {
+        if (mounted) setState(() => message = 'Save the Studio draft before requesting the projection.');
+        return;
+      }
+      if (!mounted) return;
+      final preview = await StudioBlueprintRepository(api).projectDraft(widget.projectId);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+        title: Text('Blueprint projection · Draft ${preview.draftVersion}'),
+        content: SizedBox(width: 780, child: SingleChildScrollView(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Read-only preview. Official approval uses a separately saved and validated Blueprint.'),
+            for (final issue in preview.issues) Padding(
+              padding: const EdgeInsets.only(top: 6), child: Text(issue),
+            ),
+            const SizedBox(height: 12),
+            SafePreview(blueprint: preview.blueprint),
+          ],
+        ))),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+      ));
+    } catch (error) {
+      if (mounted) setState(() => message = 'Studio Blueprint projection unavailable: $error');
+    } finally {
+      if (mounted) setState(() => projecting = false);
+    }
   }
 
   Future<void> exportDraft()async{
