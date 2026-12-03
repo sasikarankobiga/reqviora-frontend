@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../domain/studio_quality.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../../core/config/app_config.dart';
 import '../../workspace/application/workspace_providers.dart';
@@ -81,6 +82,21 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
         ])),const SizedBox(height:14),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Official approval & revision',subtitle:'Server-authorized owner approval only.'),const SizedBox(height:12),
           const Row(children:[Icon(Icons.lock_outline,color:muted,size:18),SizedBox(width:9),Expanded(child:Text('Available only after a passing backend validation run on the exact revision. No fake approval is offered here.',style:TextStyle(fontSize:12,color:muted)))]),
+          if (!isLocalDemo) ...[
+            const SizedBox(height: 12),
+            const Text('Official approval uses the project’s canonical Blueprint. Studio changes require review in the Blueprint workflow.'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton(
+                onPressed: c.saving ? null : () => openServerBuilder(7),
+                child: const Text('Open Blueprint workspace'),
+              ),
+              OutlinedButton(
+                onPressed: c.saving ? null : () => openServerBuilder(8),
+                child: const Text('Open server review and exports'),
+              ),
+            ]),
+          ],
         ])),
       ]),
     };
@@ -94,6 +110,17 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       ])),
     ]);
   }
+  Future<void> openServerBuilder(int step) async {
+    final controller = widget.controller;
+    if (controller.saving) return;
+    if (!controller.serverSaved && !controller.draft.approved &&
+        !await controller.save(ref.read(apiClientProvider))) {
+      if (mounted) setState(() => message = 'Save the Studio draft before opening the server workflow.');
+      return;
+    }
+    if (mounted) context.go('/projects/${widget.projectId}/builder/$step');
+  }
+
   Future<void> exportDraft()async{
     setState(()=>exporting=true);
     try{
