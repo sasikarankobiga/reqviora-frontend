@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/studio_models.dart';
+import '../../privacy/data/external_ai_policy_repository.dart';
 
 class StudioDesignRef {
   const StudioDesignRef(this.ref, this.name);
@@ -224,10 +225,12 @@ List<Map<String, String>> parseStudioBuilderSuggestions(String json) {
 }
 
 String studioAiError(Object error) {
+  if (isExternalAiConsentError(error)) return externalAiConsentMessage;
   if (error is ApiException) {
     return switch (error.statusCode) {
       0 || 504 => 'Request timed out or disconnected. Check status before retrying.',
-      401 || 403 => 'Sign in again or check project edit permission.',
+      401 => 'Your session expired. Sign in again.',
+      403 => 'Check your project edit permission.',
       404 => 'This operation or design is not available on the connected backend.',
       409 => 'Draft conflict. Reopen and compare the latest saved draft.',
       429 => 'Provider quota or rate limit reached. Try again later.',

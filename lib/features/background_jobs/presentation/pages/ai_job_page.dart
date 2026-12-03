@@ -8,6 +8,9 @@ import '../../../auth/application/auth_providers.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../../projects/domain/project.dart';
 import '../../data/repositories/ai_job_repository.dart';
+import '../../../privacy/data/external_ai_policy_repository.dart';
+import '../../../privacy/presentation/external_ai_policy_dialog.dart';
+import '../../../../core/network/api_client.dart';
 
 class AiJobPage extends ConsumerStatefulWidget {
   const AiJobPage({super.key, this.pollInterval = const Duration(seconds: 2)});
@@ -133,15 +136,19 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
       });
 
       await _monitor(job.id);
-    } catch (_) {
+    } catch (failure) {
       if (!_active(operation)) return;
 
       setState(() {
-        _error = uiText(
-          context,
-          'Submission could not be confirmed. Do not retry automatically.',
-          'கோரிக்கை உறுதிப்படுத்தப்படவில்லை. தானாக மீண்டும் அனுப்ப வேண்டாம்.',
-        );
+        _error = isExternalAiConsentError(failure)
+            ? externalAiConsentMessage
+            : failure is ApiException && failure.statusCode == 429
+                ? 'AI quota or rate limit reached. Try again later.'
+                : uiText(
+                    context,
+                    'Submission could not be confirmed. Do not retry automatically.',
+                    'கோரிக்கை உறுதிப்படுத்தப்படவில்லை. தானாக மீண்டும் அனுப்ப வேண்டாம்.',
+                  );
       });
     } finally {
       if (_active(operation)) {
@@ -319,6 +326,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                     ),
                   ),
                 ),
+                ExternalAiPolicyButton(disabled: !authenticated || _submitting),
                 FilledButton(
                   key: const ValueKey('ai-job-submit'),
                   onPressed:

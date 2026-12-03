@@ -15,6 +15,8 @@ import '../domain/studio_state.dart';
 import '../domain/studio_suggestions.dart';
 import 'studio_shell.dart';
 import 'studio_ui.dart';
+import '../../privacy/data/external_ai_policy_repository.dart';
+import '../../privacy/presentation/external_ai_policy_dialog.dart';
 
 class StudioIntakePage extends ConsumerStatefulWidget {
   const StudioIntakePage({super.key, required this.projectId});
@@ -165,7 +167,8 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                 'Server transcript received. Review and edit it before sharing it with AI.',
       );
     } catch (e) {
-      if (mounted) setState(() => notice = 'Transcription failed: $e');
+      if (mounted) setState(() => notice = isExternalAiConsentError(e)
+          ? externalAiConsentMessage : 'Transcription failed: $e');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -632,6 +635,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                           onPressed: busy ? null : () => parseDocument(c, name),
                           child: Text('Retry server extraction: $name'),
                         ),
+                    if (!isLocalDemo) ExternalAiPolicyButton(disabled: busy),
                     if (notice != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
