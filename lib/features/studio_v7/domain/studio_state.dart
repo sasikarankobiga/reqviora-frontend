@@ -26,6 +26,8 @@ class StudioController extends ChangeNotifier {
   bool saving = false;
   bool serverSaved = false;
   bool _serverDraftReady = false;
+  bool get canUseServerAi => !isLocalDemo && _sessionCurrent &&
+      authSession.authenticated && _serverDraftReady && !draft.approved;
   String? error;
   String? token;
   Map<String, dynamic> rawDraft = {};
@@ -287,6 +289,64 @@ class StudioController extends ChangeNotifier {
               ? 'Draft conflict: reload and compare remote changes before saving.'
               : 'Draft was not saved to the backend. ${e is ApiException ? e.message : 'Check your connection.'}';
       serverSaved = false;
+      return false;
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Save existing edits first, then perform the server's append-only import
+  /// against the resulting concurrency token. Never replace local edits with
+  /// a stale response, including edits made while the provider is processing.
+  Future<bool> importStitchDesign(
+    ApiClient api, String designRef, String previewScreenId,
+  ) async {
+    if (!canUseServerAi || saving) return false;
+    if (!await save(api)) return false;
+    if (!canUseServerAi || saving || token == null) return false;
+    final before = localRevision;
+    final expectedToken = token!;
+    saving = true;
+    error = null;
+    notifyListeners();
+    try {
+      final response = await api.postProvider(
+        '/api/projects/$projectId/stitch/designs/import',
+        {'designRef': designRef, 'expectedConcurrencyToken': expectedToken},
+      );
+      if (!_sessionCurrent) return false;
+      if (response is! Map || response['draft'] is! Map ||
+          response['approvedRevisionId'] != null) {
+        throw const FormatException('Invalid import receipt.');
+      }
+      final serverDraft = Map<String, dynamic>.from(response['draft'] as Map);
+      if (serverDraft['studioV7'] is! Map) {
+        throw const FormatException('Imported Studio draft missing.');
+      }
+      final remote = StudioDraft.fromJson(
+        Map<String, dynamic>.from(serverDraft['studioV7'] as Map),
+      );
+      final screen = remote.screens.where((s) => s.id == previewScreenId).firstOrNull;
+      if (screen == null || !screen.generated || screen.elements.isEmpty) {
+        throw const FormatException('Imported screen is missing.');
+      }
+      final nextToken = _readToken(response);
+      final editedWhileImporting = localRevision != before;
+      if (!draft.screens.any((s) => s.id == screen.id)) {
+        change(() => draft.screens.add(screen));
+      }
+      // Server returns the complete preserved envelope. Later saves merge the
+      // live editor state into it using the new token.
+      rawDraft = serverDraft;
+      token = nextToken;
+      serverSaved = !editedWhileImporting;
+      return true;
+    } catch (e) {
+      serverSaved = false;
+      error = e is ApiException && e.statusCode == 409
+          ? 'Draft conflict. Reopen and compare remote changes before importing.'
+          : 'Import was not confirmed. Check the saved draft before retrying.';
       return false;
     } finally {
       saving = false;

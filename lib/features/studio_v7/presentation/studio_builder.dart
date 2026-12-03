@@ -94,6 +94,18 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
           'Edit complete mockups, layers, properties and action routes.',
           'Review each section, validate and export project references.',
         ][step-1]),
+        if (step != 2 && step < 7 && c.canUseServerAi)
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            icon: const Icon(Icons.auto_awesome, size: 17),
+            label: const Text('Gemini suggestions'),
+            onPressed: () => showDialog<void>(
+              context: context, builder: (ctx) => Dialog(
+                child: SizedBox(width: 580, child: SingleChildScrollView(
+                  child: StudioAiPrompt(controller: c, step: step),
+                )),
+              ),
+            ),
+          )),
         const SizedBox(height:22),
         if(step>=4&&step<=6 && MediaQuery.sizeOf(context).width>=1050)
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[

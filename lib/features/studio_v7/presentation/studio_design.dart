@@ -5,6 +5,7 @@ import 'studio_ui.dart';
 import 'studio_visual_canvas.dart';
 import '../domain/studio_layout_seed.dart';
 import 'studio_behavior_preview.dart';
+import 'studio_stitch_dialog.dart';
 part 'studio_design_panels.dart';
 
 /// Safe blueprint mockup: no customer app/backend is executed in the preview.
@@ -163,6 +164,15 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
         IconButton(tooltip:'Toggle layers',onPressed:()=>setState(()=>showLayers=!showLayers),icon:Icon(Icons.layers_outlined,color:showLayers?violet:muted)),
         IconButton(tooltip:'Edit selected component',onPressed:selectedElement==null?null:openComponentEditor,icon:const Icon(Icons.edit_outlined)),
         IconButton(tooltip:'Fullscreen canvas',onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(insetPadding:const EdgeInsets.all(12),child:SingleChildScrollView(child:Column(children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),StudioVisualCanvas(controller:c,navigation:false,interactive:previewClicks,simulation:simulation,onElement:handleElementTap)])))),icon:const Icon(Icons.open_in_full)),
+        if (c.canUseServerAi)
+          OutlinedButton.icon(
+            onPressed: c.saving ? null : () => showDialog<void>(
+              context: context, barrierDismissible: false,
+              builder: (ctx) => StudioStitchDialog(controller: c),
+            ),
+            icon: const Icon(Icons.auto_awesome, size: 17),
+            label: const Text('Google Stitch'),
+          ),
         OutlinedButton.icon(onPressed:()async{
           final ok=await confirmAction(context,'Rebuild all layouts?',
             'This replaces existing layer arrangements with suggested ones. Create a snapshot first to preserve your current design.');
