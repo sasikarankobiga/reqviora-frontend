@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
-import 'studio_brand_assets.dart';
 
 class StudioThemePanel extends StatefulWidget {
   const StudioThemePanel({super.key,required this.controller});
@@ -10,7 +9,6 @@ class StudioThemePanel extends StatefulWidget {
   State<StudioThemePanel> createState()=>_StudioThemePanelState();
 }
 class _StudioThemePanelState extends State<StudioThemePanel> {
-  bool showAssets = false;
   @override
   Widget build(BuildContext context){
     final c=widget.controller,d=c.draft;
@@ -19,16 +17,7 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
         isExpanded:true,decoration:InputDecoration(labelText:name),
         items:[for(final o in options)DropdownMenuItem(value:o,child:Text(o))],
         onChanged:(v){if(v!=null)c.change(()=>change(v));});
-    return Column(children:[
-      studioCard(child: Wrap(spacing: 10, runSpacing: 8, children: [
-        ChoiceChip(label: const Text('Theme & Typography'), selected: !showAssets,
-          onSelected: (_) => setState(() => showAssets = false)),
-        ChoiceChip(key: const ValueKey('studio-brand-assets-tab'),
-          label: const Text('Logo & Assets'), selected: showAssets,
-          onSelected: (_) => setState(() => showAssets = true)),
-      ])),
-      const SizedBox(height: 13),
-      if (showAssets) StudioBrandAssets(controller: c) else ...[
+    return AbsorbPointer(absorbing: d.approved, child: Column(children:[
       studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         heading('Project theme only',subtitle:'This palette changes generated project screens, not the REQVIORA header, sidebar or app theme.'),
         const SizedBox(height:13),
@@ -46,7 +35,7 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
           SizedBox(width:178,child:ColorEditor(label:'Text',value:d.textColor??(d.dark?0xFFFFFFFF:0xFF182039),onChanged:(v)=>c.change(()=>d.textColor=v))),
           SizedBox(width:178,child:ColorEditor(label:'Border',value:d.borderColor,onChanged:(v)=>c.change(()=>d.borderColor=v))),
         ]),
-        const SizedBox(height:12),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Gradient background'),value:d.gradientEnabled,onChanged:(v)=>c.change(()=>d.gradientEnabled=v)),
+        const SizedBox(height:12),Material(type: MaterialType.transparency, child: SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Gradient background'),value:d.gradientEnabled,onChanged:(v)=>c.change(()=>d.gradientEnabled=v))),
         if(d.gradientEnabled)...[SizedBox(width:180,child:ColorEditor(label:'Gradient end',value:d.gradientEnd,onChanged:(v)=>c.change(()=>d.gradientEnd=v))),Text('Direction: ${d.gradientAngle.round()}°'),Slider(value:d.gradientAngle.clamp(0,360).toDouble(),min:0,max:360,onChanged:(v)=>c.change(()=>d.gradientAngle=v))],
       ])),const SizedBox(height:13),
       studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -64,11 +53,7 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
         Slider(value:d.bodyFontSize.clamp(10,20).toDouble(),min:10,max:20,divisions:10,onChanged:(v)=>c.change(()=>d.bodyFontSize=v)),
         Text('Line spacing · ${d.lineSpacing.toStringAsFixed(2)}'),
         Slider(value:d.lineSpacing.clamp(1,2).toDouble(),min:1,max:2,divisions:10,onChanged:(v)=>c.change(()=>d.lineSpacing=v)),
-        const Divider(height:24),
-        drop('Corner treatment',d.surface,['Rounded','Square','Pill'],(v)=>d.surface=v),
-        const SizedBox(height:9),drop('Spacing',d.density,['Compact','Comfortable','Spacious'],(v)=>d.density=v),
       ])),
-      ],
-    ]);
+    ]));
   }
 }

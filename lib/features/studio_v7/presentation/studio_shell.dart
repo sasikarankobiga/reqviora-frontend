@@ -72,7 +72,7 @@ class StudioShell extends ConsumerWidget {
         ])),
         if(step>=1 && step<=8) StudioStepperV9(
           projectId:projectId,step:step,draft:controller.draft),
-        Expanded(child: step>=4 && step<=6 && box.maxWidth>=1050
+        Expanded(child: step>=3 && step<=6 && box.maxWidth>=1050
           ? Padding(padding:const EdgeInsets.fromLTRB(23,16,23,16),child:Column(children:[
               if(controller.error!=null)Text(controller.error!,style:const TextStyle(color:Colors.redAccent,fontSize:12)),
               Expanded(child:child),
@@ -168,7 +168,6 @@ class _StudioNavigation extends ConsumerWidget {
             ]),
           )),
         const SizedBox(height: 22),
-        item(Icons.home_outlined, 'Dashboard', '/projects', false),
         item(Icons.folder_outlined, 'My Projects', '/projects', false),
         item(Icons.dashboard_customize_outlined, 'Templates', '/projects', false),
         item(Icons.description_outlined, 'Input Studio',
@@ -176,6 +175,10 @@ class _StudioNavigation extends ConsumerWidget {
         item(Icons.auto_fix_high_outlined, 'Builder / Project Studio',
           '/projects/$projectId/studio/1', active >= 1 && active <= 8,
           subtitle: '8 guided steps'),
+        if (active >= 1 && active <= 8)
+          for (var i = 1; i <= studioSteps.length; i++)
+            item(Icons.chevron_right, '$i. ${studioSteps[i-1]}',
+              '/projects/$projectId/studio/$i', active == i),
         const SizedBox(height: 11),
         const Divider(color: Color(0xFF69538E)),
         item(Icons.settings_outlined, 'Settings',
