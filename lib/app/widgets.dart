@@ -228,3 +228,34 @@ class LocalizedSectionTitle extends StatelessWidget {
     );
   }
 }
+
+
+/// Branded CTA with real FilledButton semantics, focus and disabled state.
+class GradientActionButton extends StatelessWidget {
+  const GradientActionButton({super.key, required this.onPressed,
+    required this.label, this.icon = Icons.add});
+  final VoidCallback? onPressed;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 49,
+    decoration: BoxDecoration(
+      gradient: onPressed == null ? null : const LinearGradient(
+        colors: [Color(0xFF933FEF), Color(0xFF5B27C5)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+      borderRadius: BorderRadius.circular(13),
+      boxShadow: onPressed == null ? null : const [
+        BoxShadow(color: Color(0x274B24AC), blurRadius: 13,
+          offset: Offset(0, 5)),
+      ]),
+    child: FilledButton.icon(onPressed: onPressed,
+      style: FilledButton.styleFrom(backgroundColor: Colors.transparent,
+        disabledBackgroundColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+      icon: Icon(icon, size: 20), label: Text(label)),
+  );
+}

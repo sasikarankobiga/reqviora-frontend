@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../l10n/language_settings.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/config/app_config.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_error_message.dart';
+import 'auth_visual_shell.dart';
 
 enum AccountAction { forgotPassword, resetPassword, verifyEmail, setupMfa }
 
@@ -141,7 +143,7 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
   };
 
   Future<void> _submit() async {
-    if (_protectedAction && !authSession.authenticated) {
+    if (isLocalDemo || (_protectedAction && !authSession.authenticated)) {
       return;
     }
 
@@ -337,18 +339,12 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
         action == AccountAction.verifyEmail && widget.token.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          uiText(
-            context,
-            'REQVIORA Account Security',
-            'REQVIORA கணக்குப் பாதுகாப்பு',
-          ),
-        ),
-        actions: const [LanguageSwitcher()],
-      ),
-
-      body: Center(
+      appBar: isMfa ? AppBar(title: const Text('REQVIORA Account Security'),
+        actions: const [LanguageSwitcher()]) : null,
+      body: AuthVisualShell(
+        kind: action == AccountAction.forgotPassword || action == AccountAction.resetPassword
+            ? AuthVisualKind.forgot : AuthVisualKind.verify,
+        content: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
 
@@ -367,14 +363,18 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                     mainAxisSize: MainAxisSize.min,
 
                     children: [
+                      const AuthBrandHeader(),
+                      const SizedBox(height: 30),
                       Text(
                         _title,
-                        style: Theme.of(context).textTheme.headlineSmall,
+                        style: const TextStyle(fontSize: 31, fontWeight: FontWeight.w900, color: Color(0xFF16172D)),
+                        textAlign: TextAlign.center,
                       ),
 
                       const SizedBox(height: 12),
 
-                      Text(_description),
+                      Text(_description, textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFF666B83), fontSize: 14)),
 
                       const SizedBox(height: 20),
 
@@ -623,6 +623,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                         Semantics(liveRegion: true, child: Text(_notice!)),
                       ],
 
+                      if (isLocalDemo) ...[
+                        const SizedBox(height: 12),
+                        const Text('Preview only: email delivery and token verification require a connected backend.',
+                          style: TextStyle(color: Color(0xFF7543CA), fontSize: 12)),
+                      ],
                       const SizedBox(height: 22),
 
                       FilledButton(
@@ -637,7 +642,8 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                                     _actionCompleted ||
                                     _resendSeconds > 0 ||
                                     requiresLink ||
-                                    requiresSignIn)
+                                    requiresSignIn ||
+                                    isLocalDemo)
                                 ? null
                                 : _submit,
 
@@ -723,6 +729,7 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

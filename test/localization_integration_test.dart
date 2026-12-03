@@ -69,6 +69,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField).first, 'Test Author');
+    await tester.ensureVisible(find.text('Create Account'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
     expect(find.text('Email is required'), findsOneWidget);

@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/frontend_identity/frontend_identity.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
+import '../../../l10n/language_settings.dart';
 import 'studio_stepper_v9.dart';
 import 'studio_project_setup.dart';
 import '../../auth/presentation/authenticated_identity.dart';
@@ -57,6 +58,7 @@ class StudioShell extends ConsumerWidget {
           if(box.maxWidth>740)studioTag(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes',tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
           const SizedBox(width: 14),
           IconButton(tooltip:'Project settings',onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
+          const LanguageSwitcher(),
           const AuthenticatedAvatar(radius: 16),
           const SizedBox(width: 8),
           TextButton.icon(onPressed:(authSession.authenticated || (isLocalDemo && frontendIdentity.signedIn))?()async{

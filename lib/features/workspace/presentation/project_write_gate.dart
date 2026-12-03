@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/widgets.dart';
 import '../../../core/config/app_config.dart';
+import '../../projects/data/demo_projects_repository.dart';
+import '../../../core/frontend_identity/frontend_identity.dart';
 import '../../projects/data/project_members_repository.dart';
 import '../application/workspace_providers.dart';
 import '../domain/project_edit_policy.dart';
@@ -26,6 +28,22 @@ class ProjectWriteGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (isLocalDemo) {
+      if (!frontendIdentity.signedIn ||
+          DemoProjectsRepository().lookup(projectId) == null) {
+        return Center(child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.lock_outline, size: 36),
+            const SizedBox(height: 13),
+            const Text('Project not available to this account.'),
+            TextButton(onPressed: () => context.go('/projects'),
+              child: const Text('Back to My Projects')),
+          ]),
+        ));
+      }
+      return child;
+    }
     final role =
         isLocalDemo
             ? const AsyncData<ProjectMemberRole?>(ProjectMemberRole.owner)

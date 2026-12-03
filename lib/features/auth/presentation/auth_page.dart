@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/config/app_config.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_validation.dart';
 import '../domain/auth_error_message.dart';
 import '../../privacy/presentation/policy_pages.dart';
 import '../../../l10n/language_settings.dart';
+import 'auth_visual_shell.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
   const AuthPage({
@@ -100,7 +102,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   }
 
   Future<void> submitForm() async {
-    if (isLoading || registrationComplete) return;
+    if (isLoading || registrationComplete || isLocalDemo) return;
 
     _hasValidationErrors = !(formKey.currentState?.validate() ?? false);
     if (_hasValidationErrors) {
@@ -185,65 +187,16 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     }
   }
 
-  Widget buildBrandPanel() {
-    return Container(
-      height: 520,
-      padding: const EdgeInsets.all(36),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF292051), Color(0xFF725AE5)],
-        ),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 42),
-
-          SizedBox(height: 24),
-
-          Text(
-            'REQVIORA',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-
-          SizedBox(height: 14),
-
-          Text(
-            'From Requirements to Reality',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-
-          Spacer(),
-
-          Text(
-            'Capture requirements.\n'
-            'Design user experiences.\n'
-            'Build your project Second Brain.',
-            style: TextStyle(fontSize: 15, height: 1.7, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget buildAuthForm(BuildContext context) {
-    return SurfaceCard(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Form(
         key: formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const AuthBrandHeader(),
+            const SizedBox(height: 36),
             Text(
               isRegister
                   ? uiText(
@@ -252,25 +205,37 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     'உங்கள் கணக்கை உருவாக்குங்கள்',
                   )
                   : uiText(context, 'Welcome back', 'மீண்டும் வரவேற்கிறோம்'),
-              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF14182F), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -.8),
             ),
 
             const SizedBox(height: 8),
 
-            const Align(
-              alignment: Alignment.centerRight,
-              child: LanguageSwitcher(),
-            ),
+            const SizedBox(height: 4),
+            const Align(alignment: Alignment.centerRight, child: LanguageSwitcher()),
 
             Text(
               uiText(
                 context,
-                'Secure access to your REQVIORA workspace',
+                isRegister ? 'Get started with REQVIORA and build your next product with a structured second brain.' : 'Log in to your REQVIORA account',
                 'உங்கள் REQVIORA பணியிடத்திற்கான பாதுகாப்பான அணுகல்',
               ),
+              textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.muted),
             ),
 
+            if (isLocalDemo) ...[
+              Container(padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF0EBFF),
+                  borderRadius: BorderRadius.circular(12)),
+                child: const Text('Design preview only. Authentication requires the backend; open the demo workspace to explore safely.',
+                  style: TextStyle(fontSize: 12, color: AppColors.purple))),
+              const SizedBox(height: 13),
+              OutlinedButton.icon(onPressed: () => context.go('/projects'),
+                icon: const Icon(Icons.dashboard_outlined),
+                label: const Text('Open demo workspace')),
+              const SizedBox(height: 12),
+            ],
             const SizedBox(height: 24),
 
             // Display Name is required only for registration.
@@ -283,7 +248,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
                 decoration: InputDecoration(
-                  labelText: uiText(context, 'Display Name', 'பயனர் பெயர்'),
+                  labelText: uiText(context, 'Full Name', 'பயனர் பெயர்'),
                   hintText: uiText(
                     context,
                     'Enter your full name',
@@ -336,10 +301,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               decoration: InputDecoration(
                 labelText: uiText(
                   context,
-                  'Email Address',
+                  'Email address',
                   'மின்னஞ்சல் முகவரி',
                 ),
-                prefixIcon: const Icon(Icons.email_outlined),
+                hintText: 'Enter your email address',
+                prefixIcon: const Icon(Icons.mail_outline_rounded),
               ),
               validator:
                   (value) => localizedValidation(
@@ -365,7 +331,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       : const [AutofillHints.password],
               decoration: InputDecoration(
                 labelText: uiText(context, 'Password', 'கடவுச்சொல்'),
-                prefixIcon: const Icon(Icons.lock_outline),
+                hintText: isRegister ? 'Create a password' : 'Enter your password',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   tooltip:
                       showPassword
@@ -418,6 +385,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     'Confirm Password',
                     'கடவுச்சொல்லை உறுதிப்படுத்தவும்',
                   ),
+                  hintText: 'Confirm your password',
                   prefixIcon: const Icon(Icons.lock_reset_outlined),
                   suffixIcon: IconButton(
                     tooltip:
@@ -548,9 +516,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             const SizedBox(height: 24),
 
             // Submit button.
-            FilledButton(
-              key: const ValueKey('auth-submit'),
-              onPressed: isLoading || registrationComplete ? null : submitForm,
+            AuthGradientButton(
+              buttonKey: const ValueKey('auth-submit'),
+              onPressed: isLocalDemo || isLoading || registrationComplete ? null : submitForm,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child:
@@ -574,6 +542,19 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
             const SizedBox(height: 14),
 
+            if (!isRegister) ...[
+              const SizedBox(height: 12),
+              const Row(children: [Expanded(child: Divider()),
+                Padding(padding: EdgeInsets.symmetric(horizontal: 14),
+                  child: Text('Or continue with', style: TextStyle(color: AppColors.muted))),
+                Expanded(child: Divider()),]),
+              const SizedBox(height: 12),
+              Tooltip(message: 'Google sign-in is not configured on this backend.',
+                child: OutlinedButton.icon(onPressed: null,
+                  icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                  label: const Text('Continue with Google · Unavailable'))),
+            ],
+
             // Switch Login / Registration mode.
             TextButton(
               key: const ValueKey('auth-switch-mode'),
@@ -587,7 +568,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     )
                     : uiText(
                       context,
-                      'New to REQVIORA? Register',
+                      'New to REQVIORA? Create account',
                       'புதிய பயனரா? பதிவு செய்யுங்கள்',
                     ),
               ),
@@ -705,49 +686,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final isDesktop = width >= 1000;
-
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(width < 480 ? 12 : 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
-            child:
-                isDesktop
-                    ? Row(
-                      children: [
-                        Expanded(child: buildBrandPanel()),
-
-                        const SizedBox(width: 26),
-
-                        Expanded(child: buildAuthForm(context)),
-                      ],
-                    )
-                    : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Center(
-                          child: Text(
-                            'REQVIORA',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.purple,
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        buildAuthForm(context),
-                      ],
-                    ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    body: AuthVisualShell(
+      kind: isRegister ? AuthVisualKind.register : AuthVisualKind.login,
+      content: buildAuthForm(context),
+    ),
+  );
 }

@@ -5,6 +5,8 @@ import '../../../core/auth/auth_session_provider.dart';
 import '../domain/project.dart';
 import '../domain/projects_repository.dart';
 import '../data/http_projects_repository.dart';
+import '../data/demo_projects_repository.dart';
+import '../../../core/config/app_config.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient(http.Client());
@@ -12,7 +14,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   return client;
 });
 final projectsRepositoryProvider = Provider<ProjectsRepository>(
-  (ref) => HttpProjectsRepository(ref.watch(apiClientProvider)),
+  (ref) => isLocalDemo ? DemoProjectsRepository() : HttpProjectsRepository(ref.watch(apiClientProvider)),
 );
 final projectsProvider = FutureProvider<List<ProjectSummary>>((ref) {
   ref.watch(authSessionGenerationProvider);
