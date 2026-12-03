@@ -1,0 +1,79 @@
+name: Isolated frontend-backend smoke
+
+on:
+  push:
+    branches: [develop, Kobiga]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated_smoke_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+      mailpit:
+        image: axllent/mailpit:v1.20.3
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ReqvioraDatabase: Host=127.0.0.1;Port=5432;Database=reqviora_isolated_smoke;Username=postgres;Password=isolated_smoke_fixture
+      Jwt__Key: isolated-smoke-fixture-signing-key-not-for-production
+      AccountLinks__BaseUrl: http://127.0.0.1:3000
+      Smtp__Host: 127.0.0.1
+      Smtp__Port: 1025
+      Smtp__UseSsl: 'false'
+      Smtp__FromAddress: no-reply@example.test
+      AI__Enabled: 'false'
+      Stitch__Enabled: 'false'
+      Billing__Enabled: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sasikarankobiga/reqviora-backend
+          ref: dac7dc3ef82331fe8fad5bab764bb39c3b8bb4f5
+          path: .backend
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: .backend/global.json
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+      - name: Start isolated real backend
+        working-directory: .backend
+        shell: bash
+        run: |
+          dotnet tool restore
+          dotnet build src/Reqviora.Api --configuration Debug
+          dotnet ef database update --no-build --project src/Reqviora.Infrastructure --startup-project src/Reqviora.Api --context ReqvioraDbContext
+          dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls http://127.0.0.1:5264 > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:5264/health/live >/dev/null && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Isolated services did not start.'
+          exit 1
+      - name: Run actual Flutter repository HTTP integration
+        run: |
+          flutter pub get
+          flutter test --no-pub test/isolated_backend_smoke_test.dart --dart-define=REQVIORA_ISOLATED_SMOKE=true --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false
