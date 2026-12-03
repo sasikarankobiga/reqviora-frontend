@@ -167,8 +167,10 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                 'Server transcript received. Review and edit it before sharing it with AI.',
       );
     } catch (e) {
-      if (mounted) setState(() => notice = isExternalAiConsentError(e)
-          ? externalAiConsentMessage : 'Transcription failed: $e');
+      if (mounted) {
+        setState(() => notice = isExternalAiConsentError(e)
+            ? externalAiConsentMessage : 'Transcription failed: $e');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

@@ -61,17 +61,21 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
       final updated = await widget.repository.decide(current, accepted);
       if (mounted) setState(() {policy = updated; reviewed = false;});
     } on ApiException catch (failure) {
-      if (mounted) setState(() {
-        policy = null; reviewed = false;
-        error = failure.statusCode == 409
-            ? 'The policy changed. Reload and review the new version.'
-            : 'Decision not confirmed. Reload to verify the current status.';
-      });
+      if (mounted) {
+        setState(() {
+          policy = null; reviewed = false;
+          error = failure.statusCode == 409
+              ? 'The policy changed. Reload and review the new version.'
+              : 'Decision not confirmed. Reload to verify the current status.';
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() {
-        policy = null; reviewed = false;
-        error = 'Decision not confirmed. Reload to verify the current status.';
-      });
+      if (mounted) {
+        setState(() {
+          policy = null; reviewed = false;
+          error = 'Decision not confirmed. Reload to verify the current status.';
+        });
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
