@@ -1,9 +1,12 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/auth/auth_session.dart';
 import '../../../../l10n/language_settings.dart';
 import '../../../auth/application/auth_providers.dart';
+import '../../../projects/application/projects_providers.dart';
+import '../../../projects/domain/project.dart';
 import '../../data/repositories/ai_job_repository.dart';
 
 class AiJobPage extends ConsumerStatefulWidget {
@@ -17,6 +20,10 @@ class AiJobPage extends ConsumerStatefulWidget {
 
 class _AiJobPageState extends ConsumerState<AiJobPage> {
   final _prompt = TextEditingController();
+  String? _projectId;
+  String? _requestKey;
+  String? _requestPrompt;
+  String? _requestProject;
 
   AiJobStatus? _job;
 
@@ -50,6 +57,10 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
 
     setState(() {
       _job = null;
+      _projectId = null;
+      _requestKey = null;
+      _requestPrompt = null;
+      _requestProject = null;
       _consent = false;
       _submitting = false;
       _monitoring = false;
@@ -89,6 +100,15 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
       return;
     }
 
+    final projects = ref.read(projectsProvider).asData?.value;
+    final projectId = _projectId;
+    if (projectId == null || projects == null || !projects.any((p) => p.id == projectId)) return;
+    if (_requestKey == null || _requestPrompt != prompt || _requestProject != projectId) {
+      final random = Random.secure();
+      _requestKey = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      _requestPrompt = prompt;
+      _requestProject = projectId;
+    }
     final operation = ++_operation;
 
     setState(() {
@@ -98,12 +118,15 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     });
 
     try {
-      final job = await _repository.submit(prompt);
+      final job = await _repository.submit(prompt, projectId: projectId, requestKey: _requestKey!);
 
       if (!_active(operation)) return;
 
       setState(() {
         _job = job;
+        _requestKey = null;
+        _requestPrompt = null;
+        _requestProject = null;
         _prompt.clear();
         _consent = false;
         _submitting = false;
@@ -197,6 +220,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
       AiJobState.running => uiText(context, 'Running', 'செயல்படுகிறது'),
       AiJobState.completed => uiText(context, 'Completed', 'முடிந்தது'),
       AiJobState.failed => uiText(context, 'Failed', 'தோல்வியடைந்தது'),
+      AiJobState.cancelled => uiText(context, 'Cancelled', 'ரத்து செய்யப்பட்டது'),
     };
   }
 
@@ -205,6 +229,9 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     final authenticated = authSession.authenticated;
     final job = _job;
     final unfinished = job != null && !job.isTerminal;
+    final projects = authenticated ? ref.watch(projectsProvider) : null;
+    final available = projects?.asData?.value ?? const <ProjectSummary>[];
+    final selected = available.any((p) => p.id == _projectId) ? _projectId : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -240,6 +267,23 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                       'AI வேலைகளைப் பயன்படுத்த உள்நுழையவும்.',
                     ),
                   ),
+                if (authenticated) ...[
+                  if (projects?.isLoading == true) const LinearProgressIndicator(),
+                  if (projects?.hasError == true)
+                    TextButton(onPressed: () => ref.invalidate(projectsProvider),
+                      child: Text(uiText(context, 'Retry loading projects', 'திட்டங்களை மீண்டும் ஏற்றுக'))),
+                  DropdownButton<String>(
+                    key: const ValueKey('ai-job-project'),
+                    isExpanded: true,
+                    value: selected,
+                    hint: Text(uiText(context, 'Select a project', 'திட்டத்தைத் தேர்ந்தெடுக்கவும்')),
+                    items: [for (final p in available) DropdownMenuItem(
+                      value: p.id, child: Text(p.referenceId == null ? p.name : '${p.name} · ${p.referenceId}'))],
+                    onChanged: _busy || unfinished ? null : (id) => setState(() => _projectId = id),
+                  ),
+                  if (available.isEmpty && projects?.isLoading != true)
+                    Text(uiText(context, 'An existing project is required.', 'ஏற்கனவே உள்ள திட்டம் தேவை.')),
+                ],
                 TextField(
                   key: const ValueKey('ai-job-prompt'),
                   controller: _prompt,
@@ -278,7 +322,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                 FilledButton(
                   key: const ValueKey('ai-job-submit'),
                   onPressed:
-                      authenticated && _consent && !_busy && !unfinished
+                      authenticated && selected != null && _consent && !_busy && !unfinished
                           ? _submit
                           : null,
                   child: Text(

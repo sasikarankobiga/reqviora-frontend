@@ -113,6 +113,7 @@ class StudioDraft {
   String previewState = 'Default';
   String aiPrompt = '';
   final List<Map<String, String>> aiSuggestions = [];
+  final List<Map<String, String>> stitchDesigns = [];
   double headingFontSize = 18;
   double bodyFontSize = 12;
   String fontWeight = 'Regular';
@@ -164,6 +165,7 @@ class StudioDraft {
     'target': target, 'targets': targets, 'webStack': webStack, 'audience': audience, 'audiences': audiences,
     'selectedScreenId': selectedScreenId, 'previewDevice': previewDevice,
     'previewState': previewState, 'aiPrompt': aiPrompt, 'aiSuggestions': aiSuggestions,
+    'stitchDesigns': stitchDesigns.take(40).toList(),
     'headingFontSize': headingFontSize, 'bodyFontSize': bodyFontSize,
     'fontWeight': fontWeight, 'textAlign': textAlign, 'lineSpacing': lineSpacing,
     'idea': idea,
@@ -207,6 +209,20 @@ class StudioDraft {
     if(json['aiSuggestions'] is List) {
       for(final entry in json['aiSuggestions'] as List) {
         if(entry is Map) m.aiSuggestions.add(entry.map((k,v)=>MapEntry('$k','$v')));
+      }
+    }
+    if (json['stitchDesigns'] is List) {
+      for (final entry in (json['stitchDesigns'] as List).take(40)) {
+        if (entry is Map && entry['designRef'] is String &&
+            (entry['designRef'] as String).isNotEmpty &&
+            (entry['designRef'] as String).length <= 2048 &&
+            entry['name'] is String &&
+            !m.stitchDesigns.any((item) => item['designRef'] == entry['designRef'])) {
+          m.stitchDesigns.add({
+            'designRef': entry['designRef'] as String,
+            'name': entry['name'] as String,
+          });
+        }
       }
     }
     m.headingFontSize = (json['headingFontSize'] as num?)?.toDouble() ?? 18;
