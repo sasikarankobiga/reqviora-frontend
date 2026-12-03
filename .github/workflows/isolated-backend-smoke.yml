@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: a72a30ee740734a3979b87c0fad5c24b10886e62
+          ref: b0be684d1cfe133017948914e0758120953ce6cd
           path: .backend
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -74,9 +74,18 @@ jobs:
           echo 'Isolated services did not start.'
           exit 1
       - name: Run actual Flutter repository HTTP integration
+        shell: bash
         run: |
           flutter pub get
+          set +e
           flutter test --no-pub test/isolated_backend_smoke_test.dart --dart-define=REQVIORA_ISOLATED_SMOKE=true --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo 'Sanitized backend diagnostics:'
+            tail -n 400 "$RUNNER_TEMP/reqviora-smoke.log"
+          fi
+          exit "$status"
 
       - name: Run real Chrome UI authentication, locale, project and profile smoke
         shell: bash
