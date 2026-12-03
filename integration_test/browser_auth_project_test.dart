@@ -9,6 +9,7 @@ import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/main.dart' as app;
+import 'package:reqviora_frontend/app/reqviora_app.dart';
 
 const _email = 'browser-smoke@example.test';
 const _password = 'IsolatedBrowserFixture123!';
@@ -46,7 +47,7 @@ Future<void> _waitFor(WidgetTester tester, Finder finder) async {
     if (finder.evaluate().isNotEmpty) return;
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
-  throw StateError('Expected browser widget was not rendered.');
+  throw StateError('Expected browser widget was not rendered: $finder; route: ${appRouter.routeInformationProvider.value.uri.path}; authenticated: ${authSession.authenticated}.');
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -91,6 +92,7 @@ void main() {
     await _waitFor(tester, email);
     await tester.ensureVisible(email);
     await tester.enterText(email, _email);
+    await tester.ensureVisible(password);
     await tester.enterText(password, _password);
     await _tap(tester, submit);
 
@@ -99,6 +101,7 @@ void main() {
     expect(authSession.authenticated, isFalse);
     final otp = await _mail(mail, 'REQVIORA login verification');
     expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
+    await tester.ensureVisible(otpField);
     await tester.enterText(otpField, otp);
     await _tap(tester, submit);
 
@@ -113,13 +116,13 @@ void main() {
 
     // Require the application to navigate to the real project intake page.
     final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while (!Uri.base.path.contains('/studio/input') &&
+    while (!appRouter.routeInformationProvider.value.uri.path.contains('/studio/input') &&
         DateTime.now().isBefore(deadline)) {
       await tester.pump(const Duration(milliseconds: 200));
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
-    expect(Uri.base.path, contains('/studio/input'));
-    final id = Uri.base.pathSegments[1];
+    expect(appRouter.routeInformationProvider.value.uri.path, contains('/studio/input'));
+    final id = appRouter.routeInformationProvider.value.uri.pathSegments[1];
     final transport = ApiClient(http.Client(), browserSessions: false);
     addTearDown(transport.dispose);
     final project = await transport.get('/api/projects/$id') as Map;

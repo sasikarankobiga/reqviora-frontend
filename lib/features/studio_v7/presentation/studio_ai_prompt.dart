@@ -1,89 +1,225 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../projects/application/projects_providers.dart';
-import '../../background_jobs/data/repositories/ai_job_repository.dart';
+import '../data/studio_ai_repository.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 
-/// Existing /api/ai/jobs contract, never mock completions.
-/// Returned text is reviewed; it is not silently applied to confirmed designs.
+/// Structured server suggestions are never silently applied.
 class StudioAiPrompt extends ConsumerStatefulWidget {
-  const StudioAiPrompt({super.key,required this.controller});
+  const StudioAiPrompt({super.key, required this.controller, this.step = 2});
   final StudioController controller;
+  final int step;
   @override
-  ConsumerState<StudioAiPrompt> createState()=>_StudioAiPromptState();
+  ConsumerState<StudioAiPrompt> createState() => _StudioAiPromptState();
 }
+
 class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
-  bool consent=false,busy=false;
+  bool consent = false;
+  bool busy = false;
+  bool cancelling = false;
   String? status;
+  String? jobId;
+  String? requestKey;
+  String? requestContext;
+
   @override
-  Widget build(BuildContext context){
-    final c=widget.controller,d=c.draft;
-    return studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      heading('AI prompt & human review',subtitle:'Project context is included in requests to the existing AI jobs integration. AI never auto-approves changes.'),
-      const SizedBox(height:10),
-      TextFormField(key:ValueKey('prompt-${c.projectId}'),initialValue:d.aiPrompt,maxLines:3,
-        decoration:const InputDecoration(labelText:'Describe screens, features or design improvements',hintText:'e.g. Suggest an onboarding screen and a progress tracker'),
-        onChanged:(v)=>c.change(()=>d.aiPrompt=v)),
-      CheckboxListTile(contentPadding:EdgeInsets.zero,value:consent,title:const Text('I consent to sending the prompt and project context to the configured AI provider.'),onChanged:(v)=>setState(()=>consent=v??false)),
-      Row(children:[FilledButton.icon(onPressed:isLocalDemo||busy||!consent||d.aiPrompt.trim().isEmpty?null:_submit,
-        icon:Icon(busy?Icons.hourglass_top:Icons.auto_awesome,size:18),label:Text(busy?'Waiting for provider…':'Request AI suggestions')),
-        const SizedBox(width:9),if(isLocalDemo)const Expanded(child:Text('AI suggestions need a connected provider. Manual editing is available.',style:TextStyle(fontSize:11,color:muted)))]),
-      if(status!=null)Padding(padding:const EdgeInsets.only(top:9),child:Text(status!,style:const TextStyle(fontSize:11,color:muted))),
-      const SizedBox(height:11),
-      for(final item in d.aiSuggestions.where((s)=>s['status']=='pending'))
-        Padding(padding:const EdgeInsets.only(bottom:8),child:studioCard(padding:const EdgeInsets.all(10),color:const Color(0xFFFAF9FF),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('${item['kind']??'requirement'}: ${item['title']??''}',style:const TextStyle(fontWeight:FontWeight.w600,fontSize:12)),
-          const SizedBox(height:8),Wrap(spacing:7,children:[
-            TextButton(onPressed:()=>_accept(item),child:const Text('Accept')),
-            TextButton(onPressed:()async{final value=await editText(context,title:'Edit suggestion',initial:item['title']??'',lines:3);if(value!=null)c.change(()=>item['title']=value);},child:const Text('Edit')),
-            TextButton(onPressed:()=>c.change(()=>item['status']='rejected'),child:const Text('Reject')),
-          ]),
-        ]))),
-    ]));
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final d = c.draft;
+    final disabled = !c.canUseServerAi || busy || c.saving;
+    return studioCard(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        heading('AI prompt & human review',
+          subtitle: 'Gemini builder suggestions use the configured backend. Review each suggestion before saving it.'),
+        const SizedBox(height: 10),
+        TextFormField(
+          key: ValueKey('prompt-${c.projectId}'),
+          initialValue: d.aiPrompt, maxLines: 3, maxLength: 4000,
+          enabled: !disabled && jobId == null && requestKey == null,
+          decoration: const InputDecoration(labelText: 'Describe screens, features or design improvements'),
+          onChanged: (v) => c.change(() => d.aiPrompt = v),
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero, value: consent,
+          title: const Text('I consent to sending project context and this prompt to the configured AI provider.'),
+          onChanged: busy ? null : (v) => setState(() => consent = v ?? false),
+        ),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+            onPressed: disabled || !consent ? null : _submit,
+            icon: Icon(busy ? Icons.hourglass_top : Icons.auto_awesome, size: 18),
+            label: Text(busy ? 'Waiting for provider…' : jobId != null
+                ? 'Resume job' : requestKey != null ? 'Retry submission' : 'Request AI suggestions'),
+          ),
+          if (jobId != null)
+            OutlinedButton(onPressed: cancelling ? null : _cancel, child: const Text('Cancel job')),
+          if (requestKey != null && jobId == null && !busy)
+            TextButton(onPressed: () => setState(() {
+              requestKey = null; requestContext = null;
+            }), child: const Text('Discard pending request')),
+        ]),
+        if (isLocalDemo) const Text('AI requires a connected backend. Manual editing is available.'),
+        if (status != null) Padding(
+          padding: const EdgeInsets.only(top: 9),
+          child: Text(status!, style: const TextStyle(fontSize: 12, color: muted)),
+        ),
+        const SizedBox(height: 11),
+        for (final item in d.aiSuggestions.where((s) => s['status'] == 'pending'))
+          Padding(padding: const EdgeInsets.only(bottom: 8),
+            child: studioCard(padding: const EdgeInsets.all(10), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text("${item['kind']}: ${item['title']}", style: const TextStyle(fontWeight: FontWeight.w600)),
+                Wrap(spacing: 7, children: [
+                  TextButton(onPressed: disabled ? null : () => _accept(item), child: const Text('Accept')),
+                  TextButton(onPressed: disabled ? null : () async {
+                    final value = await editText(context, title: 'Edit suggestion', initial: item['title'] ?? '', lines: 3);
+                    if (!mounted || !c.canUseServerAi || value == null || value.trim().isEmpty || value.length > 620) return;
+                    c.change(() => item['title'] = value.trim());
+                    setState(() {});
+                  }, child: const Text('Edit')),
+                  TextButton(onPressed: disabled ? null : () {
+                    c.change(() => item['status'] = 'rejected');
+                    setState(() {});
+                  }, child: const Text('Reject')),
+                ]),
+              ],
+            )),
+          ),
+        for (final item in d.aiSuggestions.where((s) =>
+            s['status'] == 'accepted' && ['role', 'navigation', 'next step'].contains(s['kind'])))
+          ListTile(dense: true, title: Text(item['title'] ?? ''),
+            subtitle: Text("Accepted ${item['kind']} note — use during manual design review")),
+        OutlinedButton.icon(
+          onPressed: disabled ? null : _save,
+          icon: const Icon(Icons.save_outlined), label: const Text('Save reviewed suggestions'),
+        ),
+      ],
+    ));
   }
 
-  Future<void> _submit()async{
-    final c=widget.controller,d=c.draft;
-    setState((){busy=true;status='Sending authenticated request…';});
-    try{
-      final repo=AiJobRepository(ref.read(apiClientProvider));
-      final prompt='Project: ${d.name}\nCategory: ${d.category}\nAudience: ${d.audiences.join(', ')}\nRequirements: ${d.idea}\nConfirmed screens/features: ${d.screens.map((s)=>'${s.name}: ${s.features.join(', ')}').join('; ')}\nRequest: ${d.aiPrompt}\nReturn suggestions as JSON array [{"kind":"screen|feature|requirement","title":"..."}]. Do not change confirmed work.';
-      final job=await repo.submit(prompt);
-      if(!mounted)return;
-      setState(()=>status='AI job submitted; waiting for result…');
-      final result=await repo.poll(job.id,maxAttempts:45,isCancelled:()=>!mounted);
-      if(!mounted)return;
-      if(result.result==null){setState(()=>status=result.failureMessage??'Provider has not returned suggestions.');return;}
-      dynamic parsed;
-      try{parsed=jsonDecode(result.result!);}catch(_){parsed=null;}
-      if(parsed is! List){setState(()=>status='Provider returned unstructured output; no edits were applied. Response: ${result.result!.substring(0,result.result!.length.clamp(0,300).toInt())}');return;}
-      final additions=<Map<String,String>>[];
-      for(final item in parsed.take(15)){
-        if(item is! Map)continue;
-        final kind='${item['kind']??'requirement'}',title='${item['title']??''}'.trim();
-        if(title.isEmpty||title.length>200||!['screen','feature','requirement'].contains(kind))continue;
-        additions.add({'kind':kind,'title':title,'status':'pending'});
-      }
-      c.change(()=>d.aiSuggestions.addAll(additions));
-      setState(()=>status='${additions.length} provider suggestions ready for manual review.');
-    }catch(e){if(mounted)setState(()=>status='AI unavailable or request failed. No suggestion applied. $e');}
-    finally{if(mounted)setState(()=>busy=false);}
+  Future<void> _save() async {
+    if (busy || !widget.controller.canUseServerAi) return;
+    setState(() => busy = true);
+    try {
+      final ok = await widget.controller.save(ref.read(apiClientProvider));
+      if (mounted) setState(() => status = ok ? 'Reviewed suggestions saved.' : 'Save failed; review draft status.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
-  void _accept(Map<String,String> item){
-    final d=widget.controller.draft;
-    widget.controller.change((){
-      final kind=item['kind'],title=item['title']??'';
-      if(kind=='screen'&&!d.screens.any((s)=>s.name==title)) {
-        d.screens.add(StudioScreen(id:widget.controller.newId(),name:title,features:[]));
-      } else if(kind=='feature'&&d.screens.isNotEmpty){final selected=d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull??d.screens.first;if(!selected.features.contains(title)){selected.features.add(title);selected.generated=false;}}
-      else if(kind=='requirement') {
-        d.idea='${d.idea}\n$title'.trim();
+  Future<void> _submit() async {
+    final c = widget.controller;
+    if (!c.canUseServerAi || busy || !consent) return;
+    setState(() { busy = true; status = 'Preparing authenticated request…'; });
+    try {
+      final repo = StudioAiRepository(ref.read(apiClientProvider), c.projectId);
+      if (jobId == null) {
+        if (requestContext == null) {
+          final confirmed = await repo.confirmedRequirements();
+          if (!mounted || !c.canUseServerAi) return;
+          final d = c.draft;
+          final text = 'Studio step: ${widget.step}\nProject: ${d.name}\nCategory: ${d.category}\n'
+              'Platform: ${d.targets.join(", ")}\nAudience: ${d.audiences.join(", ")}\n'
+              'Request: ${d.aiPrompt}\nConfirmed requirements:\n${confirmed.join("\n")}\n'
+              'Selected screens and features: ${d.screens.map((s) => "${s.name}: ${s.features.join(", ")}").join("; ")}\n'
+              'Project brief: ${d.idea}';
+          if (text.length > 20000) {
+            setState(() => status = 'Project context exceeds the provider limit. Shorten the project brief or prompt.');
+            return;
+          }
+          requestContext = text;
+          requestKey = const Uuid().v4();
+        }
+        final receipt = await repo.submitBuilder(requestContext!, requestKey!);
+        if (!mounted) return;
+        jobId = receipt.id;
       }
-      item['status']='accepted';
+      final id = jobId!;
+      for (var attempt = 0; attempt < 120 && mounted; attempt++) {
+        final job = await repo.job(id);
+        if (!mounted || jobId != id || !c.canUseServerAi) return;
+        setState(() => status = 'Gemini builder job: ${job.state}.');
+        if (job.terminal) {
+          if (job.state == 'completed') {
+            final additions = parseStudioBuilderSuggestions(job.result!);
+            repo.ensureSession();
+            c.change(() {
+              final items = c.draft.aiSuggestions;
+              for (final item in additions) {
+                if (!items.any((e) => e['kind'] == item['kind'] && e['title'] == item['title'])) {
+                  items.add(item);
+                }
+              }
+            });
+            setState(() => status = 'Received ${additions.length} suggestions. Review before saving.');
+          }
+          jobId = null; requestKey = null; requestContext = null;
+          return;
+        }
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+      if (mounted) setState(() => status = 'Job still pending. Resume the same job to check its status.');
+    } catch (e) {
+      if (mounted) setState(() => status = studioAiError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    final id = jobId;
+    if (id == null || !widget.controller.canUseServerAi) return;
+    setState(() => cancelling = true);
+    try {
+      final repo = StudioAiRepository(ref.read(apiClientProvider), widget.controller.projectId);
+      final job = await repo.job(id, cancel: true);
+      if (!mounted || jobId != id) return;
+      setState(() {
+        status = job.state == 'cancelled' ? 'Job cancelled.' : 'Cancellation requested; check job status.';
+        if (job.state == 'cancelled') { jobId = null; requestKey = null; requestContext = null; }
+      });
+    } catch (e) {
+      if (mounted) setState(() => status = studioAiError(e));
+    } finally {
+      if (mounted) setState(() => cancelling = false);
+    }
+  }
+
+  void _accept(Map<String, String> item) {
+    final c = widget.controller;
+    if (!c.canUseServerAi || busy) return;
+    final d = c.draft;
+    final title = item['title'] ?? '';
+    if (title.trim().isEmpty) return;
+    if (item['kind'] == 'feature' && d.screens.isEmpty) {
+      setState(() => status = 'Select a screen before accepting a feature.');
+      return;
+    }
+    c.change(() {
+      switch (item['kind']) {
+        case 'audience':
+          if (!d.audiences.contains(title)) d.audiences.add(title);
+          d.audience = d.audiences.join(', ');
+        case 'screen':
+          if (!d.screens.any((s) => s.name == title)) {
+            d.screens.add(StudioScreen(id: c.newId(), name: title, features: []));
+            d.screenSuggestionsShown = true;
+          }
+        case 'feature':
+          final selected = d.screens.where((s) => s.id == d.selectedScreenId).firstOrNull ?? d.screens.first;
+          if (!selected.features.contains(title)) selected.features.add(title);
+        case 'requirement':
+          d.idea = '${d.idea}\n$title'.trim();
+      }
+      item['status'] = 'accepted';
     });
+    setState(() => status = 'Suggestion accepted locally. Save reviewed suggestions to persist.');
   }
 }

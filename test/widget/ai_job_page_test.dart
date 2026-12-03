@@ -11,9 +11,12 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/application/auth_providers.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/background_jobs/presentation/pages/ai_job_page.dart';
+import 'package:reqviora_frontend/features/projects/application/projects_providers.dart';
+import 'package:reqviora_frontend/features/projects/domain/project.dart';
 
 const jobId = '11111111-1111-4111-8111-111111111111';
 const ownerId = '22222222-2222-4222-8222-222222222222';
+const projectId = '33333333-3333-4333-8333-333333333333';
 
 void main() {
   setUp(() => authSession.signIn('test-session'));
@@ -36,11 +39,17 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(AuthRepository(api)),
+          projectsProvider.overrideWith((ref) async => [ProjectSummary(
+            id: projectId, name: 'Test project', status: 'active', updatedAt: DateTime(2026))]),
         ],
         child: const MaterialApp(home: AiJobPage(pollInterval: Duration.zero)),
       ),
     );
 
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-job-project')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test project').last);
     await tester.pumpAndSettle();
   }
 
@@ -65,6 +74,8 @@ void main() {
       if (request.method == 'POST') {
         expect(request.url.path, '/api/ai/jobs');
         expect(jsonDecode(request.body)['prompt'], 'Design a dashboard');
+        expect(jsonDecode(request.body)['projectId'], projectId);
+        expect(request.headers['Idempotency-Key'], isNotEmpty);
 
         return http.Response(jsonEncode({'id': jobId, 'state': 'queued'}), 202);
       }

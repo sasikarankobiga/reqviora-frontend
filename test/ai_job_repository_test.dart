@@ -10,6 +10,8 @@ import 'package:reqviora_frontend/features/background_jobs/data/repositories/ai_
 
 const jobId = '11111111-1111-4111-8111-111111111111';
 const ownerId = '22222222-2222-4222-8222-222222222222';
+const projectId = '33333333-3333-4333-8333-333333333333';
+const requestKey = 'test-request';
 
 http.Response jobResponse(
   String state, {
@@ -47,12 +49,13 @@ void main() {
       expect(request.method, 'POST');
       expect(request.url.path, '/api/ai/jobs');
       expect(request.headers['Authorization'], 'Bearer test-session');
-      expect(jsonDecode(request.body), {'prompt': 'Generate design'});
+      expect(jsonDecode(request.body), {'projectId': projectId, 'prompt': 'Generate design'});
+      expect(request.headers['Idempotency-Key'], requestKey);
 
       return http.Response(jsonEncode({'id': jobId, 'state': 'queued'}), 202);
     });
 
-    final job = await repo.submit(' Generate design ');
+    final job = await repo.submit(' Generate design ', projectId: projectId, requestKey: requestKey);
 
     expect(job.id, jobId);
     expect(job.state, AiJobState.queued);
@@ -64,10 +67,10 @@ void main() {
       fail('Invalid prompt must not reach the API');
     });
 
-    await expectLater(repo.submit('   '), throwsArgumentError);
+    await expectLater(repo.submit('   ', projectId: projectId, requestKey: requestKey), throwsArgumentError);
 
     await expectLater(
-      repo.submit(List.filled(100001, 'x').join()),
+      repo.submit(List.filled(100001, 'x').join(), projectId: projectId, requestKey: requestKey),
       throwsArgumentError,
     );
   });
@@ -78,9 +81,15 @@ void main() {
     });
 
     await expectLater(
-      repo.submit('Generate design'),
+      repo.submit('Generate design', projectId: projectId, requestKey: requestKey),
       throwsA(isA<ApiException>()),
     );
+  });
+
+  test('Rejects invalid project and key before HTTP', () async {
+    final repo = repository((request) async { fail('Invalid data must not reach API'); });
+    await expectLater(repo.submit('Design', projectId: 'invalid', requestKey: requestKey), throwsArgumentError);
+    await expectLater(repo.submit('Design', projectId: projectId, requestKey: ''), throwsArgumentError);
   });
 
   test('Rejects invalid job IDs before HTTP', () async {

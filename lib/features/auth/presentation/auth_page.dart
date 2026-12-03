@@ -185,7 +185,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             e is ApiException &&
             e.statusCode == 401 &&
             (e.message == 'One-time password required.' ||
-                e.message == 'One-time password required. (HTTP 401)')) {
+                e.message == 'One-time password required. (HTTP 401)' ||
+                e.message == 'second_factor_required' ||
+                e.message == 'second_factor_required (HTTP 401)')) {
           if (!showAuthenticatorCode) {
             final firstChallenge = !emailOtpRequired;
             emailOtpRequired = true;

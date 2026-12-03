@@ -49,14 +49,14 @@ class ApiClient {
   int? _refreshGeneration;
   int? _browserLogoutGeneration;
 
-  Future<T> _network<T>(Future<T> Function() send) async {
+  Future<T> _network<T>(Future<T> Function() send, {Duration? timeout}) async {
     backendConnection.setPhase(
       backendConnection.phase == BackendConnectionPhase.active
           ? BackendConnectionPhase.reconnecting
           : BackendConnectionPhase.connecting,
     );
     try {
-      final result = await send().timeout(requestTimeout);
+      final result = await send().timeout(timeout ?? requestTimeout);
       backendConnection.setPhase(BackendConnectionPhase.active);
       return result;
     } on TimeoutException {
@@ -392,13 +392,14 @@ class ApiClient {
 
   Future<http.Response> _sendAuthenticated(
     String path,
-    Future<http.Response> Function(String? accessToken) send,
-  ) async {
+    Future<http.Response> Function(String? accessToken) send, {
+    Duration? timeout,
+  }) async {
     final snapshot = _snapshot();
 
     _ensureSession(snapshot.generation);
 
-    var response = await _network(() => send(snapshot.accessToken));
+    var response = await _network(() => send(snapshot.accessToken), timeout: timeout);
 
     _ensureSession(snapshot.generation);
 
@@ -406,7 +407,7 @@ class ApiClient {
         await _recoverUnauthorized(path, snapshot)) {
       _ensureSession(snapshot.generation);
 
-      response = await _network(() => send(authSession.token));
+      response = await _network(() => send(authSession.token), timeout: timeout);
     }
 
     _ensureSession(snapshot.generation);
@@ -472,6 +473,18 @@ class ApiClient {
       ),
     );
 
+    return _parse(response);
+  }
+
+  /// Stitch operations can legitimately run longer than ordinary API calls.
+  /// No retry on timeout: generation may already have incurred provider usage.
+  Future<dynamic> postProvider(String path, Map<String, dynamic> data) async {
+    final body = jsonEncode(data);
+    final response = await _sendAuthenticated(
+      path,
+      (token) => _http.post(_uri(path), headers: _headersFor(token), body: body),
+      timeout: const Duration(seconds: 610),
+    );
     return _parse(response);
   }
 
