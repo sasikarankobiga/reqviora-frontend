@@ -235,6 +235,8 @@
 
   window.reqvioraVoiceRecorder = {
     start,
+    pause: () => { if (recorder?.state === "recording") recorder.pause(); },
+    resume: () => { if (recorder?.state === "paused") recorder.resume(); },
     stop,
     cancel,
     play,
