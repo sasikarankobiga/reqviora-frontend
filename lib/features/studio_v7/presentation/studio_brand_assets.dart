@@ -15,11 +15,15 @@ class StudioBrandAssets extends StatelessWidget {
     try {
       final data = await pickStudioLogo();
       if (data == null || !context.mounted || !identical(draft, controller.draft) ||
-          revision != controller.localRevision) return;
+          revision != controller.localRevision) {
+        return;
+      }
       controller.change(() => apply(data));
     } catch (_) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Image could not be loaded. Choose a supported image up to 500 KB.')));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Image could not be loaded. Choose a supported image up to 500 KB.')));
+      }
     }
   }
 
@@ -29,14 +33,20 @@ class StudioBrandAssets extends StatelessWidget {
     try {
       final data = await pickStudioLogo();
       if (data == null || !context.mounted || !identical(draft, controller.draft) ||
-          revision != controller.localRevision) return;
+          revision != controller.localRevision) {
+        return;
+      }
       final title = await editText(context, title: 'Name asset', initial: 'Image ${draft.assets.length + 1}');
       if (title == null || !context.mounted || !identical(draft, controller.draft) ||
-          revision != controller.localRevision || draft.assets.length >= 8) return;
+          revision != controller.localRevision || draft.assets.length >= 8) {
+        return;
+      }
       controller.change(() => draft.assets.add({'name': title, 'data': data}));
     } catch (_) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Image could not be loaded.')));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Image could not be loaded.')));
+      }
     }
   }
 
