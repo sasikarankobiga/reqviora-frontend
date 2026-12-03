@@ -8,6 +8,7 @@ import '../../../core/business_reference.dart';
 import '../../../core/config/app_config.dart';
 import '../../projects/data/project_members_repository.dart';
 import '../../projects/presentation/project_members_access.dart';
+import '../../privacy/presentation/external_ai_policy_dialog.dart';
 import '../domain/project_edit_policy.dart';
 import '../domain/screen_access_roles.dart';
 import '../../builder/domain/registry/v4_visibility_rules.dart';
@@ -2873,7 +2874,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
         );
       }
 
-      final confirmedGeneration = await showDialog<bool>(
+      final useAi = await showDialog<bool>(
         context: context,
         builder:
             (dialogContext) => AlertDialog(
@@ -2881,23 +2882,29 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
               content: Text(
                 'Generate a server-managed draft from '
                 '${confirmed.length} confirmed requirements? '
-                'The backend determines the initial feature, screen, and '
-                'navigation graph. The result is not approved automatically.',
+                'Generate with AI sends the confirmed requirements to the '
+                'configured provider and requires current external AI consent. '
+                'Review the draft before approving it.',
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
+                  onPressed: () => Navigator.pop(dialogContext),
                   child: const LocalizedUiText('Cancel'),
+                ),
+                const ExternalAiPolicyButton(),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const LocalizedUiText('Generate locally'),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const LocalizedUiText('Generate & save'),
+                  child: const LocalizedUiText('Generate with AI'),
                 ),
               ],
             ),
       );
 
-      if (!mounted || confirmedGeneration != true) return;
+      if (!mounted || useAi == null) return;
 
       final current = Map<String, dynamic>.from(
         await workspaceRepository.api.get(
@@ -2924,6 +2931,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
         projectId: projectId,
         expectedConcurrencyToken: token,
         confirmedRequirementIds: confirmed.keys.toList(growable: false),
+        useAi: useAi,
       );
 
       if (!mounted) return;

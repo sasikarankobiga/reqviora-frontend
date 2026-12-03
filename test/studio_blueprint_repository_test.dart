@@ -7,6 +7,37 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_blueprint_repository.dart';
 
 void main() {
+  test('Maps an explicit feature link with the current draft token', () async {
+    final api = ApiClient(
+      MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/projects/p1/blueprints/map-studio');
+        expect(jsonDecode(request.body), {
+          'expectedConcurrencyToken': 'draft-token',
+          'links': [
+            {
+              'screenId': 'home',
+              'feature': 'Tasks',
+              'requirementIds': ['REQ-TASKS'],
+            },
+          ],
+        });
+        return http.Response(
+          jsonEncode({
+            'version': 5,
+            'concurrencyToken': 'new-token',
+            'draft': {'studioV7': {}},
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(api.dispose);
+    await StudioBlueprintRepository(api).mapToBlueprint('p1', 'draft-token', [
+      (screenId: 'home', feature: 'Tasks', requirementId: 'REQ-TASKS'),
+    ]);
+  });
+
   test(
     'Reads a persisted projection and its mapping issues without writing',
     () async {

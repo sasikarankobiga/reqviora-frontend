@@ -20,9 +20,14 @@ class StudioInputRepository {
     return id;
   }
 
-  Future<String> parseDocument(String projectId, String documentId) async {
+  Future<String> parseDocument(
+    String projectId,
+    String documentId, {
+    bool useOcr = false,
+  }) async {
+    final action = useOcr ? 'ocr' : 'parse';
     final result = await api.post(
-      '/api/projects/$projectId/documents/${Uri.encodeComponent(documentId)}/parse',
+      '/api/projects/$projectId/documents/${Uri.encodeComponent(documentId)}/$action',
       {},
     );
     if (result is! Map ||

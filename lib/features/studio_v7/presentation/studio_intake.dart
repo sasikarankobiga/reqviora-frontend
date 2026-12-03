@@ -72,7 +72,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         final consent = await confirmAction(
           context,
           'Process document?',
-          'The document will be uploaded to the project backend for text extraction and OCR when configured.',
+          'The document will be uploaded to the project backend for local text extraction.',
         );
         if (!consent || !mounted) return;
         final repository = StudioInputRepository(ref.read(apiClientProvider));
@@ -112,14 +112,26 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     }
   }
 
-  Future<void> parseDocument(StudioController c, String name) async {
+  Future<void> parseDocument(
+    StudioController c,
+    String name, {
+    bool useOcr = false,
+  }) async {
     final id = c.draft.documentIds[name];
     if (id == null) return;
+    if (useOcr) {
+      final confirmed = await confirmAction(
+        context,
+        'Use external OCR?',
+        'The PDF will be sent to the configured OCR provider for text extraction.',
+      );
+      if (!mounted || !confirmed) return;
+    }
     setState(() => busy = true);
     try {
       final text = await StudioInputRepository(
         ref.read(apiClientProvider),
-      ).parseDocument(widget.projectId, id);
+      ).parseDocument(widget.projectId, id, useOcr: useOcr);
       if (!mounted) return;
       if (text.isNotEmpty) c.change(() => c.draft.sourceTexts[name] = text);
       setState(
@@ -168,8 +180,13 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => notice = isExternalAiConsentError(e)
-            ? externalAiConsentMessage : 'Transcription failed: $e');
+        setState(
+          () =>
+              notice =
+                  isExternalAiConsentError(e)
+                      ? externalAiConsentMessage
+                      : 'Transcription failed: $e',
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -632,11 +649,21 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                         (name) =>
                             d.documentIds.containsKey(name) &&
                             !d.sourceTexts.containsKey(name),
-                      ))
+                      )) ...[
                         TextButton(
                           onPressed: busy ? null : () => parseDocument(c, name),
                           child: Text('Retry server extraction: $name'),
                         ),
+                        if (name.toLowerCase().endsWith('.pdf'))
+                          TextButton(
+                            onPressed:
+                                busy
+                                    ? null
+                                    : () =>
+                                        parseDocument(c, name, useOcr: true),
+                            child: Text('Use external OCR: $name'),
+                          ),
+                      ],
                     if (!isLocalDemo) ExternalAiPolicyButton(disabled: busy),
                     if (notice != null)
                       Padding(
