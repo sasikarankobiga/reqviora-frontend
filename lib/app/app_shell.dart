@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/auth/auth_session.dart';
 import '../core/config/app_config.dart';
+import '../core/constants/builder_stages.dart';
+import '../core/network/backend_connection.dart';
+import '../l10n/language_settings.dart';
 import '../core/frontend_identity/frontend_identity.dart';
 import '../features/auth/application/auth_providers.dart';
 import '../features/auth/presentation/authenticated_identity.dart';
@@ -59,8 +62,7 @@ class _Header extends StatelessWidget {
         maxLines: 1, overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w800,
           fontSize: 17, color: AppColors.ink))),
-      const Spacer(),
-      if (MediaQuery.sizeOf(context).width > 1100)
+      if (MediaQuery.sizeOf(context).width > 1350)
         SizedBox(width: 355, height: 44, child: TextField(
           key: const ValueKey('global-project-search'),
           onChanged: (value) {
@@ -80,7 +82,12 @@ class _Header extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
           ),
         )),
-      const SizedBox(width: 18),
+      const LanguageSwitcher(),
+      const SizedBox(width: 8),
+      if (MediaQuery.sizeOf(context).width > 850 && !isLocalDemo && authSession.authenticated)
+        IconButton(tooltip: 'Administration (authorized accounts only)',
+          onPressed: () => context.go('/admin'),
+          icon: const Icon(Icons.admin_panel_settings_outlined)),
       if (MediaQuery.sizeOf(context).width > 650) IconButton(tooltip: 'Notifications',
         icon: const Icon(Icons.notifications_none_rounded),
         onPressed: () => showDialog<void>(context: context,
@@ -115,7 +122,7 @@ class _Header extends StatelessWidget {
         ],
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const AuthenticatedAvatar(radius: 20),
-          if (MediaQuery.sizeOf(context).width > 1200) ...[
+          if (MediaQuery.sizeOf(context).width > 1500) ...[
             const SizedBox(width: 9),
             Column(mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -174,18 +181,25 @@ class _GlobalNav extends ConsumerWidget {
             ])),
         ]),
         const SizedBox(height: 38),
-        entry('Dashboard', Icons.home_outlined, '/projects'),
-        entry('My Projects', Icons.folder_outlined, '/projects'),
+        entry(uiText(context, 'My Projects', 'எனது திட்டங்கள்'), Icons.folder_outlined, '/projects'),
         entry('Templates', Icons.layers_outlined, '/projects'),
         if (projectId != null) ...[
           entry('Current project', Icons.folder_open_outlined,
             '/projects/$projectId/studio/input'),
-          entry('Guided builder', Icons.layers_outlined,
+          entry(uiText(context, '8-Step Builder', '8 படி வடிவமைப்பு'), Icons.layers_outlined,
             '/projects/$projectId/studio/1'),
+          if (path.contains('/builder/'))
+            for (var i = 1; i <= builderStageNames.length; i++)
+              entry('$i. ${localizedStageName(context, i - 1, builderStageNames[i - 1])}',
+                Icons.looks_one_outlined, '/projects/$projectId/builder/$i'),
         ],
         const SizedBox(height: 10),
         entry('Settings', Icons.settings_outlined,
           projectId != null ? '/projects/$projectId/studio/settings' : '/settings'),
+        if (!isLocalDemo) ...[
+          entry(uiText(context, 'My Account', 'எனது கணக்கு'), Icons.manage_accounts_outlined, '/account'),
+          entry('Authenticator MFA setup', Icons.shield_outlined, '/security/mfa'),
+        ],
         const Divider(color: Color(0xFF69538E), height: 28),
         entry('Help & docs', Icons.help_outline_rounded, '/policies'),
         const SizedBox(height: 28),
@@ -210,6 +224,8 @@ class _GlobalNav extends ConsumerWidget {
           ]),
         ),
         const SizedBox(height: 14),
+        const _WorkspaceStatus(),
+        const SizedBox(height: 8),
         TextButton.icon(onPressed: () async {
           if (isLocalDemo) { frontendIdentity.signOut(); }
           else {
@@ -223,3 +239,55 @@ class _GlobalNav extends ConsumerWidget {
     );
   }
 }
+
+class _WorkspaceStatus extends StatefulWidget {
+  const _WorkspaceStatus();
+
+  @override
+  State<_WorkspaceStatus> createState() => _WorkspaceStatusState();
+}
+
+class _WorkspaceStatusState extends State<_WorkspaceStatus> {
+  @override
+  void initState() {
+    super.initState();
+    authSession.addListener(_changed);
+    backendConnection.addListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    authSession.removeListener(_changed);
+    backendConnection.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text =
+        isLocalDemo
+            ? 'Local demo · SQLite storage'
+            : switch (authSession.phase) {
+              AuthSessionPhase.restoring => 'Restoring session…',
+              AuthSessionPhase.expired => 'Session expired',
+              AuthSessionPhase.signInRequired => 'Sign-in required',
+              AuthSessionPhase.authenticated => switch (backendConnection
+                  .phase) {
+                BackendConnectionPhase.connecting => 'Connecting…',
+                BackendConnectionPhase.reconnecting => 'Reconnecting…',
+                BackendConnectionPhase.unavailable => 'Backend unavailable',
+                _ => 'Authenticated session active',
+              },
+            };
+    return Text(
+      text,
+      key: const ValueKey('workspace-connection-status'),
+      style: const TextStyle(fontSize: 11, color: Colors.white70),
+    );
+  }
+}
+
