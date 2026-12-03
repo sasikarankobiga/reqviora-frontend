@@ -46,7 +46,7 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
           SizedBox(width:178,child:ColorEditor(label:'Text',value:d.textColor??(d.dark?0xFFFFFFFF:0xFF182039),onChanged:(v)=>c.change(()=>d.textColor=v))),
           SizedBox(width:178,child:ColorEditor(label:'Border',value:d.borderColor,onChanged:(v)=>c.change(()=>d.borderColor=v))),
         ]),
-        const SizedBox(height:12),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Gradient background'),value:d.gradientEnabled,onChanged:(v)=>c.change(()=>d.gradientEnabled=v)),
+        const SizedBox(height:12),Material(type: MaterialType.transparency, child: SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Gradient background'),value:d.gradientEnabled,onChanged:(v)=>c.change(()=>d.gradientEnabled=v))),
         if(d.gradientEnabled)...[SizedBox(width:180,child:ColorEditor(label:'Gradient end',value:d.gradientEnd,onChanged:(v)=>c.change(()=>d.gradientEnd=v))),Text('Direction: ${d.gradientAngle.round()}°'),Slider(value:d.gradientAngle.clamp(0,360).toDouble(),min:0,max:360,onChanged:(v)=>c.change(()=>d.gradientAngle=v))],
       ])),const SizedBox(height:13),
       studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
