@@ -12,6 +12,7 @@ import '../data/studio_export.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 import 'studio_review_overview.dart';
+import 'studio_mapping_dialog.dart';
 
 class StudioReviewPage extends ConsumerStatefulWidget {
   const StudioReviewPage({super.key,required this.projectId,required this.controller});
@@ -24,6 +25,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
   int section=0;
   bool exporting=false;
   bool projecting = false;
+  bool mapping = false;
   String? message;
   static const labels=['Identity','Screens & features','Brand & components','Interactions','Validation','Export & share'];
   void next()=>setState(()=>section=(section+1).clamp(0,5).toInt());
@@ -71,12 +73,12 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
         ])),const SizedBox(height:16),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           heading('Local version history',subtitle:'Create and restore editable snapshots in this browser.'),
-          const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:const Text('Save snapshot')),
+          const SizedBox(height:12),OutlinedButton.icon(onPressed:d.approved?null:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:const Text('Save snapshot')),
           const SizedBox(height:10),if(d.revisions.isEmpty)const Text('No snapshots yet.',style:TextStyle(color:muted,fontSize:12)),
           for(int i=d.revisions.length-1;i>=0;i--)Padding(padding:const EdgeInsets.only(bottom:7),child:Row(children:[
             const Icon(Icons.history,size:17,color:muted),const SizedBox(width:8),
             Expanded(child:Text('${d.revisions[i]['label']??'Draft snapshot'}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
-            TextButton(onPressed:()async{
+            TextButton(onPressed:d.approved?null:()async{
               final ok=await confirmAction(context,'Restore local snapshot?',
                 'Current changes will be replaced. You can use Undo to return to the current state.');
               if(ok && mounted)setState(()=>message=c.restoreSnapshot(i)?'Snapshot restored.':'Snapshot could not be restored.');
@@ -87,7 +89,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           const Row(children:[Icon(Icons.lock_outline,color:muted,size:18),SizedBox(width:9),Expanded(child:Text('Available only after a passing backend validation run on the exact revision. No fake approval is offered here.',style:TextStyle(fontSize:12,color:muted)))]),
           if (!isLocalDemo) ...[
             const SizedBox(height: 12),
-            const Text('Official approval uses the project’s canonical Blueprint. The Studio projection is read-only; theme, assets and custom interaction mappings are not fully persisted by this contract. Review and save the canonical Blueprint before approval.'),
+            const Text('Official approval uses the project’s canonical Blueprint. Map the saved Studio features to server-confirmed requirements before validation. Structural mapping does not preserve every theme or asset detail. Review the canonical Blueprint before approval.'),
             if (d.approved) const Text('Server reports an approved revision. Studio editing is locked.'),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -95,8 +97,12 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
                 onPressed: c.saving || projecting ? null : previewProjection,
                 child: Text(projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint'),
               ),
+              FilledButton(
+                onPressed: !c.canUseServerAi || c.saving || mapping ? null : mapBlueprint,
+                child: Text(mapping ? 'Mapping…' : 'Map confirmed requirements'),
+              ),
               OutlinedButton(
-                onPressed: c.saving ? null : () => openServerBuilder(7),
+                onPressed: c.saving || mapping ? null : () => openServerBuilder(7),
                 child: const Text('Open Blueprint workspace'),
               ),
               OutlinedButton(
@@ -128,6 +134,28 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       return;
     }
     if (mounted) context.go('/projects/${widget.projectId}/builder/$step');
+  }
+
+  Future<void> mapBlueprint() async {
+    final c = widget.controller;
+    if (mapping || !c.canUseServerAi) return;
+    setState(() => mapping = true);
+    try {
+      final api = ref.read(apiClientProvider);
+      final revision = c.localRevision;
+      final requirements = await StudioBlueprintRepository(api).confirmedCandidates(widget.projectId);
+      if (!mounted || !c.canUseServerAi || c.localRevision != revision) return;
+      final links = await showStudioMappingDialog(context, c.draft, requirements);
+      if (!mounted || links == null || !c.canUseServerAi || c.localRevision != revision) return;
+      final ok = await c.mapCanonicalBlueprint(api, links, revision);
+      if (mounted) setState(() => message = ok
+        ? 'Canonical Blueprint saved. Open server review to validate and approve.'
+        : c.error ?? 'Draft changed. Review mappings again.');
+    } catch (_) {
+      if (mounted) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
+    } finally {
+      if (mounted) setState(() => mapping = false);
+    }
   }
 
   Future<void> previewProjection() async {

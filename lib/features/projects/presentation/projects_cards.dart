@@ -32,7 +32,7 @@ class _Metric extends StatelessWidget {
   );
 }
 
-class _ProjectCard extends StatelessWidget {
+class _ProjectCard extends ConsumerWidget {
   const _ProjectCard({required this.project});
   final ProjectSummary project;
 
@@ -51,7 +51,8 @@ class _ProjectCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(projectAccessProvider(project.id)).asData?.value;
     final state = project.status.toLowerCase();
     final finished = state.contains('complete') || state.contains('approved');
     final status = finished ? 'Completed'
@@ -85,6 +86,8 @@ class _ProjectCard extends StatelessWidget {
                 ])),
               const Icon(Icons.more_horiz_rounded, color: AppColors.muted),
             ]),
+            if (access != null) Padding(padding: const EdgeInsets.only(top: 8),
+              child: SmallLabel(projectAccessLabel(access))),
             const SizedBox(height: 15),
             Text(project.category.isEmpty ? 'UI/UX design workspace'
                 : project.category,

@@ -10,6 +10,7 @@ import '../domain/project.dart';
 import '../../auth/presentation/authenticated_identity.dart';
 import '../../studio_v7/presentation/studio_project_setup.dart';
 import '../../../core/config/app_config.dart';
+import '../../billing/data/project_quota_repository.dart';
 part 'projects_directory.dart';
 part 'projects_cards.dart';
 
@@ -19,6 +20,7 @@ class ProjectsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(projectsProvider);
+    final quota = ref.watch(projectQuotaProvider);
     final items = projects.asData?.value ?? <ProjectSummary>[];
     final count = projects.asData == null ? '—' : '${items.length}';
     final drafts = projects.asData == null ? '—'
@@ -70,6 +72,10 @@ class ProjectsPage extends ConsumerWidget {
               color: AppColors.blue, tint: const Color(0xFFF2F6FF))),
           ]);
         }),
+        if (quota.asData?.value case final allowance?)
+          Padding(padding: const EdgeInsets.only(top: 14), child: SurfaceCard(child: Text(allowance.enabled
+            ? 'Free projects remaining: ${allowance.remaining} / ${allowance.limit}'
+            : 'Free project quota enforcement is disabled by the server.'))),
         const SizedBox(height: 28),
         projects.when(
           data: (data) => data.isEmpty

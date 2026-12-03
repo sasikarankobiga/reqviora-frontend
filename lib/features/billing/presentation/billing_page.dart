@@ -9,6 +9,7 @@ import '../../../l10n/language_settings.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../projects/presentation/project_members_access.dart';
 import '../data/billing_repository.dart';
+import '../data/project_quota_repository.dart';
 import '../data/hosted_checkout.dart';
 import '../domain/billing_models.dart';
 import '../domain/hosted_checkout_port.dart';
@@ -184,6 +185,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final history = await _repository.history(widget.projectId);
       if (!_isCurrent(operation)) return;
       setState(() => _history = history.items);
+      ref.invalidate(projectAccessProvider(widget.projectId));
     } catch (failure) {
       if (mounted && operation == _operation) {
         setState(() => _error = _message(failure));
@@ -197,6 +199,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   Widget build(BuildContext context) {
     final pricing = _pricing;
     final status = _status;
+    final access = ref.watch(projectAccessProvider(widget.projectId)).asData?.value;
     return AppShell(
       pageTitle: uiText(context, 'Project Billing', 'திட்ட கட்டணம்'),
       projectId: widget.projectId,
@@ -225,18 +228,13 @@ class _BillingPageState extends ConsumerState<BillingPage> {
               ),
             ),
           if (pricing != null) ...[
-            Chip(label: Text(pricing.amountMinor == 0
-                ? uiText(context, 'Zero-price project', 'கட்டணமில்லா விலை')
-                : status?.entitled == true
-                    ? uiText(context, 'Access verified', 'அணுகல் உறுதிசெய்யப்பட்டது')
-                    : status?.status == PaymentStatus.pending || status?.status == PaymentStatus.processing
-                        ? uiText(context, 'Payment pending', 'கட்டணம் நிலுவையில்')
-                        : uiText(context, 'Payment required / not verified', 'கட்டணம் தேவை / சரிபார்க்கப்படவில்லை'))),
+            if (access != null) Chip(label: Text(projectAccessLabel(access))),
             BillingPricingCard(
               pricing: pricing,
               checkoutEnabled:
                   _owner &&
                   pricing.gatewayEnabled &&
+                  (access == null || !access.enabled || !(access.free || access.paid || access.pending)) &&
                   status?.entitled != true &&
                   !_busy,
               onCheckout: _checkout,
@@ -255,7 +253,10 @@ class _BillingPageState extends ConsumerState<BillingPage> {
             spacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: _busy ? null : _load,
+                onPressed: _busy ? null : () {
+                  ref.invalidate(projectAccessProvider(widget.projectId));
+                  _load();
+                },
                 icon: const Icon(Icons.refresh),
                 label: const LocalizedUiText('Refresh'),
               ),
