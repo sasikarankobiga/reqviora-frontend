@@ -64,6 +64,9 @@ jobs:
           dotnet tool restore
           dotnet build src/Reqviora.Api --configuration Debug
           dotnet ef database update --no-build --project src/Reqviora.Infrastructure --startup-project src/Reqviora.Api --context ReqvioraDbContext
+          PGPASSWORD=reqviora_smoke_postgres psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f database/reqviora_review/001_create_review_store.sql \
+            -f database/reqviora_review/002_create_clarifications.sql
           dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls http://127.0.0.1:5264 > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
           for i in {1..60}; do
             if curl -fsS http://127.0.0.1:5264/health/live >/dev/null && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
