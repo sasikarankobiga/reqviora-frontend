@@ -317,6 +317,7 @@ class AiIntelligenceRepository {
     required String projectId,
     required String? expectedConcurrencyToken,
     required List<String> confirmedRequirementIds,
+    bool useAi = false,
   }) async {
     if (confirmedRequirementIds.isEmpty ||
         confirmedRequirementIds.length > 50 ||
@@ -329,6 +330,7 @@ class AiIntelligenceRepository {
       await api.post('${_blueprintsPath(projectId)}/generate', {
         'expectedConcurrencyToken': expectedConcurrencyToken,
         'requirementIds': confirmedRequirementIds,
+        if (useAi) 'useAi': true,
       }),
     );
   }

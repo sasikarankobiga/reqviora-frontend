@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/presentation/simulated_preview.dart';
 import '../data/studio_blueprint_repository.dart';
+import '../data/studio_ai_repository.dart';
 import '../data/studio_export.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
@@ -24,6 +25,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
   int section=0;
   bool exporting=false;
   bool projecting = false;
+  bool mapping = false;
   String? message;
   static const labels=['Identity','Screens & features','Brand & components','Interactions','Validation','Export & share'];
   void next()=>setState(()=>section=(section+1).clamp(0,5).toInt());
@@ -95,6 +97,10 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
                 child: Text(projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint'),
               ),
               OutlinedButton(
+                onPressed: c.saving || mapping || c.draft.approved ? null : mapBlueprint,
+                child: Text(mapping ? 'Mapping…' : 'Map Studio to Blueprint'),
+              ),
+              OutlinedButton(
                 onPressed: c.saving ? null : () => openServerBuilder(7),
                 child: const Text('Open Blueprint workspace'),
               ),
@@ -117,6 +123,109 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       ])),
     ]);
   }
+  Future<void> mapBlueprint() async {
+    if (mapping) return;
+    setState(() => mapping = true);
+    final controller = widget.controller;
+    final api = ref.read(apiClientProvider);
+    final projectId = widget.projectId;
+    final requirementRepository = StudioAiRepository(api, projectId);
+    try {
+      if (!controller.serverSaved && !await controller.save(api)) {
+        if (mounted) setState(() => message = controller.error ?? 'Save the Studio draft before mapping.');
+        return;
+      }
+      final token = controller.token;
+      final revision = controller.localRevision;
+      final screens = controller.draft.screens;
+      final features = [
+        for (final screen in screens)
+          for (final feature in screen.features)
+            (id: screen.id, screen: screen.name, name: feature),
+      ];
+      if (token == null || screens.isEmpty || screens.any((screen) => screen.features.isEmpty)) {
+        if (mounted) setState(() => message = 'Save the draft and add at least one feature to every screen.');
+        return;
+      }
+      final requirements = await requirementRepository.confirmedCandidates();
+      if (!mounted) return;
+      if (requirements.isEmpty) {
+        setState(() => message = 'Confirm requirements in Source Review before mapping.');
+        return;
+      }
+      final selections = <int, String>{};
+      final links = await showDialog<List<StudioRequirementLink>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            title: const Text('Link Studio features to requirements'),
+            content: SizedBox(
+              width: 560,
+              height: MediaQuery.sizeOf(context).height * 0.5,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Choose one confirmed requirement per feature, up to 50 distinct requirements. This replaces the current Blueprint draft. Review the result before approval.'),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: features.length,
+                      itemBuilder: (context, index) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey(index),
+                          isExpanded: true,
+                          initialValue: selections[index],
+                          decoration: InputDecoration(
+                            labelText: '${features[index].screen} · ${features[index].name}',
+                          ),
+                          items: [
+                            for (final item in requirements)
+                              DropdownMenuItem(value: item.id, child: Text(
+                                '${item.title} (${item.id})', overflow: TextOverflow.ellipsis,
+                              )),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) update(() => selections[index] = value);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: selections.length != features.length || selections.values.toSet().length > 50
+                    ? null
+                    : () => Navigator.pop(dialogContext, <StudioRequirementLink>[
+                        for (var i = 0; i < features.length; i++)
+                          (screenId: features[i].id, feature: features[i].name, requirementId: selections[i]!),
+                      ]),
+                child: const Text('Save Blueprint draft'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || links == null) return;
+      if (!controller.serverSaved || controller.localRevision != revision || controller.token != token) {
+        setState(() => message = 'The Studio draft changed. Save it and map again.');
+        return;
+      }
+      requirementRepository.ensureSession();
+      await StudioBlueprintRepository(api).mapToBlueprint(projectId, token, links);
+      if (mounted) context.go('/projects/$projectId/builder/7');
+    } catch (error) {
+      if (mounted) setState(() => message = 'Blueprint mapping could not be confirmed. $error');
+    } finally {
+      if (mounted) setState(() => mapping = false);
+    }
+  }
+
   Future<void> openServerBuilder(int step) async {
     final controller = widget.controller;
     if (controller.saving) return;

@@ -98,8 +98,13 @@ class StudioAiRepository {
   }
 
   Future<List<String>> confirmedRequirements() async {
+    final candidates = await confirmedCandidates();
+    return candidates.map((item) => '${item.title}: ${item.description}').toList();
+  }
+
+  Future<List<({String id, String title, String description})>> confirmedCandidates() async {
     ensureSession();
-    final result = <String>[];
+    final result = <({String id, String title, String description})>[];
     for (var offset = 0; offset < 500; offset += 100) {
       final raw = await api.get(
         '/api/projects/$projectId/requirements/candidates?offset=$offset&limit=100',
@@ -111,10 +116,11 @@ class StudioAiRepository {
         final status = item['status'];
         if ((status == 1 || (status is String && status.toLowerCase() == 'confirmed')) &&
             item['confirmedBy'] != null && item['confirmedAt'] != null) {
-          if (item['title'] is! String || item['description'] is! String) {
+          if (item['id'] is! String || item['title'] is! String || item['description'] is! String) {
             throw const FormatException('Invalid confirmed requirement.');
           }
-          result.add("${item['title']}: ${item['description']}");
+          result.add((id: item['id'] as String, title: item['title'] as String,
+            description: item['description'] as String));
         }
       }
       if (raw.length < 100) break;
