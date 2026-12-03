@@ -18,9 +18,10 @@ class StudioStepHealth extends StatelessWidget {
       if (step > 1) ('Screens selected', d.screens.isNotEmpty),
       if (step > 1) ('Each screen has features', d.screens.isNotEmpty &&
         d.screens.every((s) => s.features.isNotEmpty)),
-      if (step > 2) ('Navigation actions defined', d.rules.isNotEmpty),
-      if (step > 3) ('Brand palette selected', d.primaryColor != 0),
-      if (step > 4) ('Component pack selected', d.componentPack.isNotEmpty),
+      if (step >= 3) ('Theme palette selected', d.primaryColor != 0),
+      if (step >= 4) ('Brand identity selected', d.logoPreset.isNotEmpty || d.logoData != null),
+      if (step >= 5) ('Component pack selected', d.componentPack.isNotEmpty),
+      if (step >= 6) ('Navigation destinations valid', d.rules.where((r) => r.action == 'Navigate').every((r) => d.screens.any((s) => s.id == r.target))),
       if (step > 6) ('Design screens configured', d.screens.any((s) => s.generated)),
     ];
     return studioCard(child: Column(

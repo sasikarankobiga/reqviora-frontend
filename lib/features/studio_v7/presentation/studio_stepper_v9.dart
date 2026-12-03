@@ -3,17 +3,6 @@ import 'package:go_router/go_router.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 
-const _stepNames = [
-  'Identity &\nAudience',
-  'Screens, Features\n& Prototype',
-  'Navigation',
-  'Theme &\nBrand',
-  'Components &\nLayout',
-  'Interactions &\nStates',
-  'AI UI Design\nWorkspace',
-  'Review &\nExport',
-];
-
 class StudioStepperV9 extends StatelessWidget {
   const StudioStepperV9({super.key, required this.projectId,
     required this.step, required this.draft});
@@ -50,16 +39,16 @@ class StudioStepperV9 extends StatelessWidget {
               child: SizedBox(width: 117, child: Column(children: [
                 CircleAvatar(radius: 17,
                   backgroundColor: i == step ? violet
-                    : i < step ? const Color(0xFF7D50DC)
+                    : i < draft.highestStep ? const Color(0xFF7D50DC)
                     : Colors.white,
-                  child: i < step
+                  child: i != step && i < draft.highestStep
                     ? const Icon(Icons.check, size: 17, color: Colors.white)
                     : Text('$i', style: TextStyle(
                       color: i == step ? Colors.white : ink,
                       fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(height: 8),
-                Text(_stepNames[i-1], textAlign: TextAlign.center,
+                Text(studioSteps[i-1], textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10.5, height: 1.2,
                     color: i == step ? violet : ink,
                     fontWeight: i == step ? FontWeight.w900 : FontWeight.w600)),

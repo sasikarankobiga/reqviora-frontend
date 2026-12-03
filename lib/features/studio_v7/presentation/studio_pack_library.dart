@@ -131,7 +131,7 @@ class _StudioPackLibraryState extends State<StudioPackLibrary> {
     ],
   ));
 
-  Widget _sample(String kind,String pack,StudioDraft d){final color=Color(d.primaryColor),accent=Color(d.accentColor);final r=pack=='Neo Brutal'?2.0:pack=='Soft'||pack=='Glass'?22.0:pack=='Minimal'?5.0:10.0;final outlined=pack=='Outline'||pack=='Neo Brutal';final soft=pack=='Pastel'||pack=='Glass';final fg=outlined||soft?color:Colors.white;return Container(height:64,padding:const EdgeInsets.all(8),alignment:Alignment.center,decoration:BoxDecoration(color:Color(d.surfaceColor??0xFFFFFFFF),borderRadius:BorderRadius.circular(r),border:Border.all(color:Color(d.borderColor))),child:switch(kind){
+  Widget _sample(String kind,String pack,StudioDraft d){final color=const Color(0xFF475569),accent=const Color(0xFFCBD5E1);final r=pack=='Neo Brutal'?2.0:pack=='Soft'||pack=='Glass'?22.0:pack=='Minimal'?5.0:10.0;final outlined=pack=='Outline'||pack=='Neo Brutal';final soft=pack=='Pastel'||pack=='Glass';final fg=outlined||soft?color:Colors.white;return Container(height:64,padding:const EdgeInsets.all(8),alignment:Alignment.center,decoration:BoxDecoration(color:Color(d.surfaceColor??0xFFFFFFFF),borderRadius:BorderRadius.circular(r),border:Border.all(color:Color(d.borderColor))),child:switch(kind){
     'Button'=>Container(alignment:Alignment.center,decoration:BoxDecoration(color:outlined?Colors.transparent:soft?accent:color,gradient:pack=='Gradient'?LinearGradient(colors:[color,accent]):null,borderRadius:BorderRadius.circular(r),border:outlined?Border.all(color:color):null),child:Text('Continue',style:TextStyle(color:fg,fontSize:12))),
     'Input'||'Search'||'Dropdown'=>Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(border:Border.all(color:outlined?color:Color(d.borderColor)),borderRadius:BorderRadius.circular(r),color:soft?accent.withValues(alpha:.2):null),child:Row(children:[Icon(kind=='Search'?Icons.search:kind=='Dropdown'?Icons.expand_more:Icons.edit_outlined,size:16,color:color),const SizedBox(width:5),Expanded(child:Text(kind=='Search'?'Search':kind=='Dropdown'?'Choose option':'Enter value',style:const TextStyle(fontSize:11)))])),
     'Toggle'=>Switch(value:true,onChanged:(_){},activeThumbColor:color),
@@ -155,7 +155,7 @@ class _StudioPackLibraryState extends State<StudioPackLibrary> {
             for (final name in packNames)
               SizedBox(width: (b.maxWidth - (cols - 1) * 10) / cols, child: Column(children: [
                 PackCard(name: name, selected: d.componentPack == name,
-                  previewColor: Color(d.primaryColor), onTap: () => view(name)),
+                  previewColor: const Color(0xFF64748B), onTap: () => view(name)),
                 const SizedBox(height: 5),
                 Wrap(spacing: 5, runSpacing: 5, children: [
                   OutlinedButton(key: ValueKey('view-$name'),
@@ -177,12 +177,27 @@ class _StudioPackLibraryState extends State<StudioPackLibrary> {
       ],
       const SizedBox(height: 12),
       studioCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading('Navigation placement', subtitle: 'Choose the generated project navigation layout. The live preview shows the selection.'),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final placement in ['Auto', 'Bottom', 'Top', 'Sidebar', 'None'])
+            ChoiceChip(key: ValueKey('navigation-$placement'), label: Text(placement),
+              selected: d.navigationPlacement == placement,
+              onSelected: d.approved || editing != null ? null : (_) => controller.change(() => d.navigationPlacement = placement)),
+        ]),
+        const Divider(height: 28),
         heading('Layout options'),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final x in ['Compact', 'Comfortable', 'Spacious'])
             ChoiceChip(label: Text(x), selected: d.density == x,
               onSelected: d.approved || editing != null ? null : (_) => controller.change(() => d.density = x)),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final shape in ['Rounded', 'Square', 'Pill'])
+            ChoiceChip(label: Text(shape), selected: d.surface == shape,
+              onSelected: d.approved || editing != null ? null : (_) => controller.change(() => d.surface = shape)),
         ]),
       ])),
     ]),
