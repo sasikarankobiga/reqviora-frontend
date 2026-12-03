@@ -5,6 +5,7 @@ import '../../projects/application/projects_providers.dart';
 import '../data/studio_ai_repository.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
+import '../../privacy/presentation/external_ai_policy_dialog.dart';
 
 /// Shows the semantic import preview, not executable provider HTML.
 class StudioStitchDialog extends ConsumerStatefulWidget {
@@ -70,6 +71,7 @@ class _StudioStitchDialogState extends ConsumerState<StudioStitchDialog> {
               title: const Text('I consent to sending confirmed requirements and project design context to Stitch.'),
               onChanged: busy ? null : (v) => setState(() => consent = v ?? false),
             ),
+            ExternalAiPolicyButton(disabled: busy),
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.icon(
                 onPressed: busy || !consent || !c.canUseServerAi ? null : () => _generate(),

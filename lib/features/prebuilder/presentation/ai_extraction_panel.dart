@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/widgets.dart';
 import 'clarification_dialog.dart';
 import '../../../core/network/api_client.dart';
+import '../../privacy/data/external_ai_policy_repository.dart';
+import '../../privacy/presentation/external_ai_policy_dialog.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/domain/workspace.dart';
 
@@ -41,6 +43,10 @@ class _AiExtractionPanelState extends ConsumerState<AiExtractionPanel> {
   bool get blocked => busy || widget.disabled;
 
   String describeError(Object failure) {
+    if (isExternalAiConsentError(failure)) return externalAiConsentMessage;
+    if (failure is ApiException && failure.statusCode == 429) {
+      return 'AI quota or rate limit reached. Try again later.';
+    }
     if (failure is ApiException) {
       if (failure.statusCode == 503) {
         return 'The AI provider is unavailable or awaiting approval.';
@@ -505,6 +511,7 @@ class _AiExtractionPanelState extends ConsumerState<AiExtractionPanel> {
               'Selected project source text is sent to the configured server AI service.',
             ),
           ),
+          ExternalAiPolicyButton(disabled: busy),
           OutlinedButton.icon(
             onPressed: busy ? null : () => openClarifications(),
             icon: const Icon(Icons.sync),
