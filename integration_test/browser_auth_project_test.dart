@@ -1,0 +1,131 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:integration_test/integration_test.dart';
+import 'package:reqviora_frontend/core/auth/auth_session.dart';
+import 'package:reqviora_frontend/core/config/app_config.dart';
+import 'package:reqviora_frontend/core/network/api_client.dart';
+import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
+import 'package:reqviora_frontend/main.dart' as app;
+import 'package:reqviora_frontend/app/reqviora_app.dart';
+
+const _email = 'browser-smoke@example.test';
+const _password = 'IsolatedBrowserFixture123!';
+
+Future<String> _mail(http.Client client, String subject) async {
+  for (var attempt = 0; attempt < 30; attempt++) {
+    final response = await client.get(
+      Uri.parse('http://127.0.0.1:8026/api/v1/messages'),
+    );
+    if (response.statusCode == 200) {
+      final messages = (jsonDecode(response.body) as Map)['messages'] as List;
+      for (final message in messages.whereType<Map>()) {
+        final to = message['To'] as List? ?? [];
+        if (message['Subject'] != subject ||
+            !to.whereType<Map>().any((entry) => entry['Address'] == _email)) {
+          continue;
+        }
+        final detail = await client.get(Uri.parse(
+          'http://127.0.0.1:8026/api/v1/message/${message['ID']}',
+        ));
+        if (detail.statusCode == 200) {
+          final value = (jsonDecode(detail.body) as Map)['Text'];
+          if (value is String && value.trim().isNotEmpty) return value.trim();
+        }
+      }
+    }
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
+  throw StateError('Expected isolated SMTP message was not delivered.');
+}
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 150; attempt++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isNotEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  throw StateError('Expected browser widget was not rendered: $finder; route: ${appRouter.routeInformationProvider.value.uri.path}; authenticated: ${authSession.authenticated}.');
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await _waitFor(tester, finder);
+  await tester.ensureVisible(finder.first);
+  await tester.tap(finder.first);
+  await tester.pump();
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Chrome UI: mandatory OTP login and project creation',
+      (tester) async {
+    expect(const bool.fromEnvironment('REQVIORA_BROWSER_SMOKE'), isTrue);
+    expect(apiBaseUrl, 'http://127.0.0.1:5264');
+    expect(isLocalDemo, isFalse);
+
+    final api = ApiClient(http.Client(), browserSessions: false);
+    final mail = http.Client();
+    addTearDown(() {
+      mail.close();
+      api.dispose();
+    });
+
+    // Set up a fresh verified user through real API and captured SMTP.
+    // This does not bypass verification or mandatory login MFA.
+    final account = AuthRepository(api);
+    final registration = await account.registerAccount(
+      _email, _password, 'Browser Smoke',
+    );
+    expect(registration.verificationEmailSent, isTrue);
+    final link = Uri.parse(await _mail(mail, 'Verify your REQVIORA email'));
+    final token = link.queryParameters['token'];
+    expect(token, isNotNull);
+    await account.confirmEmailVerification(token!);
+
+    await app.main();
+    final email = find.byKey(const ValueKey('auth-email'));
+    final password = find.byKey(const ValueKey('auth-password'));
+    final submit = find.byKey(const ValueKey('auth-submit'));
+    await _waitFor(tester, email);
+    await tester.ensureVisible(email);
+    await tester.enterText(email, _email);
+    await tester.ensureVisible(password);
+    await tester.enterText(password, _password);
+    await _tap(tester, submit);
+
+    final otpField = find.byKey(const ValueKey('auth-otp'));
+    await _waitFor(tester, otpField);
+    expect(authSession.authenticated, isFalse);
+    final otp = await _mail(mail, 'REQVIORA login verification');
+    expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
+    await tester.ensureVisible(otpField);
+    await tester.enterText(otpField, otp);
+    await _tap(tester, submit);
+
+    final create = find.text('Create New Project');
+    await _waitFor(tester, create);
+    expect(authSession.authenticated, isTrue);
+    await _tap(tester, create);
+    final name = find.byKey(const ValueKey('v7-project-name'));
+    await _waitFor(tester, name);
+    await tester.enterText(name, 'Browser CI project');
+    await _tap(tester, find.byKey(const ValueKey('v7-create-project')));
+
+    // Require the application to navigate to the real project intake page.
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    while (!appRouter.routeInformationProvider.value.uri.path.contains('/studio/input') &&
+        DateTime.now().isBefore(deadline)) {
+      await tester.pump(const Duration(milliseconds: 200));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    expect(appRouter.routeInformationProvider.value.uri.path, contains('/studio/input'));
+    final id = appRouter.routeInformationProvider.value.uri.pathSegments[1];
+    final transport = ApiClient(http.Client(), browserSessions: false);
+    addTearDown(transport.dispose);
+    final project = await transport.get('/api/projects/$id') as Map;
+    expect(project['name'], 'Browser CI project');
+  }, timeout: const Timeout(Duration(minutes: 4)));
+}
