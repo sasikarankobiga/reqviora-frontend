@@ -11,6 +11,7 @@ class AdminAccount {
     required this.isDisabled,
     required this.emailVerified,
     required this.mfaEnabled,
+    this.projectCount,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class AdminAccount {
   final bool isDisabled;
   final bool emailVerified;
   final bool mfaEnabled;
+  final int? projectCount;
 
   factory AdminAccount.fromJson(dynamic raw) {
     if (raw is! Map ||
@@ -30,7 +32,9 @@ class AdminAccount {
         raw['role'] is! String ||
         raw['isDisabled'] is! bool ||
         raw['emailVerified'] is! bool ||
-        raw['mfaEnabled'] is! bool) {
+        raw['mfaEnabled'] is! bool ||
+        (raw['projectCount'] != null &&
+            (raw['projectCount'] is! int || (raw['projectCount'] as int) < 0))) {
       throw const FormatException('Invalid admin account response');
     }
 
@@ -42,6 +46,7 @@ class AdminAccount {
       isDisabled: raw['isDisabled'] as bool,
       emailVerified: raw['emailVerified'] as bool,
       mfaEnabled: raw['mfaEnabled'] as bool,
+      projectCount: raw['projectCount'] as int?,
     );
   }
 }

@@ -354,6 +354,11 @@ class _AdminAccountManagementPageState
               runSpacing: 8,
               children: [
                 Chip(label: Text(account.role)),
+                if (account.projectCount case final count?)
+                  Chip(
+                    key: ValueKey('account-project-count-${account.id}'),
+                    label: Text(tr('Projects: $count', 'திட்டங்கள்: $count')),
+                  ),
                 Chip(
                   label: Text(
                     account.isDisabled

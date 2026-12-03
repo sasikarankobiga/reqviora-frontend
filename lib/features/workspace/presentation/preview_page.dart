@@ -11,6 +11,31 @@ import 'revision_history_panel.dart';
 class ProjectPreviewPage extends ConsumerWidget {
   const ProjectPreviewPage({super.key, required this.projectId});
   final String projectId;
+
+  void _maximize(BuildContext context, Map<String, dynamic> blueprint,
+      List<Map<String, dynamic>> rules) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Full design preview'),
+            leading: IconButton(
+              tooltip: 'Close full preview',
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: SafePreview(blueprint: blueprint, interactionRules: rules),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppShell(
     pageTitle: 'Simulated Preview',
@@ -50,6 +75,17 @@ class ProjectPreviewPage extends ConsumerWidget {
                     ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('maximize-project-preview'),
+                            onPressed: () => _maximize(context,
+                              hasVisualDraft ? visualDraft : blueprint,
+                              workspace.items('interactions')),
+                            icon: const Icon(Icons.fullscreen),
+                            label: Text(uiText(context, 'Full preview', 'முழு முன்னோட்டம்')),
+                          ),
+                        ),
                         if (hasVisualDraft) ...[
                           const LocalizedSectionTitle(
                             'Saved visual draft',
