@@ -21,9 +21,10 @@ void main() {
   Future<void> openPage(
     WidgetTester tester,
     Widget page,
-    MockClient client,
-  ) async {
-    final api = ApiClient(client);
+    MockClient client, {
+    bool browserSessions = false,
+  }) async {
+    final api = ApiClient(client, browserSessions: browserSessions);
     addTearDown(api.dispose);
 
     await tester.binding.setSurfaceSize(const Size(1440, 1100));
@@ -154,6 +155,30 @@ void main() {
 
     expect(find.byKey(const ValueKey('auth-otp')), findsOneWidget);
 
+    expect(authSession.authenticated, isFalse);
+  });
+
+  testWidgets('Browser OTP problem code reveals email code input', (
+    tester,
+  ) async {
+    var requests = 0;
+    await openPage(
+      tester,
+      const AuthPage(),
+      MockClient((request) async {
+        requests++;
+        expect(request.url.path, '/api/auth/browser/login');
+        return http.Response(
+          '{"title":"One-time password required.","code":"second_factor_required"}',
+          401,
+        );
+      }),
+      browserSessions: true,
+    );
+    await submitLogin(tester);
+    expect(requests, 1);
+    expect(find.byKey(const ValueKey('auth-otp')), findsOneWidget);
+    expect(find.text('Email code'), findsOneWidget);
     expect(authSession.authenticated, isFalse);
   });
 

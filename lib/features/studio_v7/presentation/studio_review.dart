@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_quality.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/presentation/simulated_preview.dart';
 import '../data/studio_blueprint_repository.dart';
-import '../data/studio_ai_repository.dart';
 import '../data/studio_export.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 import 'studio_review_overview.dart';
+import 'studio_mapping_dialog.dart';
 
 class StudioReviewPage extends ConsumerStatefulWidget {
   const StudioReviewPage({super.key,required this.projectId,required this.controller});
@@ -56,57 +58,77 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           ])),
           if(quality.findings.isEmpty)const Text('No issues in the current local rule set.',style:TextStyle(fontSize:12,color:muted)),
         ])),
-        const SizedBox(height:11),OutlinedButton.icon(onPressed:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)setState(()=>message=ok ? (isLocalDemo ? 'Working draft saved on this device.' : 'Working draft saved to backend.') : 'Draft save failed. Download the ZIP for backup.');},icon:const Icon(Icons.save_outlined),label:const Text('Save review draft')),
+        const SizedBox(height:11),OutlinedButton.icon(onPressed:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)setState(()=>message=ok ? (isLocalDemo ? 'Working draft saved on this device.' : 'Working draft saved to backend.') : 'Draft save failed. Download the ZIP for backup.');},icon:const Icon(Icons.save_outlined),label:Text(uiText(context, 'Save review draft', 'மதிப்பாய்வு வரைவைச் சேமி'))),
       ]),
       _=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        studioTag('Working draft · not approved',tint:const Color(0xFFB06F1E),icon:Icons.info_outline),const SizedBox(height:12),
+        studioTag(uiText(context, 'Working draft · not approved', 'பணி வரைவு · அங்கீகரிக்கப்படவில்லை'),tint:const Color(0xFFB06F1E),icon:Icons.info_outline),const SizedBox(height:12),
         const Text('Export a complete project reference with screen specifications, feature mapping, navigation, theme, components and decisions.',style:TextStyle(color:muted,fontSize:12,height:1.5)),
         const SizedBox(height:15),
         studioCard(color:const Color(0xFFF8F9FE),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           heading('Second Brain working draft ZIP',subtitle:'19 structured reference files + manifest.json'),
           const SizedBox(height:14),Wrap(spacing:10,runSpacing:10,children:[
-            FilledButton.icon(onPressed:problems.isEmpty&&!exporting?()=>exportDraft():null,icon:const Icon(Icons.download_rounded),label:Text(exporting?'Preparing…':'Export draft ZIP')),
-            Tooltip(message: isLocalDemo ? 'Invitations are unavailable without a backend. Copy or export instead.' : 'Invite collaborators',child:OutlinedButton.icon(onPressed:isLocalDemo?null:()=>share(),icon:const Icon(Icons.share_outlined),label:const Text('Share project'))),
-            OutlinedButton.icon(onPressed:()=>copySummary(),icon:const Icon(Icons.copy_outlined),label:const Text('Copy summary')),
+            FilledButton.icon(onPressed:problems.isEmpty&&!exporting?()=>exportDraft():null,icon:const Icon(Icons.download_rounded),label:Text(exporting?uiText(context, 'Preparing…', 'தயாராகிறது…'):uiText(context, 'Export draft ZIP', 'வரைவு ZIP ஏற்றுமதி'))),
+            Tooltip(message: isLocalDemo ? 'Invitations are unavailable without a backend. Copy or export instead.' : 'Invite collaborators',child:OutlinedButton.icon(onPressed:isLocalDemo?null:()=>share(),icon:const Icon(Icons.share_outlined),label:Text(uiText(context, 'Share project', 'திட்டத்தைப் பகிர்')))),
+            OutlinedButton.icon(onPressed:()=>copySummary(),icon:const Icon(Icons.copy_outlined),label:Text(uiText(context, 'Copy summary', 'சுருக்கத்தை நகலெடு'))),
           ]),
           const SizedBox(height:9),const Text('This download is an editable local draft export. Official approved exports require server validation, approval and permission checks.',style:TextStyle(color:muted,fontSize:11,height:1.5)),
         ])),const SizedBox(height:16),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           heading('Local version history',subtitle:'Create and restore editable snapshots in this browser.'),
-          const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:const Text('Save snapshot')),
+          const SizedBox(height:12),OutlinedButton.icon(onPressed:d.approved?null:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:Text(uiText(context, 'Save snapshot', 'நிலைப்பதிவைச் சேமி'))),
           const SizedBox(height:10),if(d.revisions.isEmpty)const Text('No snapshots yet.',style:TextStyle(color:muted,fontSize:12)),
           for(int i=d.revisions.length-1;i>=0;i--)Padding(padding:const EdgeInsets.only(bottom:7),child:Row(children:[
             const Icon(Icons.history,size:17,color:muted),const SizedBox(width:8),
             Expanded(child:Text('${d.revisions[i]['label']??'Draft snapshot'}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
-            TextButton(onPressed:()async{
-              final ok=await confirmAction(context,'Restore local snapshot?',
+            TextButton(onPressed:d.approved || c.saving ? null : () async {
+              final revision = c.localRevision;
+              final projectId = widget.projectId;
+              final generation = authSession.generation;
+              final snapshot = d.revisions[i];
+              final ok = await confirmAction(context,'Restore local snapshot?',
                 'Current changes will be replaced. You can use Undo to return to the current state.');
-              if(ok && mounted)setState(()=>message=c.restoreSnapshot(i)?'Snapshot restored.':'Snapshot could not be restored.');
-            },child:const Text('Restore')),
+              if (!ok ||
+                  !mounted ||
+                  authSession.generation != generation ||
+                  widget.projectId != projectId ||
+                  !identical(widget.controller, c) ||
+                  !identical(c.draft, d) ||
+                  c.localRevision != revision ||
+                  c.saving ||
+                  d.approved ||
+                  i >= d.revisions.length ||
+                  !identical(d.revisions[i], snapshot)) {
+                return;
+              }
+              setState(() => message = c.restoreSnapshot(i)
+                ? 'Snapshot restored.'
+                : 'Snapshot could not be restored.');
+            },child:Text(uiText(context, 'Restore', 'மீட்டெடு'))),
           ])),
         ])),const SizedBox(height:14),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Official approval & revision',subtitle:'Server-authorized owner approval only.'),const SizedBox(height:12),
           const Row(children:[Icon(Icons.lock_outline,color:muted,size:18),SizedBox(width:9),Expanded(child:Text('Available only after a passing backend validation run on the exact revision. No fake approval is offered here.',style:TextStyle(fontSize:12,color:muted)))]),
           if (!isLocalDemo) ...[
             const SizedBox(height: 12),
-            const Text('Official approval uses the project’s canonical Blueprint. Studio changes require review in the Blueprint workflow.'),
+            const Text('Official approval uses the project’s canonical Blueprint. Map the saved Studio features to server-confirmed requirements before validation. Structural mapping does not preserve every theme or asset detail. Review the canonical Blueprint before approval.'),
+            if (d.approved) const Text('Server reports an approved revision. Studio editing is locked.'),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(
                 onPressed: c.saving || projecting ? null : previewProjection,
                 child: Text(projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint'),
               ),
-              OutlinedButton(
-                onPressed: c.saving || mapping || c.draft.approved ? null : mapBlueprint,
-                child: Text(mapping ? 'Mapping…' : 'Map Studio to Blueprint'),
+              FilledButton(
+                onPressed: !c.canUseServerAi || c.saving || mapping ? null : mapBlueprint,
+                child: Text(mapping ? 'Mapping…' : 'Map confirmed requirements'),
               ),
               OutlinedButton(
-                onPressed: c.saving ? null : () => openServerBuilder(7),
-                child: const Text('Open Blueprint workspace'),
+                onPressed: c.saving || mapping ? null : () => openServerBuilder(7),
+                child: Text(uiText(context, 'Open Blueprint workspace', 'வடிவமைப்புப் பணியிடத்தைத் திற')),
               ),
               OutlinedButton(
                 onPressed: c.saving ? null : () => openServerBuilder(8),
-                child: const Text('Open server review and exports'),
+                child: Text(uiText(context, 'Open server review and exports', 'பின்தள மதிப்பாய்வையும் ஏற்றுமதிகளையும் திற')),
               ),
             ]),
           ],
@@ -114,143 +136,117 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       ]),
     };
     return Column(children:[
+      if (d.approved) studioTag('Approved revision · read-only', icon: Icons.lock_outline),
       StudioReviewOverview(draft:d),
       const SizedBox(height:14),
       studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${labels[i]}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),
       const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${labels[section]}',subtitle:'Review this section before moving to the next.'),const Divider(height:28,color:border),body,
         if(message!=null)Padding(padding:const EdgeInsets.only(top:13),child:Text(message!,style:const TextStyle(color:muted,fontSize:12))),
-        const SizedBox(height:23),Row(children:[OutlinedButton(onPressed:section==0?null:back,child:const Text('Previous')),const Spacer(),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:const Text('Next review'))else studioTag('Last review section')]),
+        const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:Text(uiText(context, 'Previous', 'முந்தையது'))),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:Text(uiText(context, 'Next review', 'அடுத்த மதிப்பாய்வு')))else studioTag('Last review section')]),
       ])),
     ]);
   }
-  Future<void> mapBlueprint() async {
-    if (mapping) return;
-    setState(() => mapping = true);
-    final controller = widget.controller;
-    final api = ref.read(apiClientProvider);
-    final projectId = widget.projectId;
-    final requirementRepository = StudioAiRepository(api, projectId);
-    try {
-      if (!controller.serverSaved && !await controller.save(api)) {
-        if (mounted) setState(() => message = controller.error ?? 'Save the Studio draft before mapping.');
-        return;
-      }
-      final token = controller.token;
-      final revision = controller.localRevision;
-      final screens = controller.draft.screens;
-      final features = [
-        for (final screen in screens)
-          for (final feature in screen.features)
-            (id: screen.id, screen: screen.name, name: feature),
-      ];
-      if (token == null || screens.isEmpty || screens.any((screen) => screen.features.isEmpty)) {
-        if (mounted) setState(() => message = 'Save the draft and add at least one feature to every screen.');
-        return;
-      }
-      final requirements = await requirementRepository.confirmedCandidates();
-      if (!mounted) return;
-      if (requirements.isEmpty) {
-        setState(() => message = 'Confirm requirements in Source Review before mapping.');
-        return;
-      }
-      final selections = <int, String>{};
-      final links = await showDialog<List<StudioRequirementLink>>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, update) => AlertDialog(
-            title: const Text('Link Studio features to requirements'),
-            content: SizedBox(
-              width: 560,
-              height: MediaQuery.sizeOf(context).height * 0.5,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Choose one confirmed requirement per feature, up to 50 distinct requirements. This replaces the current Blueprint draft. Review the result before approval.'),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: features.length,
-                      itemBuilder: (context, index) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey(index),
-                          isExpanded: true,
-                          initialValue: selections[index],
-                          decoration: InputDecoration(
-                            labelText: '${features[index].screen} · ${features[index].name}',
-                          ),
-                          items: [
-                            for (final item in requirements)
-                              DropdownMenuItem(value: item.id, child: Text(
-                                '${item.title} (${item.id})', overflow: TextOverflow.ellipsis,
-                              )),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) update(() => selections[index] = value);
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-              FilledButton(
-                onPressed: selections.length != features.length || selections.values.toSet().length > 50
-                    ? null
-                    : () => Navigator.pop(dialogContext, <StudioRequirementLink>[
-                        for (var i = 0; i < features.length; i++)
-                          (screenId: features[i].id, feature: features[i].name, requirementId: selections[i]!),
-                      ]),
-                child: const Text('Save Blueprint draft'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (!mounted || links == null) return;
-      if (!controller.serverSaved || controller.localRevision != revision || controller.token != token) {
-        setState(() => message = 'The Studio draft changed. Save it and map again.');
-        return;
-      }
-      requirementRepository.ensureSession();
-      await StudioBlueprintRepository(api).mapToBlueprint(projectId, token, links);
-      if (mounted) context.go('/projects/$projectId/builder/7');
-    } catch (error) {
-      if (mounted) setState(() => message = 'Blueprint mapping could not be confirmed. $error');
-    } finally {
-      if (mounted) setState(() => mapping = false);
-    }
-  }
-
   Future<void> openServerBuilder(int step) async {
     final controller = widget.controller;
-    if (controller.saving) return;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+    final revision = controller.localRevision;
+    if (controller.saving || mapping) return;
     if (!controller.serverSaved && !controller.draft.approved &&
         !await controller.save(ref.read(apiClientProvider))) {
       if (mounted) setState(() => message = 'Save the Studio draft before opening the server workflow.');
       return;
     }
-    if (mounted) context.go('/projects/${widget.projectId}/builder/$step');
+    if (mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        authSession.generation == generation &&
+        controller.localRevision == revision &&
+        !controller.saving &&
+        (controller.serverSaved || controller.draft.approved)) {
+      context.go('/projects/$projectId/builder/$step');
+    }
+  }
+
+  Future<void> mapBlueprint() async {
+    final c = widget.controller;
+    if (mapping || !c.canUseServerAi || c.draft.approved || c.saving) {
+      return;
+    }
+    final originalDraft = c.draft;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, c) &&
+        identical(c.draft, originalDraft) &&
+        authSession.generation == generation &&
+        !c.draft.approved;
+
+    setState(() => mapping = true);
+    try {
+      final api = ref.read(apiClientProvider);
+      if (c.draft.screens.isEmpty || c.draft.screens.any((screen) => screen.features.isEmpty)) {
+        if (mounted) setState(() => message = 'Add at least one feature to every screen before mapping.');
+        return;
+      }
+      final revision = c.localRevision;
+      final requirements = await StudioBlueprintRepository(api).confirmedCandidates(widget.projectId);
+      if (!mounted || !current() || !c.canUseServerAi || c.localRevision != revision || c.saving) return;
+      final links = await showStudioMappingDialog(context, c.draft, requirements);
+      if (!mounted || !current() || links == null || !c.canUseServerAi || c.localRevision != revision || c.saving) return;
+      final ok = await c.mapCanonicalBlueprint(api, links, revision);
+      if (mounted &&
+          widget.projectId == projectId &&
+          identical(widget.controller, c) &&
+          authSession.generation == generation) {
+        setState(() => message = ok
+          ? 'Canonical Blueprint saved. Open server review to validate and approve.'
+          : c.error ?? 'Draft changed. Review mappings again.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
+    } finally {
+      if (mounted) setState(() => mapping = false);
+    }
   }
 
   Future<void> previewProjection() async {
-    if (projecting) return;
+    if (projecting || mapping) return;
     setState(() => projecting = true);
     final controller = widget.controller;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
     final api = ref.read(apiClientProvider);
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        authSession.generation == generation;
     try {
       if (!controller.serverSaved && !controller.draft.approved &&
           !await controller.save(api)) {
         if (mounted) setState(() => message = 'Save the Studio draft before requesting the projection.');
         return;
       }
-      if (!mounted) return;
-      final preview = await StudioBlueprintRepository(api).projectDraft(widget.projectId);
-      if (!mounted) return;
+      if (!mounted || !current() || controller.saving ||
+          (!controller.serverSaved && !controller.draft.approved)) {
+        return;
+      }
+      final originalDraft = controller.draft;
+      final revision = controller.localRevision;
+      final token = controller.token;
+      final preview = await StudioBlueprintRepository(api).projectDraft(projectId);
+      if (!mounted || !current() ||
+          !identical(controller.draft, originalDraft) ||
+          controller.localRevision != revision ||
+          controller.token != token ||
+          controller.saving) {
+        return;
+      }
       await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text('Blueprint projection · Draft ${preview.draftVersion}'),
         content: SizedBox(width: 780, child: SingleChildScrollView(child: Column(
@@ -275,6 +271,12 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
   }
 
   Future<void> exportDraft()async{
+    if (!mounted ||
+        exporting ||
+        widget.controller.saving ||
+        widget.controller.draft.validate().isNotEmpty) {
+      return;
+    }
     setState(()=>exporting=true);
     try{
       final archive=buildStudioDraftZip(widget.controller.draft,widget.projectId);

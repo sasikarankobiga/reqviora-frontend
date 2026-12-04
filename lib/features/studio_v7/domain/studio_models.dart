@@ -4,10 +4,10 @@
 const studioSteps = <String>[
   'Identity & audience',
   'Screens & features',
-  'Navigation',
-  'Theme & brand',
-  'Components & layout',
-  'Interactions & states',
+  'Theme',
+  'Logo & brand assets',
+  'Components & navigation',
+  'Connections & interactions',
   'AI UI Design workspace',
   'Review & export',
 ];
@@ -110,6 +110,8 @@ class StudioDraft {
   final List<String> audiences = [];
   String selectedScreenId = '';
   String previewDevice = 'Mobile';
+  // Auto retains the original preview behavior for existing drafts.
+  String navigationPlacement = 'Auto';
   String previewState = 'Default';
   String aiPrompt = '';
   final List<Map<String, String>> aiSuggestions = [];
@@ -164,6 +166,7 @@ class StudioDraft {
     'schemaVersion': 'studio-v8.2', 'name': name, 'category': category,
     'target': target, 'targets': targets, 'webStack': webStack, 'audience': audience, 'audiences': audiences,
     'selectedScreenId': selectedScreenId, 'previewDevice': previewDevice,
+    'navigationPlacement': navigationPlacement,
     'previewState': previewState, 'aiPrompt': aiPrompt, 'aiSuggestions': aiSuggestions,
     'stitchDesigns': stitchDesigns.take(40).toList(),
     'headingFontSize': headingFontSize, 'bodyFontSize': bodyFontSize,
@@ -204,6 +207,10 @@ class StudioDraft {
     }
     m.selectedScreenId = '${json['selectedScreenId'] ?? ''}';
     m.previewDevice = '${json['previewDevice'] ?? m.previewDevice}';
+    final placement = json['navigationPlacement'];
+    if (const ['Auto', 'Bottom', 'Top', 'Sidebar', 'None'].contains(placement)) {
+      m.navigationPlacement = placement as String;
+    }
     m.previewState = '${json['previewState'] ?? m.previewState}';
     m.aiPrompt = '${json['aiPrompt'] ?? ''}';
     if(json['aiSuggestions'] is List) {

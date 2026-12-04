@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import '../domain/studio_suggestions.dart';
 import 'studio_ui.dart';
@@ -21,27 +22,28 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
       c.change((){if(!d.audiences.any((a)=>a.toLowerCase()==v.toLowerCase()))d.audiences.add(v);
         d.audience=d.audiences.join(', ');});input.clear();}
     return studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      heading('Project Identity & Audience',subtitle:'Define your project identity, purpose, platform and target audience.'),
+      heading(uiText(context, 'Project Identity & Audience', 'திட்ட அடையாளமும் பயனர் குழுக்களும்'),subtitle:uiText(context, 'Define your project identity, purpose, platform and target audience.', 'திட்ட அடையாளம், நோக்கம், தளம் மற்றும் பயனர் குழுக்களை வரையறுக்கவும்.')),
       const SizedBox(height:14),
       LayoutBuilder(builder: (ctx, size) => Wrap(spacing:12,runSpacing:12,children:[
-        SizedBox(width:size.maxWidth>570?(size.maxWidth-12)/2:size.maxWidth,
+        SizedBox(width:size.maxWidth>800?(size.maxWidth-12)/2:size.maxWidth,
           child: TextFormField(key:ValueKey('name-${c.projectId}'),
             initialValue:d.name,
-            decoration:const InputDecoration(labelText:'Project Name *',
-              prefixIcon: Icon(Icons.inventory_2_outlined)),
+            decoration:InputDecoration(labelText:uiText(context, 'Project Name *', 'திட்டப் பெயர் *'),
+              prefixIcon: const Icon(Icons.inventory_2_outlined)),
             onChanged:(v)=>c.change(()=>d.name=v))),
-        SizedBox(width:size.maxWidth>570?(size.maxWidth-12)/2:size.maxWidth,
+        SizedBox(width:size.maxWidth>800?(size.maxWidth-12)/2:size.maxWidth,
           child: DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue:categories.contains(d.category)?d.category:'Other',
-            decoration:const InputDecoration(labelText:'Category *',
-              prefixIcon:Icon(Icons.category_outlined)),
-            items:[for(final k in categories)DropdownMenuItem(value:k,child:Text(k))],
+            decoration:InputDecoration(labelText:uiText(context, 'Category *', 'வகை *'),
+              prefixIcon:const Icon(Icons.category_outlined)),
+            items:[for(final k in categories)DropdownMenuItem(value:k,child:Text(k,overflow:TextOverflow.ellipsis))],
             onChanged:(v)=>c.change(()=>d.category=v??d.category))),
       ])),
       const SizedBox(height:13),
-      TextFormField(key:ValueKey('idea-${c.projectId}'),initialValue:d.idea,maxLines:4,decoration:const InputDecoration(labelText:'Project requirements & purpose',hintText:'Describe the users, main jobs and expected workflow'),onChanged:(v)=>c.change(()=>d.idea=v)),
+      TextFormField(key:ValueKey('idea-${c.projectId}'),initialValue:d.idea,maxLines:4,decoration:InputDecoration(labelText:uiText(context, 'Project requirements & purpose', 'திட்டத் தேவைகளும் நோக்கமும்'),hintText:uiText(context, 'Describe the users, main jobs and expected workflow', 'பயனர்கள், முக்கிய பணிகள் மற்றும் எதிர்பார்க்கப்படும் பணிப்பாய்வை விவரிக்கவும்')),onChanged:(v)=>c.change(()=>d.idea=v)),
       const SizedBox(height:16),
-      const Text('Target Platform *',style:TextStyle(fontSize:13,fontWeight:FontWeight.w800)),
+      Text(uiText(context, 'Target Platform *', 'இலக்கு தளம் *'),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:10,runSpacing:10,children:[
         for(final platform in ['Mobile','Web','Desktop'])
@@ -58,28 +60,47 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
       ]),
       if(d.targets.contains('Web')) Padding(padding:const EdgeInsets.only(top:12),
         child: DropdownButtonFormField<String>(
+            isExpanded: true,
           initialValue:['Default (recommended)','HTML / CSS / JavaScript','Angular',
             'React','Vue','Flutter Web'].contains(d.webStack)?d.webStack:'Default (recommended)',
-          decoration:const InputDecoration(labelText:'Preferred web technology',
-            helperText:'Default is recommended if you are unsure.'),
+          decoration:InputDecoration(labelText:uiText(context, 'Preferred web technology', 'விருப்பமான இணையத் தொழில்நுட்பம்'),
+            helperText:uiText(context, 'Default is recommended if you are unsure.', 'தெரியாவிட்டால் இயல்புநிலை பரிந்துரைக்கப்படுகிறது.')),
           items:[for(final t in ['Default (recommended)','HTML / CSS / JavaScript',
-            'Angular','React','Vue','Flutter Web'])DropdownMenuItem(value:t,child:Text(t))],
+            'Angular','React','Vue','Flutter Web'])DropdownMenuItem(value:t,child:Text(t,overflow:TextOverflow.ellipsis))],
           onChanged:(v)=>c.change(()=>d.webStack=v??d.webStack))),
       const SizedBox(height:22),
-      const Text('Target Audiences',style:TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
+      Text(uiText(context, 'Target Audiences', 'இலக்கு பயனர் குழுக்கள்'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
       const SizedBox(height:6),
-      const Text('Select suggestions, or add your own groups.',
-        style:TextStyle(fontSize:11,color:muted)),
+      Text(uiText(context, 'Select suggestions, or add your own groups.', 'பரிந்துரைகளைத் தேர்ந்தெடுக்கவும் அல்லது உங்கள் குழுக்களைச் சேர்க்கவும்.'),
+        style:const TextStyle(fontSize:11,color:muted)),
       const SizedBox(height:10),
-      const Text('Suggested audiences',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
+      Text(uiText(context, 'Suggested audiences', 'பரிந்துரைக்கப்பட்ட பயனர் குழுக்கள்'),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       Wrap(spacing:8,runSpacing:8,children:[for(final name in audienceSuggestions(d))FilterChip(label:Text(name),selected:d.audiences.contains(name),onSelected:(v)=>v?add(name):c.change((){d.audiences.remove(name);d.audience=d.audiences.join(', ');}))]),
       const SizedBox(height:15),
-      Row(children:[Expanded(child:TextField(controller:input,decoration:const InputDecoration(labelText:'Custom audience',hintText:'e.g. Independent tutors'),onSubmitted:add)),const SizedBox(width:9),FilledButton.icon(onPressed:()=>add(input.text),icon:const Icon(Icons.add,size:18),label:const Text('Add'))]),
+      Row(children:[Expanded(child:TextField(controller:input,decoration:InputDecoration(labelText:uiText(context, 'Custom audience', 'தனிப்பயன் பயனர் குழு'),hintText:uiText(context, 'e.g. Independent tutors', 'எ.கா. தனிப்பட்ட ஆசிரியர்கள்')),onSubmitted:add)),const SizedBox(width:9),FilledButton.icon(onPressed:()=>add(input.text),icon:const Icon(Icons.add,size:18),label:Text(uiText(context, 'Add', 'சேர்')))]),
       const SizedBox(height:13),
       Wrap(spacing:6,runSpacing:6,children:[for(final audience in d.audiences)EditableChip(label:audience,onRemove:()=>c.change((){d.audiences.remove(audience);d.audience=d.audiences.join(', ');}),onEdit:()async{
-        final edited=await editText(context,title:'Edit audience',initial:audience);
-        if(edited!=null)c.change((){final index=d.audiences.indexOf(audience);if(index>=0)d.audiences[index]=edited;d.audience=d.audiences.toSet().join(', ');});
+        final edited=await editText(context,title:uiText(context, 'Edit audience', 'பயனர் குழுவைத் திருத்து'),initial:audience);
+        if (!mounted || !context.mounted || edited == null || !identical(c.draft, d) || d.approved) return;
+        final value = edited.trim();
+        if (value.isEmpty) return;
+        final index = d.audiences.indexOf(audience);
+        if (index < 0) return;
+        final duplicate = d.audiences.asMap().entries.any(
+          (entry) => entry.key != index &&
+              entry.value.trim().toLowerCase() == value.toLowerCase(),
+        );
+        if (duplicate) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(uiText(context, 'This audience already exists.', 'இந்தப் பயனர் குழு ஏற்கனவே உள்ளது.'))),
+          );
+          return;
+        }
+        c.change(() {
+          d.audiences[index] = value;
+          d.audience = d.audiences.join(', ');
+        });
       })]),
       const SizedBox(height:15),
       Wrap(spacing:7,children:[studioTag('Platform: ${d.targets.join(' + ')}'),studioTag('Technology: ${d.webStack}'),studioTag('Selected: ${d.audiences.length}')]),

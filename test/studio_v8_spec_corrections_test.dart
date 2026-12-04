@@ -10,9 +10,9 @@ void main() {
     expect(studioSteps.length, 8);
     expect(studioSteps[0], 'Identity & audience');
     expect(studioSteps[1], 'Screens & features');
-    expect(studioSteps[2], 'Navigation');
-    expect(studioSteps[3], 'Theme & brand');
-    expect(studioSteps[4], 'Components & layout');
+    expect(studioSteps[2], 'Theme');
+    expect(studioSteps[3], 'Logo & brand assets');
+    expect(studioSteps[4], 'Components & navigation');
     expect(studioSteps[7], 'Review & export');
   });
 

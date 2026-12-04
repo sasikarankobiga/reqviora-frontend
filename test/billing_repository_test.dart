@@ -217,6 +217,28 @@ void main() {
     );
   });
 
+  test('rejects refund receipts for an unrelated payment', () async {
+    final repo = repository((request) async => response({
+      'paymentId': '33333333-3333-4333-8333-333333333333',
+      'reason': 'service_issue',
+      'status': 'requested',
+      'requestedAt': '2026-11-27T09:00:00Z',
+      'reviewedAt': null,
+    }));
+    await expectLater(
+      repo.requestRefund(
+        projectId: projectId,
+        paymentId: paymentId,
+        reason: 'service_issue',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      repo.refundStatus(projectId: projectId, paymentId: paymentId),
+      throwsFormatException,
+    );
+  });
+
   test('rejects invalid checkout contact and refund reason locally', () async {
     final repo = repository((request) async {
       fail('Invalid request must not reach the API');

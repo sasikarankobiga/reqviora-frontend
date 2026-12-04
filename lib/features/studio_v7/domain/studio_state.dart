@@ -8,6 +8,7 @@ import '../../projects/data/demo_projects_repository.dart';
 import 'dart:convert';
 import 'studio_models.dart';
 import 'studio_review_sources.dart';
+import '../data/studio_blueprint_repository.dart';
 export 'studio_models.dart';
 
 class StudioController extends ChangeNotifier {
@@ -236,7 +237,11 @@ class StudioController extends ChangeNotifier {
     }
   }
 
-  Future<bool> save(ApiClient api, {bool publishReviewSources = false}) async {
+  Future<bool> save(
+    ApiClient api, {
+    bool publishReviewSources = false,
+    int? advanceToStep,
+  }) async {
     if (!_sessionCurrent || saving || draft.approved) return false;
     if (!isLocalDemo && !_serverDraftReady) {
       error =
@@ -244,6 +249,10 @@ class StudioController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    final requestedStep =
+        (advanceToStep ?? draft.highestStep).clamp(1, 8).toInt();
+    final savedStep =
+        requestedStep > draft.highestStep ? requestedStep : draft.highestStep;
     saving = true;
     error = null;
     notifyListeners();
@@ -252,8 +261,9 @@ class StudioController extends ChangeNotifier {
         draft.lastSavedAt = DateTime.now().toUtc().toIso8601String();
         demoWrite(
           'studio:${frontendIdentity.storageScope}:$projectId',
-          jsonEncode(draft.toJson()),
+          jsonEncode({...draft.toJson(), 'highestStep': savedStep}),
         );
+        draft.highestStep = savedStep;
         serverSaved = true;
         return true;
       } catch (_) {
@@ -268,7 +278,10 @@ class StudioController extends ChangeNotifier {
     }
     final before = localRevision;
     try {
-      final data = {...rawDraft, 'studioV7': draft.toJson()};
+      final data = {
+        ...rawDraft,
+        'studioV7': {...draft.toJson(), 'highestStep': savedStep},
+      };
       if (publishReviewSources) appendStudioReviewSources(data, draft);
       final response = await api.put(
         '/api/projects/$projectId/drafts/current',
@@ -281,6 +294,9 @@ class StudioController extends ChangeNotifier {
       token = _readToken(response);
       rawDraft = data;
       serverSaved = before == localRevision;
+      if (savedStep > draft.highestStep) {
+        draft.highestStep = savedStep;
+      }
       draft.lastSavedAt = DateTime.now().toUtc().toIso8601String();
       return serverSaved;
     } catch (e) {
@@ -347,6 +363,39 @@ class StudioController extends ChangeNotifier {
       error = e is ApiException && e.statusCode == 409
           ? 'Draft conflict. Reopen and compare remote changes before importing.'
           : 'Import was not confirmed. Check the saved draft before retrying.';
+      return false;
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Map explicit, reviewed requirement links to the canonical server draft.
+  Future<bool> mapCanonicalBlueprint(ApiClient api, List<Map<String, dynamic>> links,
+      int reviewedRevision) async {
+    if (!canUseServerAi || saving || localRevision != reviewedRevision) return false;
+    if (!serverSaved && !await save(api)) return false;
+    if (!canUseServerAi || saving || token == null || localRevision != reviewedRevision) return false;
+    saving = true;
+    error = null;
+    notifyListeners();
+    try {
+      final response = await StudioBlueprintRepository(api).mapStudio(projectId, token!, links);
+      if (!_sessionCurrent) return false;
+      final envelope = Map<String, dynamic>.from(response['draft'] as Map);
+      if (envelope['studioV7'] is! Map) throw const FormatException('Studio draft missing from receipt.');
+      token = _readToken(response);
+      rawDraft = envelope;
+      serverSaved = localRevision == reviewedRevision;
+      if (!serverSaved) {
+        error = 'Blueprint mapped from the saved draft, but local changes need review before mapping again.';
+      }
+      return serverSaved;
+    } catch (e) {
+      serverSaved = false;
+      error = e is ApiException && e.statusCode == 409
+        ? 'Draft or confirmed requirements changed. Reopen the project and review mappings.'
+        : 'Blueprint mapping was not confirmed. Check backend support and the current draft before retrying.';
       return false;
     } finally {
       saving = false;

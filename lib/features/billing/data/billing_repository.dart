@@ -140,7 +140,7 @@ class BillingRepository {
         }.contains(reason)) {
       throw ArgumentError('Invalid refund request');
     }
-    return RefundStatus.fromJson(
+    final result = RefundStatus.fromJson(
       _object(
         await api.post(
           '${_project(projectId)}/payments/$paymentId/refund-request',
@@ -148,6 +148,10 @@ class BillingRepository {
         ),
       ),
     );
+    if (result.paymentId.toLowerCase() != paymentId.toLowerCase()) {
+      throw const FormatException('Unexpected refund payment response');
+    }
+    return result;
   }
 
   Future<RefundStatus> refundStatus({
@@ -157,12 +161,16 @@ class BillingRepository {
     if (!isProjectMemberGuid(paymentId)) {
       throw ArgumentError('Invalid payment ID');
     }
-    return RefundStatus.fromJson(
+    final result = RefundStatus.fromJson(
       _object(
         await api.get(
           '${_project(projectId)}/payments/$paymentId/refund-request',
         ),
       ),
     );
+    if (result.paymentId.toLowerCase() != paymentId.toLowerCase()) {
+      throw const FormatException('Unexpected refund payment response');
+    }
+    return result;
   }
 }
