@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import '../domain/studio_quality.dart';
 import 'studio_ui.dart';
@@ -10,11 +11,11 @@ class StudioReviewOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final quality = StudioQuality.evaluate(draft);
     final metrics = <(IconData, String, String)>[
-      (Icons.web_asset_outlined, 'Total Screens', '${draft.screens.length}'),
-      (Icons.account_tree_outlined, 'User Flows',
+      (Icons.web_asset_outlined, uiText(context, 'Total Screens', 'மொத்தத் திரைகள்'), '${draft.screens.length}'),
+      (Icons.account_tree_outlined, uiText(context, 'User Flows', 'பயனர் வழித்தடங்கள்'),
         '${draft.rules.where((r) => r.action == 'Navigate').length}'),
-      (Icons.people_outline, 'Audiences', '${draft.audiences.length}'),
-      (Icons.layers_outlined, 'Components',
+      (Icons.people_outline, uiText(context, 'Audiences', 'பயனர் குழுக்கள்'), '${draft.audiences.length}'),
+      (Icons.layers_outlined, uiText(context, 'Components', 'கூறுகள்'),
         '${draft.screens.fold<int>(0,(count,s)=>count+s.elements.length)}'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -23,12 +24,12 @@ class StudioReviewOverview extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: [const Text('Review Summary',
+          children: [Text(uiText(context, 'Review Summary', 'மதிப்பாய்வுச் சுருக்கம்'),
           style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:ink)),
-          studioTag(draft.validate().isEmpty ? 'Draft checks passed' : 'Needs review',
+          studioTag(draft.validate().isEmpty ? uiText(context, 'Draft checks passed', 'வரைவு சரிபார்ப்பு வெற்றி') : uiText(context, 'Needs review', 'மதிப்பாய்வு தேவை'),
             tint:draft.validate().isEmpty?const Color(0xFF12966F):const Color(0xFFB36B1E))]),
         const SizedBox(height:7),
-        const Text('Current project coverage. These are live values, not sample statistics.',
+        Text(uiText(context, 'Current project coverage. These are live values, not sample statistics.', 'தற்போதைய திட்டத்தின் உண்மையான அளவீடுகள். இவை மாதிரிப் புள்ளிவிவரங்கள் அல்ல.'),
           style:TextStyle(color:muted,fontSize:11)),
         const SizedBox(height:14),
         LayoutBuilder(builder:(ctx,box) {
@@ -50,7 +51,7 @@ class StudioReviewOverview extends StatelessWidget {
       ])),
       const SizedBox(height:14),
       studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Validation',style:TextStyle(fontSize:15,
+        Text(uiText(context, 'Validation', 'சரிபார்ப்பு'),style:TextStyle(fontSize:15,
           fontWeight:FontWeight.w800,color:ink)),
         const SizedBox(height:9),
         Row(children:[

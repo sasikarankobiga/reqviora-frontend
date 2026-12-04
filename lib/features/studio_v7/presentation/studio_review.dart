@@ -39,12 +39,12 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     final quality=StudioQuality.evaluate(d);
     Widget summary(String title,String value)=>Padding(padding:const EdgeInsets.only(bottom:12),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[SizedBox(width:150,child:Text(title,style:const TextStyle(color:muted,fontSize:12))),Expanded(child:Text(value,style:const TextStyle(color:ink,fontWeight:FontWeight.w700,fontSize:12)))]));
     final body=switch(section){
-      0=>Column(children:[summary('Project',d.name),summary('Industry',d.category),summary('Audience',d.audience),summary('Idea',d.idea),summary('Design target',d.target),summary('Technology preference',d.webStack)]),
-      1=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[summary('Screen count','${d.screens.length}'),for(final s in d.screens)Padding(padding:const EdgeInsets.only(bottom:13),child:studioCard(color:const Color(0xFFFDFDFF),padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),const SizedBox(height:6),Wrap(spacing:6,runSpacing:6,children:[for(final f in s.features)studioTag(f)])])))]),
-      2=>Column(children:[summary('Theme',d.palette),summary('Typography',d.font),summary('Density',d.density),summary('Component pack',d.componentPack),summary('Overrides','${d.overrides.length} custom styles'),const SizedBox(height:10),Center(child:PreviewPhone(draft:d,screen:d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull))]),
-      3=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[summary('Actions','${d.rules.length}'),for(final r in d.rules)Padding(padding:const EdgeInsets.only(bottom:9),child:studioCard(padding:const EdgeInsets.all(12),child:Text('${r.source}: ${r.action} → ${r.action=='Navigate'?d.screens.where((s)=>s.id==r.target).map((s)=>s.name).firstOrNull??'Invalid target':r.message}',style:const TextStyle(fontSize:12))))]),
+      0=>Column(children:[summary(uiText(context, 'Project', 'திட்டம்'),d.name),summary(uiText(context, 'Industry', 'தொழில் துறை'),d.category),summary(uiText(context, 'Audience', 'பயனர் குழு'),d.audience),summary(uiText(context, 'Idea', 'யோசனை'),d.idea),summary(uiText(context, 'Design target', 'வடிவமைப்புத் தளம்'),d.target),summary(uiText(context, 'Technology preference', 'தொழில்நுட்ப விருப்பம்'),d.webStack)]),
+      1=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[summary(uiText(context, 'Screen count', 'திரைகளின் எண்ணிக்கை'),'${d.screens.length}'),for(final s in d.screens)Padding(padding:const EdgeInsets.only(bottom:13),child:studioCard(color:const Color(0xFFFDFDFF),padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),const SizedBox(height:6),Wrap(spacing:6,runSpacing:6,children:[for(final f in s.features)studioTag(f)])])))]),
+      2=>Column(children:[summary(uiText(context, 'Theme', 'தோற்றம்'),d.palette),summary(uiText(context, 'Typography', 'எழுத்தமைப்பு'),d.font),summary(uiText(context, 'Density', 'அடர்த்தி'),d.density),summary(uiText(context, 'Component pack', 'கூறு தொகுப்பு'),d.componentPack),summary(uiText(context, 'Overrides', 'தனிப்பயன் மாற்றங்கள்'),'${d.overrides.length} custom styles'),const SizedBox(height:10),Center(child:PreviewPhone(draft:d,screen:d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull))]),
+      3=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[summary(uiText(context, 'Actions', 'செயல்கள்'),'${d.rules.length}'),for(final r in d.rules)Padding(padding:const EdgeInsets.only(bottom:9),child:studioCard(padding:const EdgeInsets.all(12),child:Text('${r.source}: ${r.action} → ${r.action=='Navigate'?d.screens.where((s)=>s.id==r.target).map((s)=>s.name).firstOrNull??'Invalid target':r.message}',style:const TextStyle(fontSize:12))))]),
       4=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Icon(problems.isEmpty?Icons.check_circle:Icons.error_outline,color:problems.isEmpty?const Color(0xFF059669):Colors.orange,size:27),const SizedBox(width:9),Expanded(child:Text(problems.isEmpty?'Local draft checks passed':'${problems.length} design issue(s) to review',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15)))]),
+        Row(children:[Icon(problems.isEmpty?Icons.check_circle:Icons.error_outline,color:problems.isEmpty?const Color(0xFF059669):Colors.orange,size:27),const SizedBox(width:9),Expanded(child:Text(problems.isEmpty?uiText(context, 'Local draft checks passed', 'உள்ளூர் வரைவு சரிபார்ப்புகள் வெற்றி பெற்றன'):'${problems.length} design issue(s) to review',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15)))]),
         const SizedBox(height:14),if(problems.isEmpty)const Text('All local screen, audience, feature and route checks passed. Official server approval is separate and requires a verified backend validation run.',style:TextStyle(color:muted,fontSize:12)),
         for(final p in problems)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[const Icon(Icons.warning_amber_rounded,color:Colors.orange,size:18),const SizedBox(width:8),Expanded(child:Text(p,style:const TextStyle(fontSize:12)))])),
         const SizedBox(height:14),studioCard(color:const Color(0xFFF8F9FD),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -65,7 +65,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
         const Text('Export a complete project reference with screen specifications, feature mapping, navigation, theme, components and decisions.',style:TextStyle(color:muted,fontSize:12,height:1.5)),
         const SizedBox(height:15),
         studioCard(color:const Color(0xFFF8F9FE),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          heading('Second Brain working draft ZIP',subtitle:'19 structured reference files + manifest.json'),
+          heading(uiText(context, 'Second Brain working draft ZIP', 'Second Brain வரைவு ZIP'),subtitle:'19 structured reference files + manifest.json'),
           const SizedBox(height:14),Wrap(spacing:10,runSpacing:10,children:[
             FilledButton.icon(onPressed:problems.isEmpty&&!exporting?()=>exportDraft():null,icon:const Icon(Icons.download_rounded),label:Text(exporting?uiText(context, 'Preparing…', 'தயாராகிறது…'):uiText(context, 'Export draft ZIP', 'வரைவு ZIP ஏற்றுமதி'))),
             Tooltip(message: isLocalDemo ? 'Invitations are unavailable without a backend. Copy or export instead.' : 'Invite collaborators',child:OutlinedButton.icon(onPressed:isLocalDemo?null:()=>share(),icon:const Icon(Icons.share_outlined),label:Text(uiText(context, 'Share project', 'திட்டத்தைப் பகிர்')))),
@@ -74,7 +74,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           const SizedBox(height:9),const Text('This download is an editable local draft export. Official approved exports require server validation, approval and permission checks.',style:TextStyle(color:muted,fontSize:11,height:1.5)),
         ])),const SizedBox(height:16),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          heading('Local version history',subtitle:'Create and restore editable snapshots in this browser.'),
+          heading(uiText(context, 'Local version history', 'உள்ளூர் பதிப்பு வரலாறு'),subtitle:'Create and restore editable snapshots in this browser.'),
           const SizedBox(height:12),OutlinedButton.icon(onPressed:d.approved?null:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:Text(uiText(context, 'Save snapshot', 'நிலைப்பதிவைச் சேமி'))),
           const SizedBox(height:10),if(d.revisions.isEmpty)const Text('No snapshots yet.',style:TextStyle(color:muted,fontSize:12)),
           for(int i=d.revisions.length-1;i>=0;i--)Padding(padding:const EdgeInsets.only(bottom:7),child:Row(children:[
@@ -106,7 +106,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
             },child:Text(uiText(context, 'Restore', 'மீட்டெடு'))),
           ])),
         ])),const SizedBox(height:14),
-        studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Official approval & revision',subtitle:'Server-authorized owner approval only.'),const SizedBox(height:12),
+        studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(uiText(context, 'Official approval & revision', 'அதிகாரப்பூர்வ அங்கீகாரமும் பதிப்பும்'),subtitle:'Server-authorized owner approval only.'),const SizedBox(height:12),
           const Row(children:[Icon(Icons.lock_outline,color:muted,size:18),SizedBox(width:9),Expanded(child:Text('Available only after a passing backend validation run on the exact revision. No fake approval is offered here.',style:TextStyle(fontSize:12,color:muted)))]),
           if (!isLocalDemo) ...[
             const SizedBox(height: 12),
@@ -136,13 +136,13 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       ]),
     };
     return Column(children:[
-      if (d.approved) studioTag('Approved revision · read-only', icon: Icons.lock_outline),
+      if (d.approved) studioTag(uiText(context, 'Approved revision · read-only', 'அங்கீகரிக்கப்பட்ட பதிப்பு · வாசிக்க மட்டும்'), icon: Icons.lock_outline),
       StudioReviewOverview(draft:d),
       const SizedBox(height:14),
       studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${labels[i]}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),
-      const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${labels[section]}',subtitle:'Review this section before moving to the next.'),const Divider(height:28,color:border),body,
+      const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${labels[section]}',subtitle:uiText(context, 'Review this section before moving to the next.', 'அடுத்த பகுதிக்குச் செல்லும் முன் இதை மதிப்பாய்வு செய்யவும்.')),const Divider(height:28,color:border),body,
         if(message!=null)Padding(padding:const EdgeInsets.only(top:13),child:Text(message!,style:const TextStyle(color:muted,fontSize:12))),
-        const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:Text(uiText(context, 'Previous', 'முந்தையது'))),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:Text(uiText(context, 'Next review', 'அடுத்த மதிப்பாய்வு')))else studioTag('Last review section')]),
+        const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:Text(uiText(context, 'Previous', 'முந்தையது'))),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:Text(uiText(context, 'Next review', 'அடுத்த மதிப்பாய்வு')))else studioTag(uiText(context, 'Last review section', 'இறுதி மதிப்பாய்வுப் பகுதி'))]),
       ])),
     ]);
   }
@@ -154,7 +154,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     if (controller.saving || mapping) return;
     if (!controller.serverSaved && !controller.draft.approved &&
         !await controller.save(ref.read(apiClientProvider))) {
-      if (mounted) setState(() => message = 'Save the Studio draft before opening the server workflow.');
+      if (mounted && widget.projectId == projectId && identical(widget.controller, controller) && authSession.generation == generation && controller.localRevision == revision) setState(() => message = 'Save the Studio draft before opening the server workflow.');
       return;
     }
     if (mounted &&
@@ -207,7 +207,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           : c.error ?? 'Draft changed. Review mappings again.');
       }
     } catch (_) {
-      if (mounted) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
+      if (current()) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
     } finally {
       if (mounted) setState(() => mapping = false);
     }
@@ -229,7 +229,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     try {
       if (!controller.serverSaved && !controller.draft.approved &&
           !await controller.save(api)) {
-        if (mounted) setState(() => message = 'Save the Studio draft before requesting the projection.');
+        if (current()) setState(() => message = 'Save the Studio draft before requesting the projection.');
         return;
       }
       if (!mounted || !current() || controller.saving ||
@@ -264,7 +264,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
       ));
     } catch (error) {
-      if (mounted) setState(() => message = 'Studio Blueprint projection unavailable: $error');
+      if (current()) setState(() => message = 'Studio Blueprint projection unavailable: $error');
     } finally {
       if (mounted) setState(() => projecting = false);
     }
@@ -285,31 +285,100 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     }catch(e){if(mounted)setState(()=>message='Export failed: $e');}
     finally{if(mounted)setState(()=>exporting=false);}
   }
-  Future<void> copySummary()async{
-    final d=widget.controller.draft;
-    await Clipboard.setData(ClipboardData(text:'${d.name}\n${d.idea}\nPlatform: ${d.target}\nScreens: ${d.screens.map((s)=>s.name).join(', ')}'));
-    if(mounted)setState(()=>message='Project summary copied.');
+  Future<void> copySummary() async {
+    final controller = widget.controller;
+    final d = controller.draft;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+    final revision = controller.localRevision;
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        identical(controller.draft, d) &&
+        controller.localRevision == revision &&
+        authSession.generation == generation;
+
+    final summary =
+        '${d.name}\n${d.idea}\nPlatform: ${d.target}\nScreens: ${d.screens.map((s)=>s.name).join(', ')}';
+
+    try {
+      await Clipboard.setData(ClipboardData(text: summary));
+
+      if (current()) {
+        setState(() => message = uiText(
+          context,
+          'Project summary copied.',
+          'திட்டச் சுருக்கம் நகலெடுக்கப்பட்டது.',
+        ));
+      }
+    } catch (_) {
+      if (current()) {
+        setState(() => message = uiText(
+          context,
+          'Unable to copy the project summary.',
+          'திட்டச் சுருக்கத்தை நகலெடுக்க முடியவில்லை.',
+        ));
+      }
+    }
   }
   Future<void> share()async{
-    final email=TextEditingController();
+    final projectId = widget.projectId;
+    final controller = widget.controller;
+    final generation = authSession.generation;
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        authSession.generation == generation;
+    String email='';
     String role='Viewer';
     bool sending=false;
+    bool completed=false;
     String? error;
     await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,rebuild)=>AlertDialog(
-      title:const Text('Share project access'),content:SizedBox(width:440,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      title:Text(uiText(ctx,'Share project access','திட்ட அணுகலைப் பகிர்')),content:SizedBox(width:440,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Invite a verified collaborator. Actual access is granted only by the authenticated backend invitation flow.',style:TextStyle(color:muted,fontSize:12)),const SizedBox(height:14),
-        TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email address')),
-        const SizedBox(height:12),DropdownButtonFormField<String>(initialValue:role,decoration:const InputDecoration(labelText:'Project role'),items:const [DropdownMenuItem(value:'Viewer',child:Text('Viewer · read only')),DropdownMenuItem(value:'Editor',child:Text('Editor · edit draft'))],onChanged:(v)=>rebuild(()=>role=v??role)),
+        TextFormField(enabled:!sending && !completed,keyboardType:TextInputType.emailAddress,onChanged:(value)=>email=value,decoration:InputDecoration(labelText:uiText(ctx,'Email address','மின்னஞ்சல் முகவரி'))),
+        const SizedBox(height:12),DropdownButtonFormField<String>(initialValue:role,decoration:const InputDecoration(labelText:'Project role'),items:const [DropdownMenuItem(value:'Viewer',child:Text('Viewer · read only')),DropdownMenuItem(value:'Editor',child:Text('Editor · edit draft'))],onChanged:sending || completed ? null : (v)=>rebuild(()=>role=v??role)),
         if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red,fontSize:12))),
-      ])),actions:[TextButton(onPressed:sending?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:sending?null:()async{
-        if(!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())){rebuild(()=>error='Enter a valid email.');return;}
+      ])),actions:[TextButton(onPressed:sending?null:()=>Navigator.pop(ctx),child:Text(uiText(ctx,'Cancel','ரத்து செய்'))),FilledButton(onPressed:sending || completed ? null : ()async{
+        if(!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())){rebuild(()=>error='Enter a valid email.');return;}
+        if (!current() || sending || completed) return;
         rebuild(()=>sending=true);
         try{
-          await ref.read(apiClientProvider).post('/api/projects/${widget.projectId}/invitations',{'recipientEmail':email.text.trim(),'role':role});
-          if(ctx.mounted){Navigator.pop(ctx);if(mounted)setState(()=>message='Invitation record created by the backend. Email delivery depends on mail configuration.');}
-        }catch(_){if(ctx.mounted)rebuild((){error='Backend invitation unavailable or you lack project-owner access.';sending=false;});}
-      },child:Text(sending?'Sending…':'Send invitation'))],
+          await ref.read(apiClientProvider).post('/api/projects/$projectId/invitations',{'recipientEmail':email.trim(),'role':role});
+          if (ctx.mounted) {
+            if (ModalRoute.of(ctx)?.isCurrent == true) {
+              Navigator.pop(ctx);
+            } else {
+              rebuild(() {
+                sending = false;
+                completed = true;
+                error = current()
+                    ? 'Invitation record created.'
+                    : 'The project session has changed. Close this dialog.';
+              });
+            }
+          }
+          if (current()) {
+            setState(() => message =
+                'Invitation record created by the backend. Email delivery depends on mail configuration.');
+          }
+        } catch (_) {
+          if (ctx.mounted) {
+            rebuild(() {
+              sending = false;
+              error = current()
+                  ? 'Backend invitation unavailable or you lack project-owner access.'
+                  : 'The project session has changed. Close this dialog.';
+            });
+          }
+        }
+      },child:Text(sending?uiText(ctx,'Sending…','அனுப்பப்படுகிறது…'):uiText(ctx,'Send invitation','அழைப்பை அனுப்பு')))],
     )));
-    email.dispose();
+
   }
 }
