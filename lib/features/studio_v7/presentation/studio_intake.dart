@@ -446,7 +446,8 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     final progress = ValueNotifier<double>(0);
     final phase = ValueNotifier<String>(uiText(context, 'Reading source text', 'மூல உரை வாசிக்கப்படுகிறது'));
     setState(() => busy = true);
-    final dialog = showDialog<void>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final progressRoute = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
       builder:
@@ -508,7 +509,9 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
             ),
           ),
     );
+    navigator.push(progressRoute);
     bool saved = false;
+    bool preparationFailed = false;
     try {
       await WidgetsBinding.instance.endOfFrame;
       if (!currentPreparation()) return;
@@ -553,19 +556,25 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       if (!currentPreparation()) return;
       }
     } catch (e) {
+      preparationFailed = true;
       if (currentPreparation()) setState(() => notice = uiText(context, 'Preparation failed: $e', 'தயாரிப்பு தோல்வியடைந்தது: $e'));
     } finally {
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-        await dialog;
-        if (mounted) setState(() => busy = false);
+      if (navigator.mounted && progressRoute.isActive) {
+        navigator.removeRoute(progressRoute);
       }
+
+      await progressRoute.completed;
+
       progress.dispose();
       phase.dispose();
+
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
     if (mounted && currentPreparation() && saved) {
       context.go('/projects/${widget.projectId}/studio/1');
-    } else if (currentPreparation()) {
+    } else if (currentPreparation() && !preparationFailed) {
       setState(() => notice = uiText(context, 'Unable to save project. Please retry.', 'திட்டத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சி செய்யவும்.'));
     }
   }
