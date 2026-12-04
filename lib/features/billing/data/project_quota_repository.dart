@@ -12,7 +12,11 @@ class ProjectQuotaRepository {
   const ProjectQuotaRepository(this.api);
   final ApiClient api;
   Future<ProjectQuota> quota() async {
+    final generation = authSession.generation;
     final raw = await api.get('/api/billing/quota');
+    if (authSession.generation != generation) {
+      throw StateError('Session changed.');
+    }
     if (raw is! Map || raw['projectCount'] is! int || raw['freeProjectLimit'] is! int ||
         raw['freeProjectsRemaining'] is! int || raw['enforcementEnabled'] is! bool) {
       throw const FormatException('Invalid quota response.');
@@ -26,7 +30,11 @@ class ProjectQuotaRepository {
   }
 
   Future<ProjectAccess> access(String projectId) async {
+    final generation = authSession.generation;
     final raw = await api.get('/api/projects/${Uri.encodeComponent(projectId)}/billing/access');
+    if (authSession.generation != generation) {
+      throw StateError('Session changed.');
+    }
     if (raw is! Map || raw['projectId'] != projectId ||
         ['free','paid','pending','paymentRequired','enforcementEnabled'].any((key) => raw[key] is! bool)) {
       throw const FormatException('Invalid project access response.');

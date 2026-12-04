@@ -5,7 +5,12 @@ class StudioInteractionsV10 extends StatelessWidget{
  const StudioInteractionsV10({super.key,required this.controller});final StudioController controller;
  static const actions=['Popup','Toast','Validation','Loading','Show / hide','Enable / disable','No action'];
  Future<void> rule(BuildContext context,StudioScreen screen,{StudioRule? existing,String? suggested})async{
- final d=controller.draft; if(d.approved)return; final sources={...screen.features,...screen.elements}.toList();if(sources.isEmpty)return;
+ final d=controller.draft;
+ final revision=controller.localRevision;
+ if(d.approved || controller.saving || !d.screens.contains(screen)) {
+   return;
+ }
+ final sources={...screen.features,...screen.elements}.toList();if(sources.isEmpty)return;
  String source=existing?.source??sources.first,action=existing?.action??suggested??'Popup',message=existing?.message??'',target=existing?.target??'';
  if(!sources.contains(source))sources.add(source);
  if(target.isEmpty||!sources.contains(target))target=sources.first;
@@ -14,7 +19,22 @@ class StudioInteractionsV10 extends StatelessWidget{
  DropdownButtonFormField<String>(initialValue:actions.contains(action)?action:'Popup',items:[for(final a in actions)DropdownMenuItem(value:a,child:Text(a))],onChanged:(v)=>refresh(()=>action=v!)),const SizedBox(height:10),TextFormField(initialValue:message,decoration:const InputDecoration(labelText:'Feedback / state message'),onChanged:(v)=>message=v),
  if(action=='Show / hide'||action=='Enable / disable')... [const SizedBox(height:10),DropdownButtonFormField<String>(initialValue:target,decoration:const InputDecoration(labelText:'Affected component'),isExpanded:true,items:[for(final s in sources)DropdownMenuItem(value:s,child:Text(s))],onChanged:(v)=>refresh(()=>target=v!))],
  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))])));
- if(ok!=true||!context.mounted||!identical(d,controller.draft)||d.approved)return;
+ if (ok != true ||
+     !context.mounted ||
+     !identical(d, controller.draft) ||
+     controller.localRevision != revision ||
+     controller.saving ||
+     d.approved ||
+     !d.screens.contains(screen) ||
+     (existing != null && !d.rules.contains(existing))) {
+   return;
+ }
+ final currentSources = {...screen.features, ...screen.elements};
+ if (!currentSources.contains(source) ||
+     ((action == 'Show / hide' || action == 'Enable / disable') &&
+      !currentSources.contains(target))) {
+   return;
+ }
  if(d.rules.any((r)=>r!=existing&&r.screenId==screen.id&&r.source==source&&r.action!='Navigate')){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('A behavior already exists for this component. Edit it instead.')));return;}
  controller.change((){final r=existing??StudioRule(screenId:screen.id,source:source);r.source=source;r.action=action;r.target=action=='Show / hide'||action=='Enable / disable'?target:'';r.message=message.trim().isEmpty?action:message;if(existing==null)d.rules.add(r);});
  }
