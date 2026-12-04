@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/auth/auth_session.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 class StudioInteractionsV10 extends StatelessWidget{
@@ -7,11 +8,14 @@ class StudioInteractionsV10 extends StatelessWidget{
  Future<void> rule(BuildContext context,StudioScreen screen,{StudioRule? existing,String? suggested})async{
  final d=controller.draft;
  final revision=controller.localRevision;
+ final generation=authSession.generation;
+ final selectedScreenId=d.selectedScreenId;
  if(d.approved || controller.saving || !d.screens.contains(screen)) {
    return;
  }
  final sources={...screen.features,...screen.elements}.toList();if(sources.isEmpty)return;
  String source=existing?.source??sources.first,action=existing?.action??suggested??'Popup',message=existing?.message??'',target=existing?.target??'';
+ if (!actions.contains(action)) action='Popup';
  if(!sources.contains(source))sources.add(source);
  if(target.isEmpty||!sources.contains(target))target=sources.first;
  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:Text(existing==null?'Add behavior':'Edit behavior'),content:SizedBox(width:440,child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -22,6 +26,8 @@ class StudioInteractionsV10 extends StatelessWidget{
  if (ok != true ||
      !context.mounted ||
      !identical(d, controller.draft) ||
+     authSession.generation != generation ||
+     d.selectedScreenId != selectedScreenId ||
      controller.localRevision != revision ||
      controller.saving ||
      d.approved ||
@@ -30,7 +36,7 @@ class StudioInteractionsV10 extends StatelessWidget{
    return;
  }
  final currentSources = {...screen.features, ...screen.elements};
- if (!currentSources.contains(source) ||
+ if (!actions.contains(action) || !currentSources.contains(source) ||
      ((action == 'Show / hide' || action == 'Enable / disable') &&
       !currentSources.contains(target))) {
    return;
@@ -40,5 +46,5 @@ class StudioInteractionsV10 extends StatelessWidget{
  }
  List<String> _suggestions(StudioScreen s){final value='${s.name} ${s.features.join(' ')}'.toLowerCase();return <String>['Popup','Toast',if(value.contains('form')||value.contains('sign')||value.contains('password')||value.contains('input')||value.contains('email'))'Validation','Loading',if(value.contains('password')||value.contains('filter')||value.contains('menu'))'Show / hide','Enable / disable'];}
  @override Widget build(BuildContext context){final d=controller.draft;final screen=d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull??d.screens.firstOrNull;if(screen==null)return studioCard(child:const Text('Select screens first.'));
- final rules=d.rules.where((r)=>r.screenId==screen.id&&r.action!='Navigate').toList();return Column(children:[studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Component behaviors',subtitle:'Configure how components respond after connecting your screens above.',trailing:FilledButton.icon(onPressed:d.approved?null:()=>rule(context,screen),icon:const Icon(Icons.add),label:const Text('Add rule'))),const SizedBox(height:12),DropdownButtonFormField<String>(key:ValueKey(screen.id),initialValue:screen.id,isExpanded:true,decoration:const InputDecoration(labelText:'Configure screen'),items:[for(final s in d.screens)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:d.approved?null:(v)=>controller.change(()=>d.selectedScreenId=v!)),const SizedBox(height:12),const Text('Suggested behaviors'),Wrap(spacing:7,runSpacing:7,children:[for(final a in _suggestions(screen))ActionChip(label:Text(a),onPressed:d.approved?null:()=>rule(context,screen,suggested:a))]),const Divider(),if(rules.isEmpty)const Text('No behaviors configured yet.'),for(final r in rules)ListTile(title:Text('${r.source} · ${r.action}'),subtitle:Text(r.message),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:d.approved?null:()=>rule(context,screen,existing:r),icon:const Icon(Icons.edit_outlined)),IconButton(onPressed:d.approved?null:()=>controller.change(()=>d.rules.remove(r)),icon:const Icon(Icons.delete_outline))]))]))]);}
+ final rules=d.rules.where((r)=>r.screenId==screen.id&&r.action!='Navigate').toList();return Column(children:[studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Component behaviors',subtitle:'Configure how components respond after connecting your screens above.',trailing:FilledButton.icon(onPressed:d.approved || controller.saving ? null :()=>rule(context,screen),icon:const Icon(Icons.add),label:const Text('Add rule'))),const SizedBox(height:12),DropdownButtonFormField<String>(key:ValueKey(screen.id),initialValue:screen.id,isExpanded:true,decoration:const InputDecoration(labelText:'Configure screen'),items:[for(final s in d.screens)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:d.approved || controller.saving ? null :(v)=>controller.change(()=>d.selectedScreenId=v!)),const SizedBox(height:12),const Text('Suggested behaviors'),Wrap(spacing:7,runSpacing:7,children:[for(final a in _suggestions(screen))ActionChip(label:Text(a),onPressed:d.approved || controller.saving ? null :()=>rule(context,screen,suggested:a))]),const Divider(),if(rules.isEmpty)const Text('No behaviors configured yet.'),for(final r in rules)ListTile(title:Text('${r.source} · ${r.action}'),subtitle:Text(r.message),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:d.approved || controller.saving ? null :()=>rule(context,screen,existing:r),icon:const Icon(Icons.edit_outlined)),IconButton(onPressed:d.approved || controller.saving ? null :()=>controller.change(()=>d.rules.remove(r)),icon:const Icon(Icons.delete_outline))]))]))]);}
 }
