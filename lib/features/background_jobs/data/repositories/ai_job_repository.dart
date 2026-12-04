@@ -37,7 +37,8 @@ class AiJobStatus {
   final String? referenceId;
 
   bool get isTerminal =>
-      state == AiJobState.completed || state == AiJobState.failed ||
+      state == AiJobState.completed ||
+      state == AiJobState.failed ||
       state == AiJobState.cancelled;
 
   String? get failureMessage =>
@@ -81,7 +82,8 @@ class AiJobRepository {
     }
   }
 
-  Future<AiJobStatus> submit(String prompt, {
+  Future<AiJobStatus> submit(
+    String prompt, {
     required String projectId,
     required String requestKey,
   }) async {
@@ -94,8 +96,10 @@ class AiJobRepository {
       );
     }
 
-    if (!_validGuid(projectId) || requestKey.trim().isEmpty ||
-        requestKey.length > 128 || requestKey.trimLeft().toLowerCase().startsWith('builder-assist/') ||
+    if (!_validGuid(projectId) ||
+        requestKey.trim().isEmpty ||
+        requestKey.length > 128 ||
+        requestKey.trimLeft().toLowerCase().startsWith('builder-assist/') ||
         RegExp(r'[\x00-\x1f\x7f]').hasMatch(requestKey)) {
       throw ArgumentError('A valid project ID and request key are required.');
     }
@@ -109,7 +113,14 @@ class AiJobRepository {
     if (raw is! Map ||
         raw['id'] is! String ||
         !_validGuid(raw['id'] as String) ||
-        !['pending', 'queued', 'running', 'completed', 'failed', 'cancelled'].contains(raw['state'])) {
+        ![
+          'pending',
+          'queued',
+          'running',
+          'completed',
+          'failed',
+          'cancelled',
+        ].contains(raw['state'])) {
       throw const ApiException(502, 'Invalid AI job receipt.');
     }
 
@@ -163,6 +174,23 @@ class AiJobRepository {
       ownerId: ownerId,
       state: state,
       result: state == AiJobState.completed ? result as String : null,
+      referenceId: readBusinessReference(raw['referenceId'], 'AIJ'),
+    );
+  }
+
+  Future<AiJobStatus> cancel(String jobId) async {
+    final generation = _captureSession();
+    if (!_validGuid(jobId)) throw ArgumentError('Invalid AI job ID.');
+    final raw = await api.post('$basePath/$jobId/cancel', const {});
+    _checkSession(generation);
+    if (raw is! Map || raw['id'] != jobId) {
+      throw const ApiException(502, 'Invalid AI job cancellation response.');
+    }
+    final state = _parseState(raw['state']);
+    return AiJobStatus(
+      id: jobId,
+      ownerId: raw['ownerId'] as String?,
+      state: state,
       referenceId: readBusinessReference(raw['referenceId'], 'AIJ'),
     );
   }

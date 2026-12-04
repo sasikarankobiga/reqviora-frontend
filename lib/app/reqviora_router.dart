@@ -7,15 +7,21 @@ final appRouter = GoRouter(
   redirect: (_, state) {
     if (isLocalDemo) {
       final path = state.matchedLocation;
-      final publicPage = path == '/login' || path == '/register' ||
-          path == '/forgot-password' || path == '/reset-password' ||
-          path == '/verify-email' || path == '/policies' ||
+      final publicPage =
+          path == '/login' ||
+          path == '/register' ||
+          path == '/forgot-password' ||
+          path == '/reset-password' ||
+          path == '/verify-email' ||
+          path == '/policies' ||
           path.startsWith('/policies/');
       if (!frontendIdentity.signedIn && !publicPage) {
         return '/login';
       }
-      if (frontendIdentity.signedIn && (path == '/login' ||
-          path == '/register' || path == '/verify-email')) {
+      if (frontendIdentity.signedIn &&
+          (path == '/login' ||
+              path == '/register' ||
+              path == '/verify-email')) {
         return '/projects';
       }
       if (path == '/security/mfa' ||
@@ -88,13 +94,16 @@ final appRouter = GoRouter(
       routes: [
         GoRoute(
           path: ':policyId',
-          builder:
-              (_, state) =>
-                  PolicyCenterPage(policyId: state.pathParameters['policyId']),
+          builder: (_, state) =>
+              PolicyCenterPage(policyId: state.pathParameters['policyId']),
         ),
       ],
     ),
-    GoRoute(path: '/admin', builder: (_, _) => isLocalDemo ? const StudioAdminPreviewPage() : const AdminPage()),
+    GoRoute(
+      path: '/admin',
+      builder: (_, _) =>
+          isLocalDemo ? const StudioAdminPreviewPage() : const AdminPage(),
+    ),
 
     GoRoute(
       path: '/admin/mcp-grants',
@@ -110,6 +119,7 @@ final appRouter = GoRouter(
 
     GoRoute(path: '/projects', builder: (_, _) => const ProjectsPage()),
     GoRoute(path: '/settings', builder: (_, _) => const GlobalSettingsPage()),
+    GoRoute(path: '/privacy', builder: (_, _) => const PrivacyCenterPage()),
 
     GoRoute(
       path: '/projects/new',
@@ -119,22 +129,41 @@ final appRouter = GoRouter(
       path: '/projects/:id/studio/input',
       builder: (_, state) {
         final id = state.pathParameters['id']!;
-        return Scaffold(body: ProjectWriteGate(projectId: id, ownerOnly: true, child: StudioIntakePage(projectId: id)));
+        return Scaffold(
+          body: ProjectWriteGate(
+            projectId: id,
+            ownerOnly: true,
+            child: StudioIntakePage(projectId: id),
+          ),
+        );
       },
     ),
     GoRoute(
       path: '/projects/:id/studio/settings',
       builder: (_, state) {
         final id = state.pathParameters['id']!;
-        return Scaffold(body: ProjectWriteGate(projectId: id, child: StudioSettingsPage(projectId: id)));
+        return Scaffold(
+          body: ProjectWriteGate(
+            projectId: id,
+            child: StudioSettingsPage(projectId: id),
+          ),
+        );
       },
     ),
     GoRoute(
       path: '/projects/:id/studio/:step',
       builder: (_, state) {
         final id = state.pathParameters['id']!;
-        final step = (int.tryParse(state.pathParameters['step'] ?? '') ?? 1).clamp(1, 8).toInt();
-        return Scaffold(body: ProjectWriteGate(projectId: id, ownerOnly: step == 2, child: StudioBuilderPage(projectId: id, step: step)));
+        final step = (int.tryParse(state.pathParameters['step'] ?? '') ?? 1)
+            .clamp(1, 8)
+            .toInt();
+        return Scaffold(
+          body: ProjectWriteGate(
+            projectId: id,
+            ownerOnly: step == 2,
+            child: StudioBuilderPage(projectId: id, step: step),
+          ),
+        );
       },
     ),
 
@@ -149,16 +178,20 @@ final appRouter = GoRouter(
 
     GoRoute(
       path: '/project-invitations/respond',
-      builder:
-          (_, state) => ProjectInvitationResponsePage(
-            token: state.uri.queryParameters['token'] ?? '',
-          ),
+      builder: (_, state) => ProjectInvitationResponsePage(
+        token: state.uri.queryParameters['token'] ?? '',
+      ),
     ),
 
     GoRoute(
       path: '/projects/:id/billing',
-      builder:
-          (_, state) => BillingPage(projectId: state.pathParameters['id']!),
+      builder: (_, state) =>
+          BillingPage(projectId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/projects/:id/ai-usage',
+      builder: (_, state) =>
+          ProjectAiUsagePage(projectId: state.pathParameters['id']!),
     ),
 
     // Legacy deep links remain valid without exposing duplicate standalone pages.
@@ -198,7 +231,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/projects/:id/builder/:step',
       redirect: (_, state) => isLocalDemo
-          ? '/projects/${state.pathParameters['id']}/studio/${(int.tryParse(state.pathParameters['step'] ?? '1') ?? 1).clamp(1,8)}'
+          ? '/projects/${state.pathParameters['id']}/studio/${(int.tryParse(state.pathParameters['step'] ?? '1') ?? 1).clamp(1, 8)}'
           : null,
       builder: (_, state) => BuilderPage(
         projectId: state.pathParameters['id']!,
@@ -208,54 +241,63 @@ final appRouter = GoRouter(
 
     GoRoute(
       path: '/projects/:id/preview',
-      builder:
-          (_, state) =>
-              ProjectPreviewPage(projectId: state.pathParameters['id']!),
+      builder: (_, state) =>
+          ProjectPreviewPage(projectId: state.pathParameters['id']!),
     ),
 
     GoRoute(
       path: '/login',
-      builder:
-          (_, state) => isLocalDemo ? const FrontendAuthPage(mode: 'login') : AuthPage(
-            showRegistrationSuccess:
-                state.uri.queryParameters['registered'] == '1',
-            postSignInPath: safeLocalDestination(
-              state.uri.queryParameters['from'],
+      builder: (_, state) => isLocalDemo
+          ? const FrontendAuthPage(mode: 'login')
+          : AuthPage(
+              showRegistrationSuccess:
+                  state.uri.queryParameters['registered'] == '1',
+              postSignInPath: safeLocalDestination(
+                state.uri.queryParameters['from'],
+              ),
             ),
-          ),
     ),
 
     GoRoute(
       path: '/register',
-      builder: (_, _) => isLocalDemo ? const FrontendAuthPage(mode: 'register') : const AuthPage(register: true),
+      builder: (_, _) => isLocalDemo
+          ? const FrontendAuthPage(mode: 'register')
+          : const AuthPage(register: true),
     ),
 
     GoRoute(
       path: '/forgot-password',
-      builder:
-          (_, _) =>
-              isLocalDemo ? const FrontendAuthPage(mode: 'forgot') : const AccountSecurityPage(action: AccountAction.forgotPassword),
+      builder: (_, _) => isLocalDemo
+          ? const FrontendAuthPage(mode: 'forgot')
+          : const AccountSecurityPage(action: AccountAction.forgotPassword),
     ),
 
     GoRoute(
       path: '/reset-password',
-      builder:
-          (_, state) => isLocalDemo ? const FrontendAuthPage(mode: 'reset') : AccountSecurityPage(
-            action: AccountAction.resetPassword,
-            token: state.uri.queryParameters['token'] ?? '',
-          ),
+      builder: (_, state) => isLocalDemo
+          ? const FrontendAuthPage(mode: 'reset')
+          : AccountSecurityPage(
+              action: AccountAction.resetPassword,
+              token: state.uri.queryParameters['token'] ?? '',
+            ),
     ),
 
     GoRoute(
       path: '/verify-email',
-      builder:
-          (_, state) => isLocalDemo ? const FrontendAuthPage(mode: 'verify') : AccountSecurityPage(
-            action: AccountAction.verifyEmail,
-            token: verificationTokenFromUri(state.uri),
-          ),
+      builder: (_, state) => isLocalDemo
+          ? const FrontendAuthPage(mode: 'verify')
+          : AccountSecurityPage(
+              action: AccountAction.verifyEmail,
+              token: verificationTokenFromUri(state.uri),
+            ),
     ),
 
-    GoRoute(path: '/account', builder: (_, _) => isLocalDemo ? const FrontendProfilePage() : const AccountProfilePage()),
+    GoRoute(
+      path: '/account',
+      builder: (_, _) => isLocalDemo
+          ? const FrontendProfilePage()
+          : const AccountProfilePage(),
+    ),
 
     GoRoute(
       path: '/ai-jobs',
@@ -297,20 +339,39 @@ final appRouter = GoRouter(
       redirect: (_, _) => isLocalDemo ? '/projects' : null,
       builder: (_, _) => const AdminBillingPage(),
     ),
+    GoRoute(
+      path: '/administration/privacy',
+      redirect: (_, _) => isLocalDemo ? '/projects' : null,
+      builder: (_, _) => const AdminPrivacyPage(),
+    ),
+    GoRoute(
+      path: '/administration/ai-usage',
+      redirect: (_, _) => isLocalDemo ? '/projects' : null,
+      builder: (_, _) => const AdminAiUsagePage(),
+    ),
+    GoRoute(
+      path: '/administration/reconciliation',
+      redirect: (_, _) => isLocalDemo ? '/projects' : null,
+      builder: (_, _) => const AdminReconciliationPage(),
+    ),
+    GoRoute(
+      path: '/administration/storage-review',
+      redirect: (_, _) => isLocalDemo ? '/projects' : null,
+      builder: (_, _) => const AdminStorageReviewPage(),
+    ),
 
     GoRoute(
       path: '/confirm-email-change',
-      builder:
-          (_, state) => AccountProfilePage(
-            confirmChange: true,
-            token: state.uri.queryParameters['token'] ?? '',
-          ),
+      builder: (_, state) => AccountProfilePage(
+        confirmChange: true,
+        token: state.uri.queryParameters['token'] ?? '',
+      ),
     ),
 
     GoRoute(
       path: '/security/mfa',
-      builder:
-          (_, _) => const AccountSecurityPage(action: AccountAction.setupMfa),
+      builder: (_, _) =>
+          const AccountSecurityPage(action: AccountAction.setupMfa),
     ),
   ],
 );

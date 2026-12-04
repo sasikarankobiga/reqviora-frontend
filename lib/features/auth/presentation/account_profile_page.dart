@@ -1,6 +1,8 @@
 import 'package:reqviora_frontend/l10n/language_settings.dart';
 import 'package:flutter/material.dart';
+
 import '../../privacy/presentation/policy_pages.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -90,9 +92,7 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
     }
   }
 
-  Future<void> _changeProfile(
-    Future<bool> Function() action,
-  ) async {
+  Future<void> _changeProfile(Future<bool> Function() action) async {
     if (_busy || !authSession.authenticated) return;
     final generation = authSession.generation;
     setState(() {
@@ -108,7 +108,13 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
         ref.invalidate(authenticatedProfileProvider);
         await ref.read(authenticatedProfileProvider.future);
         if (!mounted || generation != authSession.generation) return;
-        setState(() => _notice = uiText(context, 'Profile updated.', 'சுயவிவரம் புதுப்பிக்கப்பட்டது.'));
+        setState(
+          () => _notice = uiText(
+            context,
+            'Profile updated.',
+            'சுயவிவரம் புதுப்பிக்கப்பட்டது.',
+          ),
+        );
       }
     } catch (error) {
       if (mounted && generation == authSession.generation) {
@@ -133,7 +139,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
           initialValue: currentName,
           maxLength: 200,
           onChanged: (value) => name = value,
-          decoration: InputDecoration(labelText: uiText(context, 'Display name', 'காட்சிப் பெயர்')),
+          decoration: InputDecoration(
+            labelText: uiText(context, 'Display name', 'காட்சிப் பெயர்'),
+          ),
         ),
         actions: [
           TextButton(
@@ -147,8 +155,7 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
         ],
       ),
     );
-    if (!mounted || result == null ||
-        generation != authSession.generation) {
+    if (!mounted || result == null || generation != authSession.generation) {
       return;
     }
     await _changeProfile(() async {
@@ -161,14 +168,14 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
     final generation = authSession.generation;
     await _changeProfile(() async {
       final selected = await pickProfileImage();
-      if (!mounted || selected == null ||
+      if (!mounted ||
+          selected == null ||
           generation != authSession.generation) {
         return false;
       }
-      await ref.read(authRepositoryProvider).uploadProfileImage(
-        selected.name,
-        selected.bytes,
-      );
+      await ref
+          .read(authRepositoryProvider)
+          .uploadProfileImage(selected.name, selected.bytes);
       return true;
     });
   }
@@ -191,8 +198,7 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
         ],
       ),
     );
-    if (!mounted || confirmed != true ||
-        generation != authSession.generation) {
+    if (!mounted || confirmed != true || generation != authSession.generation) {
       return;
     }
     await _changeProfile(() async {
@@ -260,8 +266,8 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
   Widget build(BuildContext context) {
     final centralizedProfile =
         !widget.confirmChange && authSession.authenticated
-            ? ref.watch(authenticatedProfileProvider)
-            : null;
+        ? ref.watch(authenticatedProfileProvider)
+        : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -291,8 +297,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                       if (!widget.confirmChange) ...[
                         if (authSession.authenticated) ...[
                           OutlinedButton.icon(
-                            onPressed:
-                                _busy ? null : () => context.push('/ai-jobs'),
+                            onPressed: _busy
+                                ? null
+                                : () => context.push('/ai-jobs'),
                             icon: const Icon(Icons.auto_awesome),
                             label: Text(
                               uiText(
@@ -304,38 +311,37 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
-                            onPressed:
-                                _busy
-                                    ? null
-                                    : () => context.push('/administration'),
+                            onPressed: _busy
+                                ? null
+                                : () => context.push('/administration'),
                             icon: const Icon(Icons.admin_panel_settings),
                             label: const LocalizedUiText('Administration'),
                           ),
                           const SizedBox(height: 12),
                         ],
                         OutlinedButton.icon(
-                          onPressed:
-                              _busy || !authSession.authenticated
-                                  ? null
-                                  : _loadProfile,
+                          onPressed: _busy || !authSession.authenticated
+                              ? null
+                              : _loadProfile,
                           icon: const Icon(Icons.refresh),
                           label: const LocalizedUiText('Load account profile'),
                         ),
                         if (centralizedProfile != null) ...[
                           const SizedBox(height: 12),
                           centralizedProfile.when(
-                            data:
-                                (profile) => Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Center(
-                                      child: CircleAvatar(
-                                        radius: 38,
-                                        child: profile.avatarUrl == null
-                                            ? Text(profile.initials)
-                                            : ref.watch(
+                            data: (profile) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Center(
+                                  child: CircleAvatar(
+                                    radius: 38,
+                                    child: profile.avatarUrl == null
+                                        ? Text(profile.initials)
+                                        : ref
+                                              .watch(
                                                 authenticatedProfileImageProvider,
-                                              ).when(
+                                              )
+                                              .when(
                                                 data: (bytes) => bytes == null
                                                     ? Text(profile.initials)
                                                     : ClipOval(
@@ -344,55 +350,68 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                                                           width: 76,
                                                           height: 76,
                                                           fit: BoxFit.cover,
-                                                          errorBuilder: (_, _, _) =>
-                                                              Text(profile.initials),
+                                                          errorBuilder:
+                                                              (_, _, _) => Text(
+                                                                profile
+                                                                    .initials,
+                                                              ),
                                                         ),
                                                       ),
-                                                error: (_, _) => Text(profile.initials),
+                                                error: (_, _) =>
+                                                    Text(profile.initials),
                                                 loading: () =>
                                                     const CircularProgressIndicator(),
                                               ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      key: const ValueKey('profile-edit'),
+                                      onPressed: _busy
+                                          ? null
+                                          : () =>
+                                                _editName(profile.displayName),
+                                      icon: const Icon(Icons.edit_outlined),
+                                      label: const LocalizedUiText(
+                                        'Edit profile',
                                       ),
                                     ),
-                                    const SizedBox(height: 12),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: [
-                                        OutlinedButton.icon(
-                                          key: const ValueKey('profile-edit'),
-                                          onPressed: _busy ? null :
-                                              () => _editName(profile.displayName),
-                                          icon: const Icon(Icons.edit_outlined),
-                                          label: const LocalizedUiText('Edit profile'),
-                                        ),
-                                        OutlinedButton.icon(
-                                          key: const ValueKey('profile-upload'),
-                                          onPressed: _busy ? null : _uploadImage,
-                                          icon: const Icon(Icons.photo_camera_outlined),
-                                          label: const LocalizedUiText('Upload image'),
-                                        ),
-                                        if (profile.avatarUrl != null)
-                                          TextButton(
-                                            key: const ValueKey('profile-remove-image'),
-                                            onPressed: _busy ? null : _removeImage,
-                                            child: const LocalizedUiText('Remove image'),
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      profile.displayName,
-                                      key: const ValueKey(
-                                        'account-display-name',
+                                    OutlinedButton.icon(
+                                      key: const ValueKey('profile-upload'),
+                                      onPressed: _busy ? null : _uploadImage,
+                                      icon: const Icon(
+                                        Icons.photo_camera_outlined,
+                                      ),
+                                      label: const LocalizedUiText(
+                                        'Upload image',
                                       ),
                                     ),
-                                    Text(profile.email),
-                                    if (profile.referenceId
-                                        case final reference?)
-                                      SelectableText(reference),
+                                    if (profile.avatarUrl != null)
+                                      TextButton(
+                                        key: const ValueKey(
+                                          'profile-remove-image',
+                                        ),
+                                        onPressed: _busy ? null : _removeImage,
+                                        child: const LocalizedUiText(
+                                          'Remove image',
+                                        ),
+                                      ),
                                   ],
                                 ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  profile.displayName,
+                                  key: const ValueKey('account-display-name'),
+                                ),
+                                Text(profile.email),
+                                if (profile.referenceId case final reference?)
+                                  SelectableText(reference),
+                              ],
+                            ),
                             error: (error, _) => Text(authErrorMessage(error)),
                             loading: () => const LinearProgressIndicator(),
                           ),
@@ -401,6 +420,21 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                         const Align(
                           alignment: Alignment.centerLeft,
                           child: PolicyCenterLink(),
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('privacy-center-link'),
+                            onPressed: () => context.go('/privacy'),
+                            icon: const Icon(Icons.privacy_tip_outlined),
+                            label: Text(
+                              uiText(
+                                context,
+                                'Privacy Center',
+                                'தனியுரிமை மையம்',
+                              ),
+                            ),
+                          ),
                         ),
                         const LocalizedUiText('Change email address'),
                         const SizedBox(height: 12),
@@ -434,11 +468,10 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                         key: const ValueKey('account-email-submit'),
                         onPressed:
                             _busy ||
-                                    _confirmed ||
-                                    (widget.confirmChange &&
-                                        widget.token.isEmpty)
-                                ? null
-                                : _submit,
+                                _confirmed ||
+                                (widget.confirmChange && widget.token.isEmpty)
+                            ? null
+                            : _submit,
                         child: Text(
                           _busy
                               ? 'Processing...'
@@ -467,14 +500,13 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                           ),
                         ),
                       TextButton(
-                        onPressed:
-                            _busy
-                                ? null
-                                : () => context.go(
-                                  authSession.authenticated
-                                      ? '/projects'
-                                      : '/login',
-                                ),
+                        onPressed: _busy
+                            ? null
+                            : () => context.go(
+                                authSession.authenticated
+                                    ? '/projects'
+                                    : '/login',
+                              ),
                         child: const LocalizedUiText('Return to REQVIORA'),
                       ),
                     ],

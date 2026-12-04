@@ -10,6 +10,8 @@ import '../features/projects/presentation/project_invitation_response_page.dart'
 import '../features/billing/presentation/billing_page.dart';
 import '../features/prebuilder/presentation/prebuilder_pages.dart';
 import '../features/privacy/presentation/policy_pages.dart';
+import '../features/privacy/presentation/privacy_center_page.dart';
+import '../features/ai_usage/presentation/project_ai_usage_page.dart';
 
 import 'theme.dart';
 
@@ -36,6 +38,10 @@ import '../features/administration/presentation/pages/ai_queue_monitoring_page.d
 import '../features/administration/presentation/pages/admin_profile_sessions_page.dart';
 import '../features/administration/presentation/pages/admin_billing_page.dart';
 import '../features/administration/presentation/pages/admin_settings_incidents_page.dart';
+import '../features/administration/presentation/pages/admin_privacy_page.dart';
+import '../features/administration/presentation/pages/admin_ai_usage_page.dart';
+import '../features/administration/presentation/pages/admin_reconciliation_page.dart';
+import '../features/administration/presentation/pages/admin_storage_review_page.dart';
 
 import '../features/workspace/presentation/preview_page.dart';
 import '../features/workspace/presentation/project_write_gate.dart';
@@ -67,6 +73,7 @@ String? safeLocalDestination(String? candidate) {
       path == '/projects' ||
       path.startsWith('/projects/') ||
       path == '/account' ||
+      path == '/privacy' ||
       path == '/settings' ||
       path == '/security/mfa' ||
       path == '/ai-jobs' ||
@@ -85,18 +92,17 @@ class ReqvioraApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
     valueListenable: appLocale,
-    builder:
-        (context, locale, _) => MaterialApp.router(
-          title: 'REQVIORA · Design Workspace',
-          debugShowCheckedModeBanner: false,
-          theme: appTheme(),
-          routerConfig: appRouter,
-          locale: effectiveAppLocale(
-            locale,
-            WidgetsBinding.instance.platformDispatcher.locales,
-          ),
-          supportedLocales: supportedAppLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-        ),
+    builder: (context, locale, _) => MaterialApp.router(
+      title: 'REQVIORA · Design Workspace',
+      debugShowCheckedModeBanner: false,
+      theme: appTheme(),
+      routerConfig: appRouter,
+      locale: effectiveAppLocale(
+        locale,
+        WidgetsBinding.instance.platformDispatcher.locales,
+      ),
+      supportedLocales: supportedAppLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+    ),
   );
 }

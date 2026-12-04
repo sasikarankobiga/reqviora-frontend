@@ -238,6 +238,10 @@ class _AdminPageState extends ConsumerState<AdminPage> {
       ('Platform & incidents', Icons.settings_suggest_outlined, '/administration/settings-incidents'),
       ('Admin account', Icons.manage_accounts_outlined, '/administration/profile-sessions'),
       ('Billing oversight', Icons.receipt_long_outlined, '/administration/billing'),
+      ('Privacy approvals', Icons.privacy_tip_outlined, '/administration/privacy'),
+      ('AI usage accounting', Icons.data_usage_outlined, '/administration/ai-usage'),
+      ('Billing reconciliation', Icons.rule_outlined, '/administration/reconciliation'),
+      ('Private storage review', Icons.inventory_2_outlined, '/administration/storage-review'),
     ];
     Widget panel() => ListView(padding: const EdgeInsets.all(23), children: [
       Row(children:[studioTag('ADMINISTRATION',icon:Icons.admin_panel_settings_outlined),const Spacer(),studioTag('Backend authorized · MFA per read',tint:const Color(0xFF9E6A23))]),
