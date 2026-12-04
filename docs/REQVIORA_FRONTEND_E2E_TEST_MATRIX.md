@@ -35,6 +35,26 @@ No email verification, MFA, authorization boundary, provider response or payment
 | E2E15 | Browser refresh and session recovery | BLOCKED | Backend reference lacks the secure cookie refresh/bootstrap contract required for process-loss recovery. |
 | E2E16 | Logout, account isolation and unauthorized rejection | BLOCKED | Requires at least two authorized live accounts. Automated session/isolation and route-security tests remain in force. |
 
+## 2026-12-04 — Isolated CI acceptance checkpoint
+
+The original matrix above records the earlier live environment attempt, not the current isolated CI result.
+
+Evidence: [Isolated HTTP and Chrome run 47272883143](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47272883143), frontend commit 6829ed665556fd257e17ff44e5893df138386e4e, backend commit 229b46ee98323b759560231e1c374d1f88f18ba3. Both the repository HTTP integration and actual Chrome smoke steps passed with disposable PostgreSQL and Mailpit.
+
+| Scenario | Verified isolated coverage | Remaining acceptance |
+|---|---|---|
+| E2E01 | Registration, captured verification email, mandatory OTP login | External SMTP delivery and deployed HTTPS session |
+| E2E02 | Authenticated dashboard, English/Tamil switching, profile edit | Broader dashboard browser coverage |
+| E2E03 | Project creation and persisted server record | Full project lifecycle in browser |
+| E2E05 | Local TXT upload and parse | Live OCR and PDF/DOCX browser acceptance |
+| E2E08 | Identity draft save and reload | Interactive completion of all eight builder steps |
+| E2E09 | Canonical mapping, validation and approval; approved revision recorded | Full browser approval and immutable edit rejection |
+| E2E10 | Actual ZIP export API download | Full browser export workflow and archive contents review |
+| E2E15 | Secure browser session contract now exists in source | Live HTTPS cold restore and refresh rotation |
+| E2E16 | HTTP logout and unauthorized rejection | Multiple accounts and browser isolation |
+
+Other scenarios retain their unverified status. Gemini backend adapter structured generation passed in [provider run 47272074676](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47272074676); Stitch discovery, generation and screen retrieval passed, but HTML asset retrieval and editable mapping failed with STITCH_ASSET_UNAVAILABLE. Neither result establishes frontend live-provider acceptance. OCR, voice, external SMTP, PayHere sandbox, admin MFA, full browser E2E and production hosting remain release gates. No production deployment or payment is claimed.
+
 ## Interpretation
 
 `BLOCKED` means the scenario was not executed live and no success is claimed. It does not mean the corresponding frontend source is absent. Automated verification and live integration are separate gates.
