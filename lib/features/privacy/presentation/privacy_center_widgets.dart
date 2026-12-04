@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import '../../../l10n/language_settings.dart';
 import '../domain/privacy_models.dart';
 
-Future<String?> showPrivacySecretDialog(
+typedef PrivacyReauthentication = ({String password, String confirmation});
+
+Future<PrivacyReauthentication?> showPrivacySecretDialog(
   BuildContext context, {
   required bool deletion,
-}) async {
+}) {
   String t(String en, String ta) => uiText(context, en, ta);
-  final password = TextEditingController();
-  final confirmation = TextEditingController();
-  final accepted = await showDialog<bool>(
+  var password = '';
+  var confirmation = '';
+  return showDialog<PrivacyReauthentication>(
     context: context,
     builder:
         (dialog) => AlertDialog(
+          scrollable: true,
           title: Text(
             deletion
                 ? t('Request account deletion', 'கணக்கு நீக்கத்தைக் கோரவும்')
@@ -39,7 +42,7 @@ Future<String?> showPrivacySecretDialog(
                 ),
                 const SizedBox(height: 16),
                 TextField(
-                  controller: password,
+                  onChanged: (text) => password = text,
                   obscureText: true,
                   autocorrect: false,
                   enableSuggestions: false,
@@ -50,7 +53,7 @@ Future<String?> showPrivacySecretDialog(
                 if (deletion) ...[
                   const SizedBox(height: 12),
                   TextField(
-                    controller: confirmation,
+                    onChanged: (text) => confirmation = text,
                     autocorrect: false,
                     decoration: const InputDecoration(
                       labelText: 'Type DELETE MY ACCOUNT',
@@ -62,11 +65,15 @@ Future<String?> showPrivacySecretDialog(
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
+              onPressed: () => Navigator.pop(dialog),
               child: Text(t('Cancel', 'ரத்து')),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
+              onPressed:
+                  () => Navigator.pop(dialog, (
+                    password: password,
+                    confirmation: confirmation,
+                  )),
               child: Text(
                 deletion
                     ? t('Submit request', 'கோரிக்கையை அனுப்பு')
@@ -76,11 +83,6 @@ Future<String?> showPrivacySecretDialog(
           ],
         ),
   );
-  final result =
-      accepted == true ? '${password.text}\n${confirmation.text}' : null;
-  password.dispose();
-  confirmation.dispose();
-  return result;
 }
 
 class PrivacyReceiptCard extends StatelessWidget {

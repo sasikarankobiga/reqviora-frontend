@@ -69,3 +69,39 @@ Required configuration names are documented by the backend and include `Database
 - Production: NO-GO until legal policy/retention approvals, real provider acceptance, SMTP/OTP, PayHere callback/refund, database migration/restore, LAN/HTTPS, infrastructure security and deployment rollback are verified.
 
 This checkpoint does not mark unexecuted scenarios as passed and does not claim 100% release completion.
+
+## Follow-up acceptance audit
+
+The frontend audit started at `0d50a85775b23e71b1348d6c05cce90313f9bad9` and used the same backend reference above. The public Policy Center was using an empty local list. It now reads published documents and displays exact text, versions and SHA-256 digests. Signed-in users can make version-specific decisions, withdraw external AI consent and page through decision history. Backend configuration controls which documents are published. Terms and privacy withdrawal require the account process defined by the backend.
+
+Privacy reauthentication now returns the password and confirmation as separate transient values. Cancellation keeps its conflict message visible after refreshing the server status. Billing reconciliation reloads the selected order's evidence and verifies the revision before opening confirmation. The result remains visible after refreshing the list.
+
+| Module | Evidence or remaining work |
+|---|---|
+| Registration, OTP, MFA, profile and browser sessions | Automated coverage exists. SMTP delivery, simultaneous tabs and a full live login through both HTTPS origins remain to be verified. |
+| Projects and sharing | Automated coverage exists for listing, editing, invitations, memberships and role checks. Live invitation email needs SMTP. Project archive and deletion need an authorized server contract. |
+| Idea & Sources, document and voice intelligence | Automated coverage exists for intake and repository calls. Live file extraction, scanning, microphone recording, transcription and OCR need a configured isolated host and providers. |
+| Gemini, Stitch and durable AI jobs | Existing workflows and automated contract coverage remain. Provider acceptance, full project-scoped job recovery and cross-project continuity need additional verification. |
+| Eight-step builder and prototype | Existing widget coverage includes draft restore and interaction simulation. Chrome and Edge acceptance across the requested widths remains pending. |
+| Blueprint, export, Second Brain and MCP | Automated checks cover selected revision and export contracts. Verify exact archive contents and an external MCP client's project-scoped access against an isolated environment. |
+| PayHere, reconciliation and admin | Reconciliation uses authorized server evidence and revisions. Full live review requires an administrator with MFA. PayHere needs a sandbox merchant and reachable HTTPS callback. |
+| Privacy and policy decisions | Automated coverage includes exact-version acceptance, withdrawal, history and reauthentication. Published legal text, isolated accounts and retention approval are release dependencies. |
+| Localization, references and reliability | This batch localizes the connected policy surface. A product-wide Tamil and business-reference sweep and consistent Retry-After handling remain open. |
+| Deployment and recovery | The run guide records the HTTPS origins and rollback procedure. Live health, hosting, restore and rollback rehearsal require an authorized isolated deployment. |
+
+PR #40 was merged into `develop` and concerned the isolated backend smoke workflow. PRs #48 and #49 target `develop`. Their branches are outside this `Varmitha` batch.
+
+### Follow-up verification results
+
+| Check | Result |
+|---|---|
+| Frontend source | `a3c2bb99f54c3bd21bc188fc112cf45fbaf5db36`. 934 local Flutter tests passed, with zero failures or skips reported. CI passed on Flutter 3.47.6, including analysis, tests, release compilation and G1. |
+| Backend API test fixtures | 252 passed, 0 failed, 1 skipped against backend `767725d7df4626f78e9486d940bb8deb339174aa`. Backend CI passed. |
+| SQL Server provisioning | All 25 EF migrations applied to a fresh acceptance LocalDB database. The two independent requirement-review scripts then provisioned the review store. |
+| Isolated backend HTTPS | `/health/live` and `/health/ready` returned 200. `GET /api/policies` returned 200 with unpublished policies omitted. Anonymous history returned 401. Credentialed CORS preflight returned 204 for `https://localhost:3011`. |
+| Public browser navigation | Headless Chrome and Edge loaded and hard-refreshed `/policies/privacy` over trusted HTTPS. All 28 direct-load and refresh checks across 320, 375, 430, 768, 1024, 1440 and 1920 pixel widths observed HTTP 200 from the live policy API. These checks measured route, TLS and API behavior. |
+| Remaining live acceptance | Authenticated user and administrator journeys, visual checks across widths, SMTP, AI providers, OCR, voice, PayHere, external MCP, backup/restore and deployed rollback remain pending. |
+
+The isolated HTTPS listeners were stopped after testing. The acceptance database remains separate for follow-up. The protected demo environment was outside these checks.
+
+[Frontend source CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47285655500) · [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47263020258)

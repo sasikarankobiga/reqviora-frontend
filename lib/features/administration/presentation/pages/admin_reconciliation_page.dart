@@ -34,12 +34,12 @@ class _AdminReconciliationPageState
     super.dispose();
   }
 
-  Future<void> _load({int offset = 0}) async {
+  Future<void> _load({int offset = 0, String? notice}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
-      _notice = null;
+      _notice = notice;
     });
     try {
       final rows = await _repo.reconciliation(
@@ -70,13 +70,47 @@ class _AdminReconciliationPageState
   }
 
   Future<void> _apply(ReconciliationReport report, String action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final current = await _repo.reconciliationOrder(report.orderId);
+      if (!mounted) return;
+      if (report.revision != current.revision ||
+          !current.availableActions.contains(action)) {
+        setState(() => _busy = false);
+        await _load(
+          offset: _offset,
+          notice: 'The order changed. Review its latest report.',
+        );
+        return;
+      }
+      await _confirmApply(current, action);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'The current order details could not be loaded.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmApply(ReconciliationReport report, String action) async {
     final ok = await showDialog<bool>(
       context: context,
       builder:
           (d) => AlertDialog(
             title: const Text('Apply server-authorized reconciliation?'),
             content: Text(
-              'Action: $action\n\nThis does not create a charge or refund. The backend will recheck the evidence and revision.',
+              'Order ${report.orderNumber} · ${report.status}\n'
+              'Action: ${action.replaceAll('_', ' ')}\n'
+              'Findings: ${report.findings.join(', ')}\n\n'
+              'The backend will recheck the evidence and revision.',
             ),
             actions: [
               TextButton(
@@ -91,18 +125,17 @@ class _AdminReconciliationPageState
           ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _busy = true);
     try {
       final code = await _repo.apply(report, action);
       if (mounted) {
-        setState(() {
-          _busy = false;
-          _notice =
+        setState(() => _busy = false);
+        await _load(
+          offset: _offset,
+          notice:
               code == 'already_applied'
                   ? 'This reconciliation was already applied.'
-                  : 'Reconciliation applied by the backend.';
-        });
-        await _load(offset: _offset);
+                  : 'Reconciliation applied by the backend.',
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -114,8 +147,6 @@ class _AdminReconciliationPageState
                       : 'Reconciliation could not be applied.',
         );
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 

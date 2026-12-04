@@ -44,9 +44,10 @@ class AdminReleaseRepository {
     bool legacy = false,
   }) async {
     _page(offset, limit, 25);
-    final project = projectId == null || projectId.isEmpty
-        ? ''
-        : '&projectId=${_guid(projectId)}';
+    final project =
+        projectId == null || projectId.isEmpty
+            ? ''
+            : '&projectId=${_guid(projectId)}';
     final path =
         '/api/admin/billing/reconciliation${legacy ? '/legacy' : ''}?offset=$offset&limit=$limit$project';
     final data = await _api.get(path);
@@ -56,6 +57,19 @@ class AdminReleaseRepository {
     return data
         .map((x) => ReconciliationReport.fromJson(_map(x), legacy: legacy))
         .toList();
+  }
+
+  Future<ReconciliationReport> reconciliationOrder(String orderId) async {
+    final id = _guid(orderId);
+    final report = ReconciliationReport.fromJson(
+      _map(await _api.get('/api/admin/billing/reconciliation/$id')),
+    );
+    if (report.orderId.toLowerCase() != id.toLowerCase()) {
+      throw const FormatException(
+        'The order report did not match the request.',
+      );
+    }
+    return report;
   }
 
   Future<String> apply(ReconciliationReport report, String action) {
@@ -138,8 +152,9 @@ class AdminReleaseRepository {
   }
 
   static String _guid(String v) {
-    if (!RegExp(r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
-        .hasMatch(v)) {
+    if (!RegExp(
+      r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
+    ).hasMatch(v)) {
       throw ArgumentError('Invalid identifier.');
     }
     return v;

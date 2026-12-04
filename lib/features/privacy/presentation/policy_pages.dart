@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../l10n/language_settings.dart';
+import 'connected_policy_page.dart';
 
 class PublishedPolicy {
   const PublishedPolicy({
@@ -38,17 +40,17 @@ class PolicyCenterLink extends StatelessWidget {
 }
 
 class PolicyCenterPage extends StatelessWidget {
-  const PolicyCenterPage({
-    super.key,
-    this.policyId,
-    this.policies = publishedPolicies,
-  });
+  const PolicyCenterPage({super.key, this.policyId, this.policies});
 
   final String? policyId;
-  final List<PublishedPolicy> policies;
+  final List<PublishedPolicy>? policies;
 
   @override
   Widget build(BuildContext context) {
+    if (this.policies == null && !isLocalDemo) {
+      return ConnectedPolicyPage(key: ValueKey(policyId), policyId: policyId);
+    }
+    final policies = this.policies ?? publishedPolicies;
     final policy = policies.where((item) => item.id == policyId).firstOrNull;
     final title = uiText(
       context,
@@ -106,9 +108,10 @@ class PolicyCenterPage extends StatelessWidget {
                   ListTile(
                     title: Text(document.title),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push(
-                      '/policies/${Uri.encodeComponent(document.id)}',
-                    ),
+                    onTap:
+                        () => context.push(
+                          '/policies/${Uri.encodeComponent(document.id)}',
+                        ),
                   ),
               if (!Navigator.of(context).canPop() && policyId == null)
                 Align(
