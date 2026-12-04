@@ -1,0 +1,176 @@
+import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
+import '../domain/privacy_models.dart';
+
+Future<String?> showPrivacySecretDialog(
+  BuildContext context, {
+  required bool deletion,
+}) async {
+  String t(String en, String ta) => uiText(context, en, ta);
+  final password = TextEditingController();
+  final confirmation = TextEditingController();
+  final accepted = await showDialog<bool>(
+    context: context,
+    builder:
+        (dialog) => AlertDialog(
+          title: Text(
+            deletion
+                ? t('Request account deletion', 'கணக்கு நீக்கத்தைக் கோரவும்')
+                : t(
+                  'Request personal data export',
+                  'தனிப்பட்ட தரவு ஏற்றுமதியைக் கோரவும்',
+                ),
+          ),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  deletion
+                      ? t(
+                        'Deletion is not immediate. It enters administrator review and remains disabled until approved safeguards exist.',
+                        'நீக்கம் உடனடியாக நடக்காது. இது நிர்வாகி மதிப்பாய்வுக்கு செல்கிறது.',
+                      )
+                      : t(
+                        'A private ZIP package will be generated for this account and will expire.',
+                        'இந்தக் கணக்கிற்கான தனிப்பட்ட ZIP தொகுப்பு உருவாக்கப்பட்டு காலாவதியாகும்.',
+                      ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: t('Current password', 'தற்போதைய கடவுச்சொல்'),
+                  ),
+                ),
+                if (deletion) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmation,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Type DELETE MY ACCOUNT',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(t('Cancel', 'ரத்து')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(
+                deletion
+                    ? t('Submit request', 'கோரிக்கையை அனுப்பு')
+                    : t('Create export', 'ஏற்றுமதியை உருவாக்கு'),
+              ),
+            ),
+          ],
+        ),
+  );
+  final result =
+      accepted == true ? '${password.text}\n${confirmation.text}' : null;
+  password.dispose();
+  confirmation.dispose();
+  return result;
+}
+
+class PrivacyReceiptCard extends StatelessWidget {
+  const PrivacyReceiptCard({
+    super.key,
+    required this.receipt,
+    required this.busy,
+    required this.onDownload,
+    required this.onCancel,
+  });
+  final PrivacyReceipt receipt;
+  final bool busy;
+  final VoidCallback onDownload, onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ta) => uiText(context, en, ta);
+    final status = switch (receipt.status) {
+      'ready' => t('Ready', 'தயார்'),
+      'expired' => t('Expired', 'காலாவதி'),
+      'pending_review' => t('Pending review', 'மதிப்பாய்வு நிலுவையில்'),
+      'approved_hold' => t(
+        'Approved hold — not deleted',
+        'அங்கீகரிப்பு நிறுத்தம் — நீக்கப்படவில்லை',
+      ),
+      _ => t('Cancelled', 'ரத்து செய்யப்பட்டது'),
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  receipt.kind == 'export'
+                      ? Icons.archive_outlined
+                      : Icons.person_remove_outlined,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    receipt.kind == 'export'
+                        ? t('Personal data export', 'தனிப்பட்ட தரவு ஏற்றுமதி')
+                        : t(
+                          'Account deletion request',
+                          'கணக்கு நீக்கக் கோரிக்கை',
+                        ),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Chip(label: Text(status)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText('Request: ${receipt.id}'),
+            Text(
+              '${t('Requested', 'கோரப்பட்டது')}: ${receipt.requestedAt.toLocal()}',
+            ),
+            if (receipt.expiresAt != null)
+              Text(
+                '${t('Expires', 'காலாவதி')}: ${receipt.expiresAt!.toLocal()}',
+              ),
+            if (receipt.status == 'approved_hold')
+              Text(
+                t(
+                  'Approval is a hold only. Destructive execution is disabled.',
+                  'அங்கீகாரம் நிறுத்தம் மட்டுமே. அழிக்கும் செயல்பாடு முடக்கப்பட்டுள்ளது.',
+                ),
+              ),
+            Wrap(
+              spacing: 10,
+              children: [
+                if (receipt.canDownload)
+                  TextButton.icon(
+                    onPressed: busy ? null : onDownload,
+                    icon: const Icon(Icons.download),
+                    label: Text(t('Download ZIP', 'ZIP பதிவிறக்கு')),
+                  ),
+                if (receipt.canCancel)
+                  TextButton(
+                    onPressed: busy ? null : onCancel,
+                    child: Text(t('Cancel request', 'கோரிக்கையை ரத்து செய்')),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

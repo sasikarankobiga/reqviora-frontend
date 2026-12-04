@@ -8,6 +8,10 @@ import '../../../auth/application/auth_providers.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../../projects/domain/project.dart';
 import '../../data/repositories/ai_job_repository.dart';
+import '../../data/repositories/ai_job_recovery_store.dart';
+import '../../data/repositories/ai_job_recovery_store_stub.dart'
+    if (dart.library.html) '../../data/repositories/ai_job_recovery_store_web.dart'
+    as recovery_platform;
 import '../../../privacy/data/external_ai_policy_repository.dart';
 import '../../../privacy/presentation/external_ai_policy_dialog.dart';
 import '../../../../core/network/api_client.dart';
@@ -37,6 +41,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
   String? _error;
   int _operation = 0;
   int _generation = authSession.generation;
+  late final AiJobRecoveryStore _recovery;
 
   bool get _busy => _submitting || _monitoring;
 
@@ -46,7 +51,30 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
   @override
   void initState() {
     super.initState();
+    _recovery = recovery_platform.createAiJobRecoveryStore();
     authSession.addListener(_sessionChanged);
+    Future.microtask(_restore);
+  }
+
+  Future<void> _restore() async {
+    final userId = authSession.browserUserId;
+    if (!mounted || userId == null || !authSession.authenticated) return;
+    final recovery = _recovery.load(userId);
+    if (recovery == null) return;
+    final operation = ++_operation;
+    try {
+      final status = await _repository.getStatus(recovery.jobId);
+      if (!_active(operation)) return;
+      setState(() {
+        _projectId = recovery.projectId;
+        _job = status;
+      });
+      if (!status.isTerminal) await _monitor(status.id);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404 && authSession.browserUserId == userId) {
+        _recovery.clear(userId);
+      }
+    }
   }
 
   void _sessionChanged() {
@@ -105,10 +133,20 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
 
     final projects = ref.read(projectsProvider).asData?.value;
     final projectId = _projectId;
-    if (projectId == null || projects == null || !projects.any((p) => p.id == projectId)) return;
-    if (_requestKey == null || _requestPrompt != prompt || _requestProject != projectId) {
+    if (projectId == null ||
+        projects == null ||
+        !projects.any((p) => p.id == projectId)) {
+      return;
+    }
+    if (_requestKey == null ||
+        _requestPrompt != prompt ||
+        _requestProject != projectId) {
       final random = Random.secure();
-      _requestKey = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      _requestKey =
+          List.generate(
+            16,
+            (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+          ).join();
       _requestPrompt = prompt;
       _requestProject = projectId;
     }
@@ -121,7 +159,11 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     });
 
     try {
-      final job = await _repository.submit(prompt, projectId: projectId, requestKey: _requestKey!);
+      final job = await _repository.submit(
+        prompt,
+        projectId: projectId,
+        requestKey: _requestKey!,
+      );
 
       if (!_active(operation)) return;
 
@@ -134,21 +176,29 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
         _consent = false;
         _submitting = false;
       });
+      final userId = authSession.browserUserId;
+      if (userId != null) {
+        _recovery.save(
+          userId,
+          AiJobRecovery(jobId: job.id, projectId: projectId),
+        );
+      }
 
       await _monitor(job.id);
     } catch (failure) {
       if (!_active(operation)) return;
 
       setState(() {
-        _error = isExternalAiConsentError(failure)
-            ? externalAiConsentMessage
-            : failure is ApiException && failure.statusCode == 429
+        _error =
+            isExternalAiConsentError(failure)
+                ? externalAiConsentMessage
+                : failure is ApiException && failure.statusCode == 429
                 ? 'AI quota or rate limit reached. Try again later.'
                 : uiText(
-                    context,
-                    'Submission could not be confirmed. Do not retry automatically.',
-                    'கோரிக்கை உறுதிப்படுத்தப்படவில்லை. தானாக மீண்டும் அனுப்ப வேண்டாம்.',
-                  );
+                  context,
+                  'Submission could not be confirmed. Do not retry automatically.',
+                  'கோரிக்கை உறுதிப்படுத்தப்படவில்லை. தானாக மீண்டும் அனுப்ப வேண்டாம்.',
+                );
       });
     } finally {
       if (_active(operation)) {
@@ -221,13 +271,45 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     });
   }
 
+  Future<void> _cancelJob() async {
+    final job = _job;
+    if (job == null || job.isTerminal || _busy) return;
+    final operation = ++_operation;
+    setState(() {
+      _monitoring = false;
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final cancelled = await _repository.cancel(job.id);
+      if (_active(operation)) setState(() => _job = cancelled);
+    } catch (_) {
+      if (_active(operation)) {
+        setState(
+          () =>
+              _error = uiText(
+                context,
+                'The server could not cancel this job.',
+                'இந்த வேலையை சேவையகத்தால் ரத்து செய்ய முடியவில்லை.',
+              ),
+        );
+      }
+    } finally {
+      if (_active(operation)) setState(() => _submitting = false);
+    }
+  }
+
   String _stateLabel(AiJobState state) {
     return switch (state) {
       AiJobState.queued => uiText(context, 'Queued', 'வரிசையில் உள்ளது'),
       AiJobState.running => uiText(context, 'Running', 'செயல்படுகிறது'),
       AiJobState.completed => uiText(context, 'Completed', 'முடிந்தது'),
       AiJobState.failed => uiText(context, 'Failed', 'தோல்வியடைந்தது'),
-      AiJobState.cancelled => uiText(context, 'Cancelled', 'ரத்து செய்யப்பட்டது'),
+      AiJobState.cancelled => uiText(
+        context,
+        'Cancelled',
+        'ரத்து செய்யப்பட்டது',
+      ),
     };
   }
 
@@ -238,7 +320,8 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     final unfinished = job != null && !job.isTerminal;
     final projects = authenticated ? ref.watch(projectsProvider) : null;
     final available = projects?.asData?.value ?? const <ProjectSummary>[];
-    final selected = available.any((p) => p.id == _projectId) ? _projectId : null;
+    final selected =
+        available.any((p) => p.id == _projectId) ? _projectId : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -275,21 +358,54 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                     ),
                   ),
                 if (authenticated) ...[
-                  if (projects?.isLoading == true) const LinearProgressIndicator(),
+                  if (projects?.isLoading == true)
+                    const LinearProgressIndicator(),
                   if (projects?.hasError == true)
-                    TextButton(onPressed: () => ref.invalidate(projectsProvider),
-                      child: Text(uiText(context, 'Retry loading projects', 'திட்டங்களை மீண்டும் ஏற்றுக'))),
+                    TextButton(
+                      onPressed: () => ref.invalidate(projectsProvider),
+                      child: Text(
+                        uiText(
+                          context,
+                          'Retry loading projects',
+                          'திட்டங்களை மீண்டும் ஏற்றுக',
+                        ),
+                      ),
+                    ),
                   DropdownButton<String>(
                     key: const ValueKey('ai-job-project'),
                     isExpanded: true,
                     value: selected,
-                    hint: Text(uiText(context, 'Select a project', 'திட்டத்தைத் தேர்ந்தெடுக்கவும்')),
-                    items: [for (final p in available) DropdownMenuItem(
-                      value: p.id, child: Text(p.referenceId == null ? p.name : '${p.name} · ${p.referenceId}'))],
-                    onChanged: _busy || unfinished ? null : (id) => setState(() => _projectId = id),
+                    hint: Text(
+                      uiText(
+                        context,
+                        'Select a project',
+                        'திட்டத்தைத் தேர்ந்தெடுக்கவும்',
+                      ),
+                    ),
+                    items: [
+                      for (final p in available)
+                        DropdownMenuItem(
+                          value: p.id,
+                          child: Text(
+                            p.referenceId == null
+                                ? p.name
+                                : '${p.name} · ${p.referenceId}',
+                          ),
+                        ),
+                    ],
+                    onChanged:
+                        _busy || unfinished
+                            ? null
+                            : (id) => setState(() => _projectId = id),
                   ),
                   if (available.isEmpty && projects?.isLoading != true)
-                    Text(uiText(context, 'An existing project is required.', 'ஏற்கனவே உள்ள திட்டம் தேவை.')),
+                    Text(
+                      uiText(
+                        context,
+                        'An existing project is required.',
+                        'ஏற்கனவே உள்ள திட்டம் தேவை.',
+                      ),
+                    ),
                 ],
                 TextField(
                   key: const ValueKey('ai-job-prompt'),
@@ -330,7 +446,11 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                 FilledButton(
                   key: const ValueKey('ai-job-submit'),
                   onPressed:
-                      authenticated && selected != null && _consent && !_busy && !unfinished
+                      authenticated &&
+                              selected != null &&
+                              _consent &&
+                              !_busy &&
+                              !unfinished
                           ? _submit
                           : null,
                   child: Text(
@@ -370,16 +490,34 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                     ),
                   ],
                   if (unfinished && !_busy)
-                    OutlinedButton(
-                      key: const ValueKey('ai-job-resume'),
-                      onPressed: authenticated ? () => _monitor(job.id) : null,
-                      child: Text(
-                        uiText(
-                          context,
-                          'Resume monitoring',
-                          'மீண்டும் கண்காணிக்கவும்',
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        OutlinedButton(
+                          key: const ValueKey('ai-job-resume'),
+                          onPressed:
+                              authenticated ? () => _monitor(job.id) : null,
+                          child: Text(
+                            uiText(
+                              context,
+                              'Resume monitoring',
+                              'மீண்டும் கண்காணிக்கவும்',
+                            ),
+                          ),
                         ),
-                      ),
+                        TextButton.icon(
+                          key: const ValueKey('ai-job-cancel'),
+                          onPressed: authenticated ? _cancelJob : null,
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: Text(
+                            uiText(
+                              context,
+                              'Cancel server job',
+                              'சேவையக வேலையை ரத்து செய்',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   if (job.state == AiJobState.failed)
                     Text(
@@ -412,8 +550,8 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                 Text(
                   uiText(
                     context,
-                    'Stopping monitoring does not cancel the server job. Job availability after a server restart is not guaranteed.',
-                    'கண்காணிப்பை நிறுத்துவது சேவையக வேலையை ரத்து செய்யாது. சேவையகம் மீண்டும் தொடங்கிய பின் வேலை கிடைக்கும் என உறுதியில்லை.',
+                    'Stopping monitoring does not cancel the server job. Browser recovery stores only the account-scoped job and project identifiers.',
+                    'கண்காணிப்பை நிறுத்துவது சேவையக வேலையை ரத்து செய்யாது. உலாவி மீட்பு கணக்குடன் இணைக்கப்பட்ட வேலை மற்றும் திட்ட அடையாளங்களை மட்டுமே சேமிக்கிறது.',
                   ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

@@ -7,7 +7,9 @@ const externalAiConsentMessage =
 bool isExternalAiConsentError(Object error) {
   if (error is! ApiException || error.statusCode != 403) return false;
   final message = error.message.toLowerCase();
-  return message.startsWith('current external ai policy acceptance is required.') ||
+  return message.startsWith(
+        'current external ai policy acceptance is required.',
+      ) ||
       message.startsWith('external_processing_consent_required') ||
       message.startsWith('stitch_consent_required');
 }
@@ -31,7 +33,9 @@ class ExternalAiPolicyRepository {
 
   Map? externalPolicy(Object? raw) {
     if (raw is! List) throw const FormatException('Invalid policy response.');
-    final matches = raw.where((row) => row is Map && row['key'] == 'external-ai').toList();
+    final matches = raw
+        .where((row) => row is Map && row['key'] == 'external-ai')
+        .toList();
     if (matches.length > 1) throw const FormatException('Duplicate AI policy.');
     return matches.isEmpty ? null : matches.single as Map;
   }
@@ -42,21 +46,31 @@ class ExternalAiPolicyRepository {
     ensureSession();
     if (doc == null) return null;
     final version = doc['version'], text = doc['text'], digest = doc['sha256'];
-    if (version is! String || version.trim().isEmpty || version.length > 64 ||
-        text is! String || text.trim().isEmpty || text.length > 100000 ||
-        digest is! String || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(digest)) {
+    if (version is! String ||
+        version.trim().isEmpty ||
+        version.length > 64 ||
+        text is! String ||
+        text.trim().isEmpty ||
+        text.length > 100000 ||
+        digest is! String ||
+        !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(digest)) {
       throw const FormatException('Invalid external AI policy.');
     }
     final status = externalPolicy(await api.get('/api/policies/me'));
     ensureSession();
-    if (status == null || status['version'] != version ||
-        status['sha256'] != digest || status['accepted'] is! bool) {
+    if (status == null ||
+        status['version'] != version ||
+        status['sha256'] != digest ||
+        status['accepted'] is! bool) {
       throw const FormatException('Policy changed. Reload the current policy.');
     }
     return ExternalAiPolicy(version, text, digest, status['accepted'] as bool);
   }
 
-  Future<ExternalAiPolicy> decide(ExternalAiPolicy policy, bool accepted) async {
+  Future<ExternalAiPolicy> decide(
+    ExternalAiPolicy policy,
+    bool accepted,
+  ) async {
     ensureSession();
     final result = await api.post('/api/policies/me', {
       'key': 'external-ai',
@@ -65,14 +79,18 @@ class ExternalAiPolicyRepository {
       'accepted': accepted,
     });
     ensureSession();
-    if (result is! Map || result['key'] != 'external-ai' ||
-        result['version'] != policy.version || result['sha256'] != policy.sha256 ||
+    if (result is! Map ||
+        result['key'] != 'external-ai' ||
+        result['version'] != policy.version ||
+        result['sha256'] != policy.sha256 ||
         result['accepted'] != accepted) {
       throw const FormatException('Policy decision was not confirmed.');
     }
     final current = await load();
-    if (current == null || current.version != policy.version ||
-        current.sha256 != policy.sha256 || current.accepted != accepted) {
+    if (current == null ||
+        current.version != policy.version ||
+        current.sha256 != policy.sha256 ||
+        current.accepted != accepted) {
       throw const FormatException('Policy changed. Reload the current policy.');
     }
     return current;

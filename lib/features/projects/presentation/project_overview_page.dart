@@ -3,9 +3,11 @@ import '../../mcp_integration/presentation/widgets/mcp_grants_button.dart';
 import '../../billing/presentation/billing_button.dart';
 import 'project_invitations_button.dart';
 import 'project_members_access.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../app/app_shell.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
@@ -24,11 +26,10 @@ class ProjectOverviewPage extends ConsumerWidget {
         .watch(projectDraftProvider(projectId))
         .when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error:
-              (e, _) => InlineError(
-                e.toString(),
-                onRetry: () => ref.invalidate(projectDraftProvider(projectId)),
-              ),
+          error: (e, _) => InlineError(
+            e.toString(),
+            onRetry: () => ref.invalidate(projectDraftProvider(projectId)),
+          ),
           data: (draft) => _Contents(draft: draft),
         ),
   );
@@ -93,10 +94,9 @@ class _Contents extends ConsumerWidget {
       PageIntro(
         eyebrow: localizedLabel(context, 'Project workspace'),
         title: draft.name,
-        subtitle:
-            draft.description.isEmpty
-                ? 'Your project is ready for the guided design process.'
-                : draft.description,
+        subtitle: draft.description.isEmpty
+            ? 'Your project is ready for the guided design process.'
+            : draft.description,
         action: OutlinedButton.icon(
           key: const ValueKey('edit-project'),
           onPressed: () => _edit(context, ref),
@@ -126,6 +126,12 @@ class _Contents extends ConsumerWidget {
       McpGrantsButton(projectId: draft.projectId),
       const SizedBox(height: 10),
       ProjectBillingButton(projectId: draft.projectId),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () => context.go('/projects/${draft.projectId}/ai-usage'),
+        icon: const Icon(Icons.data_usage_outlined),
+        label: Text(uiText(context, 'Project AI usage', 'திட்ட AI பயன்பாடு')),
+      ),
       const SizedBox(height: 24),
       LayoutBuilder(
         builder: (context, size) {
@@ -142,8 +148,8 @@ class _Contents extends ConsumerWidget {
               title: localizedLabel(context, 'Requirements Review'),
               subtitle: 'Local-rule suggestions and human review',
               label: 'Local review available',
-              onTap:
-                  () => context.go('/projects/${draft.projectId}/review-input'),
+              onTap: () =>
+                  context.go('/projects/${draft.projectId}/review-input'),
             ),
             FeatureTile(
               icon: Icons.layers_outlined,
@@ -157,20 +163,18 @@ class _Contents extends ConsumerWidget {
           return Wrap(
             spacing: 14,
             runSpacing: 14,
-            children:
-                tiles
-                    .map(
-                      (w) => SizedBox(
-                        width:
-                            size.maxWidth >= 870
-                                ? (size.maxWidth - 28) / 3
-                                : size.maxWidth >= 560
-                                ? (size.maxWidth - 14) / 2
-                                : size.maxWidth,
-                        child: w,
-                      ),
-                    )
-                    .toList(),
+            children: tiles
+                .map(
+                  (w) => SizedBox(
+                    width: size.maxWidth >= 870
+                        ? (size.maxWidth - 28) / 3
+                        : size.maxWidth >= 560
+                        ? (size.maxWidth - 14) / 2
+                        : size.maxWidth,
+                    child: w,
+                  ),
+                )
+                .toList(),
           );
         },
       ),
@@ -183,8 +187,8 @@ class _Contents extends ConsumerWidget {
               localizedLabel(context, 'Builder journey'),
               subtitle: 'Your approved eight-stage workflow.',
               trailing: FilledButton.icon(
-                onPressed:
-                    () => context.go('/projects/${draft.projectId}/builder/1'),
+                onPressed: () =>
+                    context.go('/projects/${draft.projectId}/builder/1'),
                 icon: const Icon(Icons.arrow_forward, size: 17),
                 label: Text(localizedLabel(context, 'Continue')),
               ),
@@ -282,15 +286,13 @@ class _EditProjectDialogState extends State<_EditProjectDialog> {
               decoration: InputDecoration(
                 labelText: uiText(context, 'Project name', 'திட்டப் பெயர்'),
               ),
-              validator:
-                  (value) =>
-                      (value?.trim().length ?? 0) < 2
-                          ? uiText(
-                            context,
-                            'Enter at least 2 characters.',
-                            'குறைந்தது 2 எழுத்துகளை உள்ளிடவும்.',
-                          )
-                          : null,
+              validator: (value) => (value?.trim().length ?? 0) < 2
+                  ? uiText(
+                      context,
+                      'Enter at least 2 characters.',
+                      'குறைந்தது 2 எழுத்துகளை உள்ளிடவும்.',
+                    )
+                  : null,
             ),
             TextFormField(
               controller: description,

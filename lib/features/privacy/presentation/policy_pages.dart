@@ -106,10 +106,9 @@ class PolicyCenterPage extends StatelessWidget {
                   ListTile(
                     title: Text(document.title),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap:
-                        () => context.push(
-                          '/policies/${Uri.encodeComponent(document.id)}',
-                        ),
+                    onTap: () => context.push(
+                      '/policies/${Uri.encodeComponent(document.id)}',
+                    ),
                   ),
               if (!Navigator.of(context).canPop() && policyId == null)
                 Align(
