@@ -39,7 +39,9 @@ class StudioInputRepository {
     for (final segment in result['segments'] as List) {
       if (segment is! Map ||
           segment['sequence'] is! int ||
+          (segment['sequence'] as int) < 0 ||
           segment['text'] is! String ||
+          (segment['text'] as String).trim().isEmpty ||
           segments.containsKey(segment['sequence'])) {
         throw const FormatException('Invalid document text segment.');
       }
@@ -63,9 +65,23 @@ class StudioInputRepository {
       consentGranted: true,
     );
     final text = result['editableText'];
-    if (result['transcriptId'] is! String ||
+    final id = result['transcriptId'];
+    if (id is! String ||
+        !RegExp(
+          r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}
+      throw const FormatException(
+        'No reviewable server transcript was returned.',
+      );
+    }
+    return text;
+  }
+}
+,
+        ).hasMatch(id) ||
+        id == '00000000-0000-0000-0000-000000000000' ||
         text is! String ||
-        text.trim().isEmpty) {
+        text.trim().isEmpty ||
+        text.length > 100000) {
       throw const FormatException(
         'No reviewable server transcript was returned.',
       );
