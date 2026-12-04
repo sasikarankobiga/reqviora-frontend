@@ -66,11 +66,12 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
       final result = await widget.repository.load();
       if (mounted) setState(() => policy = result);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => error =
               'Policy unavailable. Reload to review the current version.',
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -85,11 +86,12 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
     });
     try {
       final updated = await widget.repository.decide(current, accepted);
-      if (mounted)
+      if (mounted) {
         setState(() {
           policy = updated;
           reviewed = false;
         });
+      }
     } on ApiException catch (failure) {
       if (mounted) {
         setState(() {

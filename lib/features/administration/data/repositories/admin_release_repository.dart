@@ -15,8 +15,9 @@ class AdminReleaseRepository {
     final data = await _api.get(
       '/api/admin/privacy/deletions?offset=$offset&limit=$limit',
     );
-    if (data is! List)
+    if (data is! List) {
       throw const FormatException('Invalid deletion response.');
+    }
     return AdminPrivacyPageData(
       data.map((x) => PrivacyReceipt.fromJson(_map(x))).toList(),
       offset,
@@ -49,16 +50,18 @@ class AdminReleaseRepository {
     final path =
         '/api/admin/billing/reconciliation${legacy ? '/legacy' : ''}?offset=$offset&limit=$limit$project';
     final data = await _api.get(path);
-    if (data is! List)
+    if (data is! List) {
       throw const FormatException('Invalid reconciliation response.');
+    }
     return data
         .map((x) => ReconciliationReport.fromJson(_map(x), legacy: legacy))
         .toList();
   }
 
   Future<String> apply(ReconciliationReport report, String action) {
-    if (!report.availableActions.contains(action))
+    if (!report.availableActions.contains(action)) {
       throw ArgumentError('Action is not authorized by the report.');
+    }
     return _once('reconcile:${report.orderId}', () async {
       final data = _map(
         await _api.post(
@@ -76,12 +79,14 @@ class AdminReleaseRepository {
     int pageSize = 100,
     String? cursor,
   }) async {
-    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day))
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)) {
       throw ArgumentError('Use a UTC date.');
+    }
     if (pageSize < 1 ||
         pageSize > 250 ||
-        cursor != null && cursor.length > 4096)
+        cursor != null && cursor.length > 4096) {
       throw ArgumentError('Invalid storage page.');
+    }
     return StorageInspectionPage.fromJson(
       _map(
         await _api.post('/api/admin/storage/orphans/inspect/page', {
@@ -99,8 +104,9 @@ class AdminReleaseRepository {
     int offset = 0,
     int limit = 50,
   }) async {
-    if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(objectId))
+    if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(objectId)) {
       throw ArgumentError('Invalid object reference.');
+    }
     _page(offset, limit, 100);
     return StorageHistory.fromJson(
       _map(
@@ -133,13 +139,15 @@ class AdminReleaseRepository {
 
   static String _guid(String v) {
     if (!RegExp(r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
-        .hasMatch(v))
+        .hasMatch(v)) {
       throw ArgumentError('Invalid identifier.');
+    }
     return v;
   }
 
   static void _page(int offset, int limit, int max) {
-    if (offset < 0 || limit < 1 || limit > max)
+    if (offset < 0 || limit < 1 || limit > max) {
       throw ArgumentError('Invalid page.');
+    }
   }
 }

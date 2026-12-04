@@ -38,13 +38,14 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
       final result = await AiUsageRepository(
         ref.read(apiClientProvider),
       ).project(widget.projectId, days: _days);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _usage = result.$1;
           _quota = result.$2;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -58,6 +59,7 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
                         'AI பயன்பாடு கிடைக்கவில்லை.',
                       ),
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

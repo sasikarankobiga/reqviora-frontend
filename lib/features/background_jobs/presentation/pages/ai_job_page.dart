@@ -135,8 +135,9 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     final projectId = _projectId;
     if (projectId == null ||
         projects == null ||
-        !projects.any((p) => p.id == projectId))
+        !projects.any((p) => p.id == projectId)) {
       return;
+    }
     if (_requestKey == null ||
         _requestPrompt != prompt ||
         _requestProject != projectId) {

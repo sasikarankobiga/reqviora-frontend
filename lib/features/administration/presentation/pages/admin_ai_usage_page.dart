@@ -44,14 +44,15 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
           limit: _limit,
         ),
       ]);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _summary = values[0] as AiUsageWindow;
           _attempts = values[1] as List<AiUsageAttempt>;
           _offset = offset;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -59,6 +60,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
                       ? 'Administrator MFA authorization is required.'
                       : 'AI usage could not be loaded.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

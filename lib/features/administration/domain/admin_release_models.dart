@@ -158,8 +158,9 @@ num _number(Map<String, dynamic> j, String key) {
 
 List<String> _strings(Map<String, dynamic> j, String key) {
   final v = j[key];
-  if (v is! List || v.any((x) => x is! String))
+  if (v is! List || v.any((x) => x is! String)) {
     throw FormatException('Invalid $key');
+  }
   return List<String>.from(v);
 }
 

@@ -48,13 +48,14 @@ class _AdminReconciliationPageState
         limit: _limit,
         legacy: _legacy,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _items = rows;
           _offset = offset;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -62,6 +63,7 @@ class _AdminReconciliationPageState
                       ? 'Administrator MFA authorization is required.'
                       : 'Reconciliation reports are unavailable.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -103,7 +105,7 @@ class _AdminReconciliationPageState
         await _load(offset: _offset);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -111,6 +113,7 @@ class _AdminReconciliationPageState
                       ? 'Review required: the order changed or evidence is now ambiguous.'
                       : 'Reconciliation could not be applied.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -31,7 +31,7 @@ Security invariants: passwords, access/refresh tokens, prompts, provider payload
 | Dependency restore | PASS |
 | Analyzer errors | PASS — 0 |
 | Analyzer warnings | PASS — 0 |
-| Analyzer informational findings | 210 — existing Flutter 3.47+ Material deprecation and style notices; not compile failures |
+| Analyzer informational findings | The newer local SDK reports repository-wide Material deprecation notices; the Flutter 3.47.6 CI-specific missing-brace findings were corrected in the follow-up verification batch. |
 | Focused release-operation and AI job tests | PASS — 19 |
 | Full Flutter tests | PASS — 931 passed, 0 failed |
 | Release web build | PASS — `build/web` generated; Wasm dry run also succeeded |

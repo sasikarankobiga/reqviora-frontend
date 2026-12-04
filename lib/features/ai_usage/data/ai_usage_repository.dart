@@ -38,8 +38,9 @@ class AiUsageRepository {
     int limit = 50,
   }) async {
     _days(days);
-    if (offset < 0 || limit < 1 || limit > 100)
+    if (offset < 0 || limit < 1 || limit > 100) {
       throw ArgumentError('Invalid page.');
+    }
     final query = projectId == null || projectId.isEmpty
         ? ''
         : '&projectId=${_guid(projectId)}';
@@ -53,8 +54,9 @@ class AiUsageRepository {
   }
 
   static Map<String, dynamic> _map(Object? value) {
-    if (value is! Map)
+    if (value is! Map) {
       throw const FormatException('Invalid AI usage response.');
+    }
     return Map<String, dynamic>.from(value);
   }
 
@@ -64,8 +66,9 @@ class AiUsageRepository {
 
   static String _guid(String value) {
     if (!RegExp(r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
-        .hasMatch(value))
+        .hasMatch(value)) {
       throw ArgumentError('Invalid project.');
+    }
     return value;
   }
 }

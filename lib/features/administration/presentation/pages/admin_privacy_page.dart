@@ -34,13 +34,14 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
     });
     try {
       final page = await _repo.deletions(offset: offset, limit: _limit);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _items = page.items;
           _offset = offset;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -48,6 +49,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
                       ? 'Administrator MFA authorization is required.'
                       : 'Pending deletion requests are unavailable.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -83,7 +85,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
         await _load(_offset);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -93,6 +95,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
                       ? 'Self-approval or this administrator action is prohibited.'
                       : 'Approval could not be completed.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

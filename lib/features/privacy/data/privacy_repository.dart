@@ -8,8 +8,9 @@ class PrivacyRepository {
   bool _deleting = false;
 
   Future<List<PrivacyReceipt>> list({int offset = 0, int limit = 50}) async {
-    if (offset < 0 || limit < 1 || limit > 100)
+    if (offset < 0 || limit < 1 || limit > 100) {
       throw ArgumentError('Invalid page');
+    }
     final data = await _api.get(
       '/api/privacy/requests?offset=$offset&limit=$limit',
     );
@@ -20,8 +21,9 @@ class PrivacyRepository {
       _receipt(await _api.get('/api/privacy/requests/${_guid(id)}'));
 
   Future<PrivacyReceipt> requestExport(String password) async {
-    if (_exporting)
+    if (_exporting) {
       throw StateError('An export request is already in progress.');
+    }
     _password(password);
     _exporting = true;
     try {
@@ -40,11 +42,13 @@ class PrivacyRepository {
     String password,
     String confirmation,
   ) async {
-    if (_deleting)
+    if (_deleting) {
       throw StateError('A deletion request is already in progress.');
+    }
     _password(password);
-    if (confirmation != 'DELETE MY ACCOUNT')
+    if (confirmation != 'DELETE MY ACCOUNT') {
       throw ArgumentError('Confirmation does not match.');
+    }
     _deleting = true;
     try {
       return _receipt(
@@ -65,8 +69,9 @@ class PrivacyRepository {
   );
 
   static List<PrivacyReceipt> _receipts(Object? value) {
-    if (value is! List)
+    if (value is! List) {
       throw const FormatException('Invalid privacy response.');
+    }
     return value.map((item) => _receipt(item)).toList(growable: false);
   }
 
@@ -84,7 +89,8 @@ class PrivacyRepository {
   }
 
   static void _password(String value) {
-    if (value.isEmpty || value.length > 1024)
+    if (value.isEmpty || value.length > 1024) {
       throw ArgumentError('Current password is required.');
+    }
   }
 }

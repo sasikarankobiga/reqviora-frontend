@@ -36,12 +36,13 @@ class _AdminStorageReviewPageState
       lastDate: DateTime.now().toUtc(),
       initialDate: _day,
     );
-    if (day != null)
+    if (day != null) {
       setState(() {
         _day = DateTime.utc(day.year, day.month, day.day);
         _cursor = null;
         _inspection = null;
       });
+    }
   }
 
   Future<void> _inspect({bool resume = false}) async {
@@ -81,13 +82,14 @@ class _AdminStorageReviewPageState
         pageSize: 100,
         cursor: resume ? _cursor : null,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _inspection = page.inspection;
           _cursor = page.nextCursor;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error = switch (e) {
@@ -100,6 +102,7 @@ class _AdminStorageReviewPageState
                 _ => 'Storage inspection could not be completed.',
               },
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -115,8 +118,9 @@ class _AdminStorageReviewPageState
       final value = await _repo.history(id);
       if (mounted) setState(() => _history = value);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'Quarantine history is unavailable.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

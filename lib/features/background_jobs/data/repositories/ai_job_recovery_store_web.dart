@@ -38,8 +38,9 @@ class BrowserAiJobRecoveryStore implements AiJobRecoveryStore {
   void save(String userId, AiJobRecovery recovery) {
     if (!_guid.hasMatch(userId) ||
         !_guid.hasMatch(recovery.jobId) ||
-        !_guid.hasMatch(recovery.projectId))
+        !_guid.hasMatch(recovery.projectId)) {
       return;
+    }
     html.window.localStorage[_key(userId)] = jsonEncode({
       'jobId': recovery.jobId,
       'projectId': recovery.projectId,
