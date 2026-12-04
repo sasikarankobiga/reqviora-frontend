@@ -17,6 +17,10 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         ReorderableListView.builder(buildDefaultDragHandles:false,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
           onReorderItem:(oldIndex,newIndex) {
             if (c.draft.approved || c.saving || !c.draft.screens.contains(screen)) return;
+            if (oldIndex < 0 || oldIndex >= screen.elements.length ||
+                newIndex < 0 || newIndex >= screen.elements.length) {
+              return;
+            }
             final element=screen.elements[oldIndex];
             if(screen.properties[element]?['locked']==true)return;
             edit(() {final moved=screen.elements.removeAt(oldIndex);screen.elements.insert(newIndex,moved);});
@@ -96,7 +100,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
       if(name.toLowerCase().contains('image') || (properties['kind']??'').toString().toLowerCase()=='image') ...[
         const Divider(height:23,color:border),const Text('Image source',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
         const SizedBox(height:7),DropdownButtonFormField<int>(key:ValueKey('asset-$name-${c.draft.assets.length}'),
-          initialValue:c.draft.assets.isEmpty?null:((properties['assetIndex'] as num?)?.toInt()??0).clamp(0,c.draft.assets.length-1).toInt(),
+          initialValue:c.draft.assets.isEmpty?null:safeNumber('assetIndex',0,0,(c.draft.assets.length-1).toDouble()).toInt(),
           decoration:const InputDecoration(labelText:'Choose uploaded image'),
           items:[for(var i=0;i<c.draft.assets.length;i++) DropdownMenuItem(value:i,child:Text(c.draft.assets[i]['name']??'Asset ${i+1}'))],
           onChanged:locked || c.draft.assets.isEmpty ? null : (v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
