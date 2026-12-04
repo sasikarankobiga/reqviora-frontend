@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
+import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
+import 'package:reqviora_frontend/features/voice_processing/data/datasources/recorded_audio.dart';
 
 void main() {
   const projectId = 'd5859ac2-7a39-4f5a-b937-5f1b2b591111';
@@ -66,6 +68,62 @@ void main() {
       client.close();
     });
   }
+
+  test('OCR rejects invalid segments and keeps valid sequence order', () async {
+    const documentId = '11111111-1111-4111-8111-111111111111';
+    var segments = <Map<String, dynamic>>[
+      {'sequence': 1, 'text': 'Second'},
+      {'sequence': 0, 'text': 'First'},
+    ];
+    final api = ApiClient(MockClient((request) async {
+      expect(request.url.path,
+          '/api/projects/$projectId/documents/$documentId/ocr');
+      return http.Response(jsonEncode({
+        'uploadedFileId': documentId,
+        'segments': segments,
+      }), 200);
+    }));
+    addTearDown(api.dispose);
+    final repo = StudioInputRepository(api);
+    expect(await repo.parseDocument(projectId, documentId, useOcr: true),
+        'First\n\nSecond');
+    for (final invalid in [
+      {'sequence': -1, 'text': 'Invalid'},
+      {'sequence': 0, 'text': '   '},
+    ]) {
+      segments = [invalid];
+      await expectLater(
+        repo.parseDocument(projectId, documentId, useOcr: true),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('Voice requires a valid nonempty transcript identifier', () async {
+    var id = '11111111-1111-4111-8111-111111111111';
+    final api = ApiClient(MockClient((request) async {
+      expect(request.url.path,
+          '/api/projects/$projectId/input-intelligence/voice/transcribe');
+      return http.Response(jsonEncode({
+        'transcriptId': id,
+        'editableText': 'வணக்கம்',
+      }), 200);
+    }));
+    addTearDown(api.dispose);
+    final repo = StudioInputRepository(api);
+    final audio = RecordedAudio(
+      bytes: Uint8List.fromList([1, 2, 3]),
+      durationSeconds: 1,
+    );
+    expect(await repo.transcribe(projectId, audio, 'ta'), 'வணக்கம்');
+    for (final invalid in ['', 'bad-id', '00000000-0000-0000-0000-000000000000']) {
+      id = invalid;
+      await expectLater(
+        repo.transcribe(projectId, audio, 'ta'),
+        throwsFormatException,
+      );
+    }
+  });
 
   test('Unsupported file extension is rejected', () async {
     var calls = 0;
