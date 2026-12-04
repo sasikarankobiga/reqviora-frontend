@@ -16,6 +16,8 @@ import 'studio_ui.dart';
 import 'studio_review_overview.dart';
 import 'studio_mapping_dialog.dart';
 
+part 'studio_review_blueprint.dart';
+
 class StudioReviewPage extends ConsumerStatefulWidget {
   const StudioReviewPage({super.key,required this.projectId,required this.controller});
   final String projectId;
@@ -115,19 +117,19 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(
-                onPressed: c.saving || projecting ? null : previewProjection,
+                onPressed: c.saving || projecting || mapping ? null : previewProjection,
                 child: Text(projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint'),
               ),
               FilledButton(
-                onPressed: !c.canUseServerAi || c.saving || mapping ? null : mapBlueprint,
+                onPressed: !c.canUseServerAi || c.saving || mapping || projecting ? null : mapBlueprint,
                 child: Text(mapping ? 'Mapping…' : 'Map confirmed requirements'),
               ),
               OutlinedButton(
-                onPressed: c.saving || mapping ? null : () => openServerBuilder(7),
+                onPressed: c.saving || mapping || projecting ? null : () => openServerBuilder(7),
                 child: Text(uiText(context, 'Open Blueprint workspace', 'வடிவமைப்புப் பணியிடத்தைத் திற')),
               ),
               OutlinedButton(
-                onPressed: c.saving ? null : () => openServerBuilder(8),
+                onPressed: c.saving || mapping || projecting ? null : () => openServerBuilder(8),
                 child: Text(uiText(context, 'Open server review and exports', 'பின்தள மதிப்பாய்வையும் ஏற்றுமதிகளையும் திற')),
               ),
             ]),
@@ -146,127 +148,22 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       ])),
     ]);
   }
-  Future<void> openServerBuilder(int step) async {
-    final controller = widget.controller;
-    final projectId = widget.projectId;
-    final generation = authSession.generation;
-    final revision = controller.localRevision;
-    if (controller.saving || mapping) return;
-    if (!controller.serverSaved && !controller.draft.approved &&
-        !await controller.save(ref.read(apiClientProvider))) {
-      if (mounted && widget.projectId == projectId && identical(widget.controller, controller) && authSession.generation == generation && controller.localRevision == revision) setState(() => message = 'Save the Studio draft before opening the server workflow.');
-      return;
-    }
-    if (mounted &&
-        widget.projectId == projectId &&
-        identical(widget.controller, controller) &&
-        authSession.generation == generation &&
-        controller.localRevision == revision &&
-        !controller.saving &&
-        (controller.serverSaved || controller.draft.approved)) {
-      context.go('/projects/$projectId/builder/$step');
-    }
+  void _updateReview(VoidCallback action) {
+    if (mounted) setState(action);
   }
 
-  Future<void> mapBlueprint() async {
-    final c = widget.controller;
-    if (mapping || !c.canUseServerAi || c.draft.approved || c.saving) {
-      return;
-    }
-    final originalDraft = c.draft;
-    final projectId = widget.projectId;
-    final generation = authSession.generation;
+  Future<void> openServerBuilder(int step) => _openServerBuilder(step);
+  Future<void> mapBlueprint() => _mapBlueprint();
+  Future<void> previewProjection() => _previewProjection();
 
-    bool current() =>
-        mounted &&
-        widget.projectId == projectId &&
-        identical(widget.controller, c) &&
-        identical(c.draft, originalDraft) &&
-        authSession.generation == generation &&
-        !c.draft.approved;
-
-    setState(() => mapping = true);
-    try {
-      final api = ref.read(apiClientProvider);
-      if (c.draft.screens.isEmpty || c.draft.screens.any((screen) => screen.features.isEmpty)) {
-        if (mounted) setState(() => message = 'Add at least one feature to every screen before mapping.');
-        return;
-      }
-      final revision = c.localRevision;
-      final requirements = await StudioBlueprintRepository(api).confirmedCandidates(widget.projectId);
-      if (!mounted || !current() || !c.canUseServerAi || c.localRevision != revision || c.saving) return;
-      final links = await showStudioMappingDialog(context, c.draft, requirements);
-      if (!mounted || !current() || links == null || !c.canUseServerAi || c.localRevision != revision || c.saving) return;
-      final ok = await c.mapCanonicalBlueprint(api, links, revision);
-      if (mounted &&
-          widget.projectId == projectId &&
-          identical(widget.controller, c) &&
-          authSession.generation == generation) {
-        setState(() => message = ok
-          ? 'Canonical Blueprint saved. Open server review to validate and approve.'
-          : c.error ?? 'Draft changed. Review mappings again.');
-      }
-    } catch (_) {
-      if (current()) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
-    } finally {
-      if (mounted) setState(() => mapping = false);
-    }
-  }
-
-  Future<void> previewProjection() async {
-    if (projecting || mapping) return;
-    setState(() => projecting = true);
-    final controller = widget.controller;
-    final projectId = widget.projectId;
-    final generation = authSession.generation;
-    final api = ref.read(apiClientProvider);
-
-    bool current() =>
-        mounted &&
-        widget.projectId == projectId &&
-        identical(widget.controller, controller) &&
-        authSession.generation == generation;
-    try {
-      if (!controller.serverSaved && !controller.draft.approved &&
-          !await controller.save(api)) {
-        if (current()) setState(() => message = 'Save the Studio draft before requesting the projection.');
-        return;
-      }
-      if (!mounted || !current() || controller.saving ||
-          (!controller.serverSaved && !controller.draft.approved)) {
-        return;
-      }
-      final originalDraft = controller.draft;
-      final revision = controller.localRevision;
-      final token = controller.token;
-      final preview = await StudioBlueprintRepository(api).projectDraft(projectId);
-      if (!mounted || !current() ||
-          !identical(controller.draft, originalDraft) ||
-          controller.localRevision != revision ||
-          controller.token != token ||
-          controller.saving) {
-        return;
-      }
-      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-        title: Text('Blueprint projection · Draft ${preview.draftVersion}'),
-        content: SizedBox(width: 780, child: SingleChildScrollView(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Read-only preview. Official approval uses a separately saved and validated Blueprint.'),
-            for (final issue in preview.issues) Padding(
-              padding: const EdgeInsets.only(top: 6), child: Text(issue),
-            ),
-            const SizedBox(height: 12),
-            SafePreview(blueprint: preview.blueprint),
-          ],
-        ))),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
-      ));
-    } catch (error) {
-      if (current()) setState(() => message = 'Studio Blueprint projection unavailable: $error');
-    } finally {
-      if (mounted) setState(() => projecting = false);
+  @override
+  void didUpdateWidget(covariant StudioReviewPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.projectId != widget.projectId ||
+        !identical(oldWidget.controller, widget.controller)) {
+      mapping = false;
+      projecting = false;
+      message = null;
     }
   }
 
