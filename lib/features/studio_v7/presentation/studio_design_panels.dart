@@ -5,7 +5,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
     final screen = active;
     return studioCard(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[const Icon(Icons.layers_outlined,color:violet,size:18),const SizedBox(width:8),const Expanded(child:Text('Layers',style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),
-        IconButton(tooltip:'Add component',onPressed:screen==null?null:()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
+        IconButton(tooltip:'Add component',onPressed:screen==null || c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
       const Divider(height:12,color:border),
       if(screen==null)const Text('Select a screen first.',style:TextStyle(color:muted,fontSize:12)) else ...[
         DropdownButtonFormField<String>(isExpanded:true,initialValue:screen.id,
@@ -14,10 +14,11 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         const SizedBox(height:13),
         Text('${screen.elements.length} ELEMENTS · DRAG TO REORDER',style:const TextStyle(color:muted,fontSize:10,letterSpacing:.7,fontWeight:FontWeight.w700)),
         const SizedBox(height:7),
-        ReorderableListView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
+        ReorderableListView.builder(buildDefaultDragHandles:false,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
           onReorderItem:(oldIndex,newIndex) {
+            if (c.draft.approved || c.saving || !c.draft.screens.contains(screen)) return;
             final element=screen.elements[oldIndex];
-            if(propertiesOf(screen,element)['locked']==true)return;
+            if(screen.properties[element]?['locked']==true)return;
             edit(() {final moved=screen.elements.removeAt(oldIndex);screen.elements.insert(newIndex,moved);});
           },itemBuilder:(context,index){
             final name=screen.elements[index];
@@ -28,14 +29,14 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
               decoration:BoxDecoration(color:selectedElement==name?const Color(0xFFF2F0FD):Colors.white,
                 borderRadius:BorderRadius.circular(9),border:Border.all(color:selectedElement==name?violet:border)),
               child:Row(children:[
-                ReorderableDragStartListener(index:index,child:Padding(padding:const EdgeInsets.all(7),child:Icon(Icons.drag_indicator_rounded,size:17,color:locked?border:muted))),
+                ReorderableDragStartListener(enabled:!locked && !c.draft.approved && !c.saving,index:index,child:Padding(padding:const EdgeInsets.all(7),child:Icon(Icons.drag_indicator_rounded,size:17,color:locked?border:muted))),
                 Expanded(child:InkWell(onTap:(){_refresh(()=>selectedElement=name);openComponentEditor();},child:Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:hidden?muted:ink))))),
-                IconButton(iconSize:16,tooltip:hidden?'Show':'Hide',onPressed:()=>edit(()=>propertiesOf(screen,name)['hidden']=!hidden),icon:Icon(hidden?Icons.visibility_off_outlined:Icons.visibility_outlined,color:muted)),
-                IconButton(iconSize:16,tooltip:locked?'Unlock':'Lock',onPressed:()=>edit(()=>propertiesOf(screen,name)['locked']=!locked),icon:Icon(locked?Icons.lock_outline:Icons.lock_open_outlined,color:muted)),
+                IconButton(iconSize:16,tooltip:hidden?'Show':'Hide',onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['hidden']=!hidden),icon:Icon(hidden?Icons.visibility_off_outlined:Icons.visibility_outlined,color:muted)),
+                IconButton(iconSize:16,tooltip:locked?'Unlock':'Lock',onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['locked']=!locked),icon:Icon(locked?Icons.lock_outline:Icons.lock_open_outlined,color:muted)),
               ]));
           }),
-        const SizedBox(height:7),OutlinedButton.icon(onPressed:()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
+        const SizedBox(height:7),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
       ],
     ]));
   }
@@ -49,16 +50,37 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         heading('Properties',subtitle:'Select a layer or tap a component on the canvas.'),
         const SizedBox(height:12),studioTag('${screen.name} · ${screen.elements.length} layers'),
         const SizedBox(height:15),const Text('Select an element to change style, layout, visibility or click behavior.',style:TextStyle(fontSize:12,color:muted,height:1.5)),
-        const SizedBox(height:16),OutlinedButton.icon(onPressed:()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
+        const SizedBox(height:16),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
       ]));
     }
     final properties=screen.properties[name] ?? <String,dynamic>{};
-    final locked=properties['locked']==true;
-    final align=(properties['alignment']??'left').toString();
-    final width=((properties['width'] as num?)?.toDouble()??100).clamp(40,100).toDouble();
-    final opacity=((properties['opacity'] as num?)?.toDouble()??100).clamp(25,100).toDouble();
-    final spacing=((properties['spacing'] as num?)?.toDouble()??0).clamp(0,24).toDouble();
-    final pack=(properties['style'] as String?)??c.draft.overrides[name]??c.draft.componentPack;
+    final locked=properties['locked']==true || c.draft.approved || c.saving;
+    final rawAlign = properties['alignment']?.toString();
+    final align = const ['left', 'center', 'right'].contains(rawAlign)
+        ? rawAlign!
+        : 'left';
+
+    double safeNumber(String key, double fallback, double min, double max) {
+      final raw = properties[key];
+      final value = raw is num
+          ? raw.toDouble()
+          : double.tryParse(raw?.toString() ?? '');
+      return (value != null && value.isFinite ? value : fallback)
+          .clamp(min, max)
+          .toDouble();
+    }
+
+    final width = safeNumber('width', 100, 40, 100);
+    final opacity = safeNumber('opacity', 100, 25, 100);
+    final spacing = safeNumber('spacing', 0, 0, 24);
+
+    final rawPack = properties['style']?.toString()
+        ?? c.draft.overrides[name]
+        ?? c.draft.componentPack;
+
+    final pack = packNames.contains(rawPack)
+        ? rawPack
+        : packNames.first;
     return studioCard(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[const Icon(Icons.tune_rounded,color:violet,size:18),const SizedBox(width:7),const Expanded(child:Text('Properties',style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),if(locked)const Icon(Icons.lock_outline,size:17,color:muted)]),
       const SizedBox(height:4),Text(name,style:const TextStyle(color:muted,fontSize:12)),const Divider(height:23,color:border),
@@ -77,7 +99,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
           initialValue:c.draft.assets.isEmpty?null:((properties['assetIndex'] as num?)?.toInt()??0).clamp(0,c.draft.assets.length-1).toInt(),
           decoration:const InputDecoration(labelText:'Choose uploaded image'),
           items:[for(var i=0;i<c.draft.assets.length;i++) DropdownMenuItem(value:i,child:Text(c.draft.assets[i]['name']??'Asset ${i+1}'))],
-          onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
+          onChanged:locked || c.draft.assets.isEmpty ? null : (v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
         if(c.draft.assets.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Add images in Step 3 · Theme & Brand.',style:TextStyle(color:muted,fontSize:11))),
         const SizedBox(height:9),
       ],
