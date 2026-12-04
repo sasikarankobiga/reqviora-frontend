@@ -186,9 +186,16 @@ class _StudioStitchDialogState extends ConsumerState<StudioStitchDialog> {
 
   Future<void> _preview(StudioDesignRef design) => _run(() async {
     final repo = repository;
+    // Do not leave a previous design importable when another retrieval fails.
+    setState(() {
+      selected = design;
+      preview = null;
+      notice = 'Retrieving saved Stitch design…';
+    });
     final retrieved = await repo.retrieve(design.ref);
     final result = await repo.preview(retrieved.ref);
     if (!mounted || !c.canUseServerAi) return;
+    repo.ensureSession();
     setState(() { selected = retrieved; preview = result; notice = 'Editable semantic preview received.'; });
   });
 
