@@ -29,6 +29,8 @@ dotnet run --project .\src\Reqviora.Api --no-launch-profile --urls https://local
 
 Build the connected frontend with `REQVIORA_API_BASE_URL=https://localhost:5266` and `REQVIORA_LOCAL_DEMO=false`, then serve `build/web` over trusted HTTPS on port 3011. Use the same host name for both origins. Keep ports 3001 and 5265 reserved for the protected demo.
 
+For a fresh SQL Server database, apply the backend EF migrations followed by `database/reqviora_review/001_create_review_store.sqlserver.sql` and `database/reqviora_review/002_create_clarifications.sqlserver.sql` from the backend repository. The review tables are provisioned independently of EF. Use the corresponding PostgreSQL scripts with a PostgreSQL database. A 200 from `/health/live` and a 503 from `/health/ready` can indicate a missing review schema. Consult the backend health logs to identify the failed dependency.
+
 ## Verification
 
 ```powershell

@@ -90,3 +90,18 @@ Privacy reauthentication now returns the password and confirmation as separate t
 | Deployment and recovery | The run guide records the HTTPS origins and rollback procedure. Live health, hosting, restore and rollback rehearsal require an authorized isolated deployment. |
 
 PR #40 was merged into `develop` and concerned the isolated backend smoke workflow. PRs #48 and #49 target `develop`. Their branches are outside this `Varmitha` batch.
+
+### Follow-up verification results
+
+| Check | Result |
+|---|---|
+| Frontend source | `a3c2bb99f54c3bd21bc188fc112cf45fbaf5db36`. 934 local Flutter tests passed, with zero failures or skips reported. CI passed on Flutter 3.47.6, including analysis, tests, release compilation and G1. |
+| Backend API test fixtures | 252 passed, 0 failed, 1 skipped against backend `767725d7df4626f78e9486d940bb8deb339174aa`. Backend CI passed. |
+| SQL Server provisioning | All 25 EF migrations applied to a fresh acceptance LocalDB database. The two independent requirement-review scripts then provisioned the review store. |
+| Isolated backend HTTPS | `/health/live` and `/health/ready` returned 200. `GET /api/policies` returned 200 with unpublished policies omitted. Anonymous history returned 401. Credentialed CORS preflight returned 204 for `https://localhost:3011`. |
+| Public browser navigation | Headless Chrome and Edge loaded and hard-refreshed `/policies/privacy` over trusted HTTPS. All 28 direct-load and refresh checks across 320, 375, 430, 768, 1024, 1440 and 1920 pixel widths observed HTTP 200 from the live policy API. These checks measured route, TLS and API behavior. |
+| Remaining live acceptance | Authenticated user and administrator journeys, visual checks across widths, SMTP, AI providers, OCR, voice, PayHere, external MCP, backup/restore and deployed rollback remain pending. |
+
+The isolated HTTPS listeners were stopped after testing. The acceptance database remains separate for follow-up. The protected demo environment was outside these checks.
+
+[Frontend source CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47285655500) · [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47263020258)
