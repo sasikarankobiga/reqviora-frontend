@@ -11,7 +11,7 @@ class BrowserVoiceRecorder {
     throw UnsupportedError('No active browser recording.');
   }
 
-  Future<void> play(Uint8List bytes) async {
+  Future<void> play(Uint8List bytes, {String mimeType = 'audio/webm'}) async {
     throw UnsupportedError('Browser playback is unavailable.');
   }
 
