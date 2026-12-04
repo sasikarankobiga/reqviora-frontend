@@ -75,7 +75,7 @@ void main() {
       expect(request.url.queryParameters, {'offset': '0', 'limit': '100'});
       return response([
         {'status': 0, 'title': 'Do not send', 'description': 'Suggested'},
-        {'status': 'Confirmed', 'title': 'Show tasks', 'description': 'List',
+        {'id': 'REQ-TASKS', 'status': 'Confirmed', 'title': 'Show tasks', 'description': 'List',
           'confirmedBy': job, 'confirmedAt': '2026-12-03T00:00:00Z'},
       ]);
     });

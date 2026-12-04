@@ -43,7 +43,8 @@ class StudioBlueprintRepository {
     final raw = await api.post('/api/projects/${Uri.encodeComponent(projectId)}/blueprints/map-studio',
       {'links': links, 'expectedConcurrencyToken': token});
     if (authSession.generation != generation) throw StateError('Session changed.');
-    if (raw is! Map || raw['projectId'] != projectId || raw['draft'] is! Map ||
+    if (raw is! Map || raw['projectId'] != projectId || raw['version'] is! int ||
+        raw['draft'] is! Map ||
         raw['concurrencyToken'] is! String || (raw['concurrencyToken'] as String).isEmpty ||
         raw['approvedRevisionId'] != null || (raw['draft'] as Map)['studioBlueprintMapped'] != true) {
       throw const FormatException('Invalid Blueprint mapping receipt.');
@@ -54,7 +55,9 @@ class StudioBlueprintRepository {
 
   Future<StudioBlueprintPreview> projectDraft(String projectId) async {
     final id = Uri.encodeComponent(projectId);
+    final generation = authSession.generation;
     final result = await api.get('/api/projects/$id/blueprints/studio-preview');
+    if (authSession.generation != generation) throw StateError('Session changed.');
     if (result is! Map ||
         result['draftVersion'] is! int ||
         result['projection'] is! Map) {

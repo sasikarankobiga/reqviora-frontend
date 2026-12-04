@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/widgets.dart';
 import '../../../core/network/api_client.dart';
+import '../../privacy/data/external_ai_policy_repository.dart';
+import '../../privacy/presentation/external_ai_policy_dialog.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/domain/workspace.dart';
@@ -83,6 +85,10 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
   }
 
   String describeError(Object failure) {
+    if (isExternalAiConsentError(failure)) return externalAiConsentMessage;
+    if (failure is ApiException && failure.statusCode == 429) {
+      return 'AI quota or rate limit reached. Try again later.';
+    }
     if (failure is ApiException && failure.statusCode == 503) {
       return 'Voice provider is unavailable or awaiting approval.';
     }
@@ -792,6 +798,7 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
               'I consent to server audio processing',
             ),
           ),
+          ExternalAiPolicyButton(disabled: busy),
           FilledButton.icon(
             onPressed: blocked || !hasAudio || !consent ? null : transcribe,
             icon: const Icon(Icons.record_voice_over_outlined),

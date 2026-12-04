@@ -59,18 +59,95 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
       context.go('/projects/${widget.projectId}/studio/${(widget.step+1).clamp(1,8)}');
       return;
     }
-    setState(()=>nextBusy=true);
-    update(c,()=>d.highestStep=d.highestStep>(widget.step+1)?d.highestStep:(widget.step+1).clamp(1,8).toInt());
-    final saved=await c.save(ref.read(apiClientProvider));
-    if(mounted&&!saved){setState(()=>nextBusy=false);message('Save failed. Please retry.');return;}
-    if(mounted){setState(()=>nextBusy=false);context.go('/projects/${widget.projectId}/studio/${(widget.step+1).clamp(1,8)}');}
+    if (c.saving) return;
+    final projectId = widget.projectId;
+    final currentStep = widget.step;
+    final nextStep = (currentStep + 1).clamp(1, 8).toInt();
+
+    setState(() => nextBusy = true);
+
+    final saved = await c.save(
+      ref.read(apiClientProvider),
+      advanceToStep: currentStep <= d.highestStep
+          ? nextStep
+          : d.highestStep,
+    );
+
+    if (!mounted) return;
+    setState(() => nextBusy = false);
+
+    if (widget.projectId != projectId ||
+        widget.step != currentStep ||
+        !identical(studioFor(projectId), c)) {
+      return;
+    }
+
+    if (!saved) {
+      message('Save failed. Please retry.');
+      return;
+    }
+
+    if (nextStep > c.draft.highestStep) {
+      message('Complete the previous steps before continuing.');
+      return;
+    }
+
+    context.go('/projects/$projectId/studio/$nextStep');
   }
   void message(String text){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text)));}
-  Widget navigation(StudioController c,{bool hideNext=false,String? nextTitle})=>Padding(padding:const EdgeInsets.only(top:22),child:Row(children:[
-    OutlinedButton.icon(onPressed:()=>widget.step==1?context.go('/projects/${widget.projectId}/studio/input'):widget.step==2&&substep>0?setState(()=>substep--):context.go('/projects/${widget.projectId}/studio/${widget.step-1}'),icon:const Icon(Icons.arrow_back_rounded,size:18),label:const Text('Back')),
-    const Spacer(),OutlinedButton.icon(onPressed:nextBusy||c.draft.approved?null:()async{final ok=await c.save(ref.read(apiClientProvider));if(mounted)message(ok?'Draft saved successfully': 'Save failed — export a draft ZIP to keep a copy');},icon:const Icon(Icons.cloud_upload_outlined,size:18),label:const Text('Save draft')),
-    if(!hideNext)...[const SizedBox(width:10),FilledButton.icon(onPressed:nextBusy?null:()=>next(c),icon:const Icon(Icons.arrow_forward_rounded,size:18),label:Text(nextBusy?'Saving…':nextTitle??'Save & continue'))],
-  ]));
+  Widget navigation(
+    StudioController c, {
+    bool hideNext = false,
+    String? nextTitle,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 22),
+    child: Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        OutlinedButton.icon(
+          onPressed: nextBusy || c.saving ? null : () {
+            if (widget.step == 1) {
+              context.go('/projects/${widget.projectId}/studio/input');
+            } else if (widget.step == 2 && substep > 0) {
+              setState(() => substep--);
+            } else {
+              context.go('/projects/${widget.projectId}/studio/${widget.step - 1}');
+            }
+          },
+          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+          label: const Text('Back'),
+        ),
+        OutlinedButton.icon(
+          onPressed: nextBusy || c.saving || c.draft.approved
+              ? null
+              : () async {
+                  final projectId = widget.projectId;
+                  final step = widget.step;
+                  final ok = await c.save(ref.read(apiClientProvider));
+                  if (mounted &&
+                      widget.projectId == projectId &&
+                      widget.step == step &&
+                      identical(studioFor(projectId), c)) {
+                    message(ok
+                        ? 'Draft saved successfully'
+                        : 'Save failed. Export a draft ZIP to keep a copy.');
+                  }
+                },
+          icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+          label: const Text('Save draft'),
+        ),
+        if (!hideNext)
+          FilledButton.icon(
+            onPressed: nextBusy || c.saving ? null : () => next(c),
+            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+            label: Text(nextBusy ? 'Saving...' : nextTitle ?? 'Save & continue'),
+          ),
+      ],
+    ),
+  );
   @override
   Widget build(BuildContext context){
     final c=studioFor(widget.projectId);
@@ -127,7 +204,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
           )),
         if (c.draft.approved) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Approved revision — read-only.')),
         const SizedBox(height:22),
-        if(step>=3&&step<=6 && MediaQuery.sizeOf(context).width>=1050)
+        if(step>=3&&step<=6 && MediaQuery.sizeOf(context).width>=1360)
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Expanded(child:SingleChildScrollView(child:Column(children:[content,const SizedBox(height:12),StudioStepHealth(controller:c,step:step)]))),
             const SizedBox(width:14),SizedBox(width:320,child:SingleChildScrollView(child:StudioLivePreview(controller:c,interactive:step==6))),
@@ -141,10 +218,26 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
 
   Future<void> applyStarterTemplate(StudioController c,String size) async {
     final d=c.draft;
+    final revision=c.localRevision;
+    final projectId=widget.projectId;
+    if (d.approved || c.saving || nextBusy) {
+      return;
+    }
     if(d.screens.isNotEmpty) {
       final confirmed=await confirmAction(context,'Replace selected screens?',
         'Applying a template replaces current screens and navigation rules. Create a local snapshot first if you want to keep this version.');
-      if(!confirmed)return;
+      if (!confirmed || !mounted) {
+        return;
+      }
+    }
+    if (!mounted ||
+        widget.projectId != projectId ||
+        !identical(c.draft, d) ||
+        c.localRevision != revision ||
+        d.approved ||
+        c.saving ||
+        nextBusy) {
+      return;
     }
     final all=suggestScreensForDraft(d);
     final count=size=='Starter'?4:size=='Standard'?6:all.length;
@@ -159,6 +252,9 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
   }
 
   Future<void> _viewKit(StudioController c,String size) async {
+    final originalDraft=c.draft;
+    final revision=c.localRevision;
+    final projectId=widget.projectId;
     final list=suggestScreensForDraft(c.draft);
     final count=size=='Starter'?4:size=='Standard'?6:list.length;
     await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
@@ -168,7 +264,21 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
           Text(templateDescriptions[size]??''),const SizedBox(height:12),
           for(final name in list.take(count))ListTile(title:Text(name),subtitle:Text(suggestFeaturesForDraft(c.draft,name).take(4).join(', '))),
         ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close')),
-          FilledButton(onPressed:(){Navigator.pop(ctx);applyStarterTemplate(c,size);},child:const Text('Apply template'))],
+          FilledButton(
+            onPressed: originalDraft.approved ? null : () {
+              Navigator.pop(ctx);
+              if (!mounted ||
+                  widget.projectId != projectId ||
+                  !identical(c.draft, originalDraft) ||
+                  c.localRevision != revision ||
+                  c.draft.approved ||
+                  c.saving) {
+                return;
+              }
+              applyStarterTemplate(c,size);
+            },
+            child:const Text('Apply template'),
+          )],
     ));
   }
 
@@ -206,7 +316,13 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage>{
         )]),
         const SizedBox(height:22),heading('Selected screens',subtitle:'Tap edit to rename or remove. Order is the initial screen flow.',trailing:OutlinedButton.icon(onPressed:()async{final t=await editText(context,title:'Add custom screen',hint:'e.g. Lost Book Report');if(t!=null)update(c,()=>d.screens.add(StudioScreen(id:c.newId(),name:t,features:<String>[])));},icon:const Icon(Icons.add,size:18),label:const Text('Add screen'))),
         const SizedBox(height:15),if(d.screens.isEmpty)const Text('Select at least one screen.',style:TextStyle(color:muted)),
-        for(final s in d.screens)Padding(padding:const EdgeInsets.only(bottom:8),child:studioCard(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),color:const Color(0xFFFDFDFF),child:Row(children:[const Icon(Icons.smartphone_outlined,color:violet,size:19),const SizedBox(width:10),Expanded(child:Text(s.name,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:12))),Text('${s.features.length} features',style:const TextStyle(color:muted,fontSize:11)),IconButton(tooltip:'Rename',onPressed:()async{final name=await editText(context,title:'Rename screen',initial:s.name);if(name!=null)update(c,()=>s.name=name);},icon:const Icon(Icons.edit_outlined,color:muted,size:18)),IconButton(tooltip:'Remove',onPressed:()=>update(c,(){d.screens.remove(s);d.rules.removeWhere((r)=>r.screenId==s.id||r.target==s.id);}),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18))]))),
+        for(final s in d.screens)Padding(padding:const EdgeInsets.only(bottom:8),child:studioCard(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),color:const Color(0xFFFDFDFF),child:Row(children:[const Icon(Icons.smartphone_outlined,color:violet,size:19),const SizedBox(width:10),Expanded(child:Text(s.name,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:12))),Flexible(
+  child: Text(
+    '${s.features.length} features',
+    style: const TextStyle(color: muted, fontSize: 11),
+    softWrap: true,
+  ),
+),IconButton(tooltip:'Rename',onPressed:()async{final name=await editText(context,title:'Rename screen',initial:s.name);if(name!=null)update(c,()=>s.name=name);},icon:const Icon(Icons.edit_outlined,color:muted,size:18)),IconButton(tooltip:'Remove',onPressed:()=>update(c,(){d.screens.remove(s);d.rules.removeWhere((r)=>r.screenId==s.id||r.target==s.id);}),icon:const Icon(Icons.delete_outline,color:Colors.redAccent,size:18))]))),
       ]))]);
     }
     if(d.screens.isEmpty)return studioCard(child:const Text('No screens selected. Go back to choose screens.'));

@@ -237,7 +237,11 @@ class StudioController extends ChangeNotifier {
     }
   }
 
-  Future<bool> save(ApiClient api, {bool publishReviewSources = false}) async {
+  Future<bool> save(
+    ApiClient api, {
+    bool publishReviewSources = false,
+    int? advanceToStep,
+  }) async {
     if (!_sessionCurrent || saving || draft.approved) return false;
     if (!isLocalDemo && !_serverDraftReady) {
       error =
@@ -245,6 +249,10 @@ class StudioController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    final requestedStep =
+        (advanceToStep ?? draft.highestStep).clamp(1, 8).toInt();
+    final savedStep =
+        requestedStep > draft.highestStep ? requestedStep : draft.highestStep;
     saving = true;
     error = null;
     notifyListeners();
@@ -253,8 +261,9 @@ class StudioController extends ChangeNotifier {
         draft.lastSavedAt = DateTime.now().toUtc().toIso8601String();
         demoWrite(
           'studio:${frontendIdentity.storageScope}:$projectId',
-          jsonEncode(draft.toJson()),
+          jsonEncode({...draft.toJson(), 'highestStep': savedStep}),
         );
+        draft.highestStep = savedStep;
         serverSaved = true;
         return true;
       } catch (_) {
@@ -269,7 +278,10 @@ class StudioController extends ChangeNotifier {
     }
     final before = localRevision;
     try {
-      final data = {...rawDraft, 'studioV7': draft.toJson()};
+      final data = {
+        ...rawDraft,
+        'studioV7': {...draft.toJson(), 'highestStep': savedStep},
+      };
       if (publishReviewSources) appendStudioReviewSources(data, draft);
       final response = await api.put(
         '/api/projects/$projectId/drafts/current',
@@ -282,6 +294,9 @@ class StudioController extends ChangeNotifier {
       token = _readToken(response);
       rawDraft = data;
       serverSaved = before == localRevision;
+      if (savedStep > draft.highestStep) {
+        draft.highestStep = savedStep;
+      }
       draft.lastSavedAt = DateTime.now().toUtc().toIso8601String();
       return serverSaved;
     } catch (e) {

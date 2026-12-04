@@ -127,29 +127,39 @@ void main() {
     expect(result['revision'], 1);
   });
 
-  test('Blueprint generation sends only the authoritative DTO', () async {
-    configure((request) async {
-      expect(request.method, 'POST');
-      expect(request.url.path, '/api/projects/$projectId/blueprints/generate');
-      expect(jsonDecode(request.body), {
-        'expectedConcurrencyToken': token,
-        'requirementIds': ['REQ-001'],
-      });
-      return response({
-        'version': 2,
-        'concurrencyToken': token,
-        'draft': <String, dynamic>{},
-      });
-    });
+  for (final useAi in [false, true]) {
+    test(
+      'Blueprint generation sends explicit AI opt-in only ($useAi)',
+      () async {
+        configure((request) async {
+          expect(request.method, 'POST');
+          expect(
+            request.url.path,
+            '/api/projects/$projectId/blueprints/generate',
+          );
+          expect(jsonDecode(request.body), {
+            'expectedConcurrencyToken': token,
+            'requirementIds': ['REQ-001'],
+            if (useAi) 'useAi': true,
+          });
+          return response({
+            'version': 2,
+            'concurrencyToken': token,
+            'draft': <String, dynamic>{},
+          });
+        });
 
-    final result = await repository.generateBlueprint(
-      projectId: projectId,
-      expectedConcurrencyToken: token,
-      confirmedRequirementIds: ['REQ-001'],
+        final result = await repository.generateBlueprint(
+          projectId: projectId,
+          expectedConcurrencyToken: token,
+          confirmedRequirementIds: ['REQ-001'],
+          useAi: useAi,
+        );
+
+        expect(result['version'], 2);
+      },
     );
-
-    expect(result['version'], 2);
-  });
+  }
 
   test('Duplicate confirmed requirements are rejected locally', () async {
     configure((request) async => throw StateError('unexpected request'));

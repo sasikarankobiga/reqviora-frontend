@@ -9,6 +9,7 @@ import '../../projects/application/projects_providers.dart';
 import '../data/studio_ai_repository.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
+import '../../privacy/presentation/external_ai_policy_dialog.dart';
 
 /// Structured server suggestions are never silently applied.
 class StudioAiPrompt extends ConsumerStatefulWidget {
@@ -64,6 +65,7 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
           title: const Text('I consent to sending project context and this prompt to the configured AI provider.'),
           onChanged: busy ? null : (v) => setState(() => consent = v ?? false),
         )),
+        ExternalAiPolicyButton(disabled: busy),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
             onPressed: disabled || (jobId == null && !consent) ? null : _submit,

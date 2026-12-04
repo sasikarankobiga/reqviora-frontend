@@ -16,23 +16,62 @@ Widget studioCard({required Widget child, EdgeInsetsGeometry? padding, Color? co
   child: child,
 );
 
-Widget heading(String title, {String? subtitle, Widget? trailing}) => Row(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: ink)),
-      if (subtitle != null) ...[const SizedBox(height: 5), Text(subtitle, style: const TextStyle(color: muted, fontSize: 13))],
-    ])),
-    if (trailing != null) trailing,
-  ],
-);
+Widget heading(String title, {String? subtitle, Widget? trailing}) =>
+    LayoutBuilder(builder: (context, constraints) {
+      final description = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            color: ink,
+          )),
+          if (subtitle != null) ...[
+            const SizedBox(height: 5),
+            Text(subtitle, style: const TextStyle(
+              color: muted, fontSize: 13,
+            )),
+          ],
+        ],
+      );
+
+      if (trailing == null) return description;
+
+      if (constraints.maxWidth < 440) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            description,
+            const SizedBox(height: 8),
+            trailing,
+          ],
+        );
+      }
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: description),
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      );
+    });
 
 Widget studioTag(String label, {Color? tint, IconData? icon}) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
   decoration: BoxDecoration(color: (tint ?? violet).withValues(alpha: .09), borderRadius: BorderRadius.circular(8)),
   child: Row(mainAxisSize: MainAxisSize.min, children: [
     if (icon != null) ...[Icon(icon, color: tint ?? violet, size: 14), const SizedBox(width: 5)],
-    Text(label, style: TextStyle(fontSize: 11, color: tint ?? violet, fontWeight: FontWeight.w700)),
+    Flexible(child: Text(
+      label,
+      softWrap: true,
+      style: TextStyle(
+        fontSize: 11,
+        color: tint ?? violet,
+        fontWeight: FontWeight.w700,
+      ),
+    )),
   ]),
 );
 
@@ -271,7 +310,14 @@ class EditableChip extends StatelessWidget {
     decoration: BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(10),border:Border.all(color:border)),
     child:Row(mainAxisSize:MainAxisSize.min,children:[
       if(onEdit != null) IconButton(onPressed:onEdit,icon:const Icon(Icons.edit_outlined,size:14,color:muted),tooltip:'Rename'),
-      Padding(padding:EdgeInsets.only(left:onEdit == null?12:0),child:Text(label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      Flexible(child: Padding(
+        padding: EdgeInsets.only(left: onEdit == null ? 12 : 0),
+        child: Text(
+          label,
+          softWrap: true,
+          style: const TextStyle(fontSize: 12,fontWeight: FontWeight.w600),
+        ),
+      )),
       IconButton(onPressed:onRemove,icon:const Icon(Icons.close_rounded,size:15,color:muted),tooltip:'Remove'),
     ]),
   );
@@ -295,7 +341,9 @@ class ColorEditor extends StatelessWidget {
             Row(children:[SizedBox(width:52,child:Text(item.$1)),Expanded(child:Slider(value:item.$2.toDouble(),min:0,max:255,onChanged:(v)=>setDialogState(()=>color=(color & ~(255 << item.$3)) | (v.toInt()<<item.$3)|0xFF000000))),Text('${item.$2}')]),
         ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,color),child:const Text('Apply'))]);
       }));
-      if(result != null)onChanged(result);
+      if (result != null && context.mounted) {
+        onChanged(result);
+      }
     },
     child: Container(padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:border),borderRadius:BorderRadius.circular(12)),child:Row(children:[Container(width:29,height:29,decoration:BoxDecoration(color:Color(value),borderRadius:BorderRadius.circular(8))),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:11,color:muted)),Text('#${(value & 0xFFFFFF).toRadixString(16).padLeft(6,'0').toUpperCase()}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700))])),const Icon(Icons.tune,size:17,color:muted)])),
   );

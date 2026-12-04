@@ -73,10 +73,77 @@ class ProjectsPage extends ConsumerWidget {
               color: AppColors.blue, tint: const Color(0xFFF2F6FF))),
           ]);
         }),
-        if (quota.asData?.value case final allowance?)
-          Padding(padding: const EdgeInsets.only(top: 14), child: SurfaceCard(child: Text(allowance.enabled
-            ? uiText(context, 'Free projects remaining: ${allowance.remaining} / ${allowance.limit}', 'மீதமுள்ள இலவச திட்டங்கள்: ${allowance.remaining} / ${allowance.limit}')
-            : uiText(context, 'Free project quota enforcement is disabled by the server.', 'இலவச திட்ட வரம்பு சேவையகத்தில் முடக்கப்பட்டுள்ளது.')))),
+        quota.when(
+          data: (allowance) {
+            if (allowance == null) {
+              return const SizedBox.shrink();
+            }
+
+            return Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: SurfaceCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      uiText(context,
+                        'Project allowance',
+                        'திட்ட ஒதுக்கீடு'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 18,
+                      runSpacing: 8,
+                      children: [
+                        Text(uiText(context,
+                          'Total projects: ${allowance.count}',
+                          'மொத்த திட்டங்கள்: ${allowance.count}')),
+                        Text(uiText(context,
+                          'Free-project limit: ${allowance.limit}',
+                          'இலவச திட்ட வரம்பு: ${allowance.limit}')),
+                        Text(uiText(context,
+                          'Free projects remaining: ${allowance.remaining}',
+                          'மீதமுள்ள இலவச திட்டங்கள்: ${allowance.remaining}')),
+                      ],
+                    ),
+                    if (!allowance.enabled) ...[
+                      const SizedBox(height: 8),
+                      Text(uiText(context,
+                        'Free project quota enforcement is disabled by the server.',
+                        'இலவச திட்ட வரம்பு சேவையகத்தில் முடக்கப்பட்டுள்ளது.')),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: LinearProgressIndicator(),
+          ),
+          error: (_, _) => Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: SurfaceCard(
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(uiText(context,
+                    'Project allowance unavailable. Please retry.',
+                    'திட்ட ஒதுக்கீடு கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்.')),
+                  TextButton.icon(
+                    key: const ValueKey('quota-refresh'),
+                    onPressed: () => ref.invalidate(projectQuotaProvider),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(uiText(context, 'Retry', 'மீண்டும் முயற்சி')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: 28),
         projects.when(
           data: (data) => data.isEmpty
