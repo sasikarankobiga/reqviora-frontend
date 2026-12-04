@@ -285,10 +285,43 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     }catch(e){if(mounted)setState(()=>message='Export failed: $e');}
     finally{if(mounted)setState(()=>exporting=false);}
   }
-  Future<void> copySummary()async{
-    final d=widget.controller.draft;
-    await Clipboard.setData(ClipboardData(text:'${d.name}\n${d.idea}\nPlatform: ${d.target}\nScreens: ${d.screens.map((s)=>s.name).join(', ')}'));
-    if(mounted)setState(()=>message='Project summary copied.');
+  Future<void> copySummary() async {
+    final controller = widget.controller;
+    final d = controller.draft;
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+    final revision = controller.localRevision;
+
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        identical(widget.controller, controller) &&
+        identical(controller.draft, d) &&
+        controller.localRevision == revision &&
+        authSession.generation == generation;
+
+    final summary =
+        '${d.name}\n${d.idea}\nPlatform: ${d.target}\nScreens: ${d.screens.map((s)=>s.name).join(', ')}';
+
+    try {
+      await Clipboard.setData(ClipboardData(text: summary));
+
+      if (current()) {
+        setState(() => message = uiText(
+          context,
+          'Project summary copied.',
+          'திட்டச் சுருக்கம் நகலெடுக்கப்பட்டது.',
+        ));
+      }
+    } catch (_) {
+      if (current()) {
+        setState(() => message = uiText(
+          context,
+          'Unable to copy the project summary.',
+          'திட்டச் சுருக்கத்தை நகலெடுக்க முடியவில்லை.',
+        ));
+      }
+    }
   }
   Future<void> share()async{
     final projectId = widget.projectId;
