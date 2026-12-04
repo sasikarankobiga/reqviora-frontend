@@ -34,92 +34,115 @@ void main() {
     },
   );
 
-  testWidgets(
-    'reopened Studio resumes a receipt and clears it after explicit save',
-    (tester) async {
-      authSession.startBrowserSession(
-        _account,
-        'test-session',
-        DateTime.utc(2030),
-        'test-csrf',
-      );
-      addTearDown(authSession.signOut);
-      final store = StudioJobRecovery(
-        _account,
-        _project,
-        authSession.generation,
-      );
-      store.remember(_job);
-      addTearDown(() => store.clear(_job));
-      final reads = <String>[];
-      final writes = <String>[];
-      final api = ApiClient(
-        MockClient((request) async {
-          final path = request.url.path;
-          Object payload;
-          if (request.method == 'PUT') {
-            writes.add(path);
-            payload = {'concurrencyToken': 'new-revision'};
-          } else {
-            expect(request.method, 'GET');
-            reads.add(path);
-            payload = switch (path) {
-              '/api/projects/$_project' => {'id': _project, 'name': 'Library'},
-              '/api/projects/$_project/drafts/current' => {
-                'draft': {},
-                'concurrencyToken': 'revision',
-              },
-              '/api/ai/jobs/$_job' => {
+  for (final cancel in [false, true]) {
+    testWidgets(
+      cancel
+          ? 'reopened Studio clears the receipt after server-confirmed cancellation'
+          : 'reopened Studio resumes a receipt and clears it after explicit save',
+      (tester) async {
+        authSession.startBrowserSession(
+          _account,
+          'test-session',
+          DateTime.utc(2030),
+          'test-csrf',
+        );
+        addTearDown(authSession.signOut);
+        final store = StudioJobRecovery(
+          _account,
+          _project,
+          authSession.generation,
+        );
+        store.remember(_job);
+        addTearDown(() => store.clear(_job));
+        final reads = <String>[];
+        final writes = <String>[];
+        final api = ApiClient(
+          MockClient((request) async {
+            final path = request.url.path;
+            Object payload;
+            if (request.method == 'POST') {
+              expect(path, '/api/ai/jobs/$_job/cancel');
+              writes.add(path);
+              payload = {
                 'id': _job,
                 'projectId': _project,
-                'state': 'completed',
-                'result': jsonEncode({
-                  'schemaVersion': '1.0',
-                  'audiences': ['Library visitors'],
-                  'roles': [],
-                  'features': [],
-                  'screens': [],
-                  'navigation': [],
-                  'nextSteps': [],
-                }),
-              },
-              _ => throw StateError('Unexpected GET $path'),
-            };
-          }
-          return http.Response(jsonEncode(payload), 200);
-        }),
-      );
-      addTearDown(api.dispose);
-      final controller = StudioController(_project);
-      addTearDown(controller.dispose);
-      await controller.load(api);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [apiClientProvider.overrideWithValue(api)],
-          child: MaterialApp(
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: StudioAiPrompt(controller: controller),
+                'state': 'cancelled',
+              };
+            } else if (request.method == 'PUT') {
+              writes.add(path);
+              payload = {'concurrencyToken': 'new-revision'};
+            } else {
+              expect(request.method, 'GET');
+              reads.add(path);
+              payload = switch (path) {
+                '/api/projects/$_project' => {
+                  'id': _project,
+                  'name': 'Library',
+                },
+                '/api/projects/$_project/drafts/current' => {
+                  'draft': {},
+                  'concurrencyToken': 'revision',
+                },
+                '/api/ai/jobs/$_job' => {
+                  'id': _job,
+                  'projectId': _project,
+                  'state': 'completed',
+                  'result': jsonEncode({
+                    'schemaVersion': '1.0',
+                    'audiences': ['Library visitors'],
+                    'roles': [],
+                    'features': [],
+                    'screens': [],
+                    'navigation': [],
+                    'nextSteps': [],
+                  }),
+                },
+                _ => throw StateError('Unexpected GET $path'),
+              };
+            }
+            return http.Response(jsonEncode(payload), 200);
+          }),
+        );
+        addTearDown(api.dispose);
+        final controller = StudioController(_project);
+        addTearDown(controller.dispose);
+        await controller.load(api);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(api)],
+            child: MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: StudioAiPrompt(controller: controller),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Resume job'));
-      await tester.pumpAndSettle();
-      expect(reads.where((path) => path.startsWith('/api/ai/')), [
-        '/api/ai/jobs/$_job',
-      ]);
-      expect(writes, isEmpty);
-      expect(controller.draft.aiSuggestions.single['status'], 'pending');
-      expect(store.read(), _job);
-      final save = find.text('Save reviewed suggestions');
-      await tester.ensureVisible(save);
-      await tester.tap(save);
-      await tester.pumpAndSettle();
-      expect(writes, ['/api/projects/$_project/drafts/current']);
-      expect(store.read(), isNull);
-    },
-  );
+        );
+        await tester.pumpAndSettle();
+        if (cancel) {
+          await tester.tap(find.text('Cancel job'));
+          await tester.pumpAndSettle();
+          expect(writes, ['/api/ai/jobs/$_job/cancel']);
+          expect(find.text('Job cancelled.'), findsOneWidget);
+          expect(store.read(), isNull);
+          return;
+        }
+        await tester.tap(find.text('Resume job'));
+        await tester.pumpAndSettle();
+        expect(reads.where((path) => path.startsWith('/api/ai/')), [
+          '/api/ai/jobs/$_job',
+        ]);
+        expect(writes, isEmpty);
+        expect(controller.draft.aiSuggestions.single['status'], 'pending');
+        expect(store.read(), _job);
+        final save = find.text('Save reviewed suggestions');
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(writes, ['/api/projects/$_project/drafts/current']);
+        expect(store.read(), isNull);
+      },
+    );
+  }
 }

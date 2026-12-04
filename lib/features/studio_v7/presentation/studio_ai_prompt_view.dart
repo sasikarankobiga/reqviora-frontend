@@ -68,7 +68,10 @@ extension _StudioAiPromptView on _StudioAiPromptState {
               ),
               if (jobId != null)
                 OutlinedButton(
-                  onPressed: cancelling ? null : _cancel,
+                  onPressed:
+                      cancelling || c.saving || !c.canUseServerAi
+                          ? null
+                          : _cancel,
                   child: const Text('Cancel job'),
                 ),
               if (requestKey != null && jobId == null && !busy)
@@ -121,14 +124,17 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                               disabled
                                   ? null
                                   : () async {
+                                    final generation = _generation;
                                     final value = await editText(
                                       context,
                                       title: 'Edit suggestion',
                                       initial: item['title'] ?? '',
                                       lines: 3,
                                     );
-                                    if (!mounted ||
+                                    if (!_current(c, generation) ||
                                         !c.canUseServerAi ||
+                                        busy ||
+                                        c.saving ||
                                         value == null ||
                                         value.trim().isEmpty ||
                                         value.length > 620) {
