@@ -47,7 +47,12 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
       const SizedBox(height:8),
       Wrap(spacing:10,runSpacing:10,children:[
         for(final platform in ['Mobile','Web','Desktop'])
-          FilterChip(label: Text(platform),
+          FilterChip(label: Text(switch (platform) {
+  'Mobile' => uiText(context, 'Mobile', 'கையடக்க சாதனம்'),
+  'Web' => uiText(context, 'Web', 'இணையம்'),
+  'Desktop' => uiText(context, 'Desktop', 'கணினி'),
+  _ => platform,
+}),
             avatar:Icon(platform=='Mobile'?Icons.smartphone_outlined:
               platform=='Web'?Icons.laptop_outlined:Icons.desktop_windows_outlined,
               size:18,color:violet),
@@ -66,7 +71,11 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
           decoration:InputDecoration(labelText:uiText(context, 'Preferred web technology', 'விருப்பமான இணையத் தொழில்நுட்பம்'),
             helperText:uiText(context, 'Default is recommended if you are unsure.', 'தெரியாவிட்டால் இயல்புநிலை பரிந்துரைக்கப்படுகிறது.')),
           items:[for(final t in ['Default (recommended)','HTML / CSS / JavaScript',
-            'Angular','React','Vue','Flutter Web'])DropdownMenuItem(value:t,child:Text(t,overflow:TextOverflow.ellipsis))],
+            'Angular','React','Vue','Flutter Web'])DropdownMenuItem(value:t,child:Text(
+  t == 'Default (recommended)'
+    ? uiText(context, 'Default (recommended)', 'இயல்புநிலை (பரிந்துரைக்கப்படுகிறது)')
+    : t,
+  overflow:TextOverflow.ellipsis))],
           onChanged:(v)=>c.change(()=>d.webStack=v??d.webStack))),
       const SizedBox(height:22),
       Text(uiText(context, 'Target Audiences', 'இலக்கு பயனர் குழுக்கள்'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
@@ -103,7 +112,7 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
         });
       })]),
       const SizedBox(height:15),
-      Wrap(spacing:7,children:[studioTag('Platform: ${d.targets.join(' + ')}'),studioTag('Technology: ${d.webStack}'),studioTag('Selected: ${d.audiences.length}')]),
+      Wrap(spacing:7,children:[studioTag('${uiText(context, 'Platform', 'தளம்')}: ${d.targets.join(' + ')}'),studioTag('${uiText(context, 'Technology', 'தொழில்நுட்பம்')}: ${d.webStack}'),studioTag('${uiText(context, 'Selected', 'தேர்ந்தெடுக்கப்பட்டவை')}: ${d.audiences.length}')]),
     ]));
   }
 }

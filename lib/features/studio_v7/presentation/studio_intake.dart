@@ -70,14 +70,14 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
           setState(
             () =>
                 notice =
-                    'This filename is already listed. Rename the new file or remove the existing draft reference first.',
+                    uiText(context, 'This filename is already listed. Rename the new file or remove the existing draft reference first.', 'இந்தக் கோப்புப் பெயர் ஏற்கனவே உள்ளது. புதிய கோப்பின் பெயரை மாற்றவும் அல்லது பழைய வரைவுக் குறிப்பை நீக்கவும்.'),
           );
           return;
         }
         final consent = await confirmAction(
           context,
-          'Process document?',
-          'The document will be uploaded to the project backend for local text extraction.',
+          uiText(context, 'Process document?', 'ஆவணத்தைச் செயலாக்கவா?'),
+          uiText(context, 'The document will be uploaded to the project backend for local text extraction.', 'உரையைப் பிரித்தெடுக்க ஆவணம் திட்டத்தின் பின்தளத்தில் பதிவேற்றப்படும்.'),
         );
         if (!consent || !mounted ||
             authSession.generation != generation ||
@@ -118,11 +118,11 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         () =>
             notice =
                 text == null
-                    ? 'PDF attached. Local PDF text extraction is unavailable; use Add extracted text before analysis.'
-                    : 'Document text extracted. Review or edit before analysis.',
+                    ? uiText(context, 'PDF attached. Local PDF text extraction is unavailable; use Add extracted text before analysis.', 'PDF இணைக்கப்பட்டது. உள்ளூர் PDF உரைப் பிரித்தெடுத்தல் கிடைக்கவில்லை. பகுப்பாய்வுக்கு முன் உரையைச் சேர்க்கவும்.')
+                    : uiText(context, 'Document text extracted. Review or edit before analysis.', 'ஆவண உரை பிரித்தெடுக்கப்பட்டது. பகுப்பாய்வுக்கு முன் சரிபார்க்கவும் அல்லது திருத்தவும்.'),
       );
     } catch (e) {
-      if (mounted) setState(() => notice = 'Upload failed: $e');
+      if (mounted) setState(() => notice = uiText(context, 'Upload failed: $e', 'பதிவேற்றம் தோல்வியடைந்தது: $e'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -141,8 +141,8 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     if (useOcr) {
       final confirmed = await confirmAction(
         context,
-        'Use external OCR?',
-        'The PDF will be sent to the configured OCR provider for text extraction.',
+        uiText(context, 'Use external OCR?', 'வெளிப்புற OCR சேவையைப் பயன்படுத்தவா?'),
+        uiText(context, 'The PDF will be sent to the configured OCR provider for text extraction.', 'உரையைப் பிரித்தெடுக்க PDF கோப்பு அமைக்கப்பட்ட OCR சேவைக்கு அனுப்பப்படும்.'),
       );
       if (!mounted || !confirmed || authSession.generation != generation || !identical(c.draft, originalDraft) || c.draft.approved || c.draft.documentIds[name] != id || c.draft.sourceTexts[name] != originalText) return;
     }
@@ -166,13 +166,13 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         () =>
             notice =
                 text.isEmpty
-                    ? 'The server returned no text. OCR may be required.'
-                    : 'Server text is ready to review.',
+                    ? uiText(context, 'The server returned no text. OCR may be required.', 'பின்தளத்திலிருந்து உரை கிடைக்கவில்லை. OCR தேவைப்படலாம்.')
+                    : uiText(context, 'Server text is ready to review.', 'பின்தள உரை மதிப்பாய்வுக்குத் தயாராக உள்ளது.'),
       );
     } catch (e) {
       if (mounted) {
         setState(
-          () => notice = 'Document is uploaded, but extraction failed: $e',
+          () => notice = uiText(context, 'Document is uploaded, but extraction failed: $e', 'ஆவணம் பதிவேற்றப்பட்டது. ஆனால் உரையைப் பிரித்தெடுக்க முடியவில்லை: $e'),
         );
       }
     } finally {
@@ -191,8 +191,8 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     try {
       final consent = await confirmAction(
         context,
-        'Transcribe recording?',
-        'Your recording will be sent to the project backend for voice processing.',
+        uiText(context, 'Transcribe recording?', 'ஒலிப்பதிவை உரையாக மாற்றவா?'),
+        uiText(context, 'Your recording will be sent to the project backend for voice processing.', 'குரல் செயலாக்கத்திற்காக உங்கள் ஒலிப்பதிவு திட்டத்தின் பின்தளத்திற்கு அனுப்பப்படும்.'),
       );
       if (!consent || !mounted ||
           authSession.generation != generation ||
@@ -224,7 +224,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       setState(
         () =>
             notice =
-                'Server transcript received. Review and edit it before sharing it with AI.',
+                uiText(context, 'Server transcript received. Review and edit it before sharing it with AI.', 'குரல் உரை பெறப்பட்டது. AI உடன் பகிர்வதற்கு முன் சரிபார்த்துத் திருத்தவும்.'),
       );
     } catch (e) {
       if (mounted) {
@@ -233,7 +233,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
               notice =
                   isExternalAiConsentError(e)
                       ? externalAiConsentMessage
-                      : 'Transcription failed: $e',
+                      : uiText(context, 'Transcription failed: $e', 'குரலை உரையாக மாற்ற முடியவில்லை: $e'),
         );
       }
     } finally {
@@ -242,13 +242,18 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   }
 
   Future<void> openAiReview(StudioController c) async {
+    if (busy) return;
+
     final d = c.draft;
+    final generation = authSession.generation;
+    final projectId = widget.projectId;
+    final revision = c.localRevision;
     if ([
       d.typedBrief ?? d.idea,
       d.voiceTranscript,
       ...d.sourceTexts.values,
     ].every((text) => text.trim().isEmpty)) {
-      setState(() => notice = 'Add source text before opening AI review.');
+      setState(() => notice = uiText(context, 'Add source text before opening AI review.', 'AI மதிப்பாய்வைத் திறப்பதற்கு முன் மூல உரையைச் சேர்க்கவும்.'));
       return;
     }
     setState(() => busy = true);
@@ -257,12 +262,19 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         ref.read(apiClientProvider),
         publishReviewSources: true,
       );
-      if (!mounted) return;
+
+      if (!mounted ||
+          authSession.generation != generation ||
+          widget.projectId != projectId ||
+          !identical(c.draft, d) ||
+          c.localRevision != revision) {
+        return;
+      }
       if (!saved) {
         setState(
           () =>
               notice =
-                  'Source review could not be opened. Check the draft save error.',
+                  uiText(context, 'Source review could not be opened. Check the draft save error.', 'மூல மதிப்பாய்வைத் திறக்க முடியவில்லை. வரைவு சேமிப்புப் பிழையைச் சரிபார்க்கவும்.'),
         );
         return;
       }
@@ -313,21 +325,44 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       setState(
         () =>
             notice =
-                'Browser speech recognition unavailable. Record audio and enter the transcript manually.',
+                uiText(context, 'Browser speech recognition unavailable. Record audio and enter the transcript manually.', 'உலாவியின் குரல் அறிதல் வசதி கிடைக்கவில்லை. ஒலியைப் பதிவு செய்து உரையைக் கைமுறையாக உள்ளிடவும்.'),
       );
       return;
     }
+    final originalDraft = c.draft;
+    final generation = authSession.generation;
+    final originalLanguage = language;
+
+    if (originalDraft.approved) return;
+
     final ok = await confirmAction(
       context,
-      'Use browser speech recognition?',
-      'Your browser may send microphone audio to its speech service. Continue only if you consent.',
+      uiText(context, 'Use browser speech recognition?', 'உலாவியின் குரல் அறிதல் சேவையைப் பயன்படுத்தவா?'),
+      uiText(context, 'Your browser may send microphone audio to its speech service. Continue only if you consent.', 'உங்கள் உலாவி ஒலிவாங்கியின் பதிவை அதன் குரல் சேவைக்கு அனுப்பலாம். நீங்கள் சம்மதித்தால் மட்டுமே தொடரவும்.'),
     );
-    if (!ok || !mounted) return;
+    if (!ok ||
+        !mounted ||
+        authSession.generation != generation ||
+        !identical(c.draft, originalDraft) ||
+        c.draft.approved ||
+        language != originalLanguage) {
+      return;
+    }
+
     setState(() => dictating = true);
     dictation.start(
       language,
       (text) {
         if (!mounted) return;
+
+        if (authSession.generation != generation ||
+            !identical(c.draft, originalDraft) ||
+            c.draft.approved ||
+            language != originalLanguage) {
+          dictation.cancel();
+          setState(() => dictating = false);
+          return;
+        }
         voice.text = '${voice.text} $text'.trim();
         c.change(() => c.draft.voiceTranscript = voice.text);
       },
@@ -350,7 +385,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         ].map((s) => s.trim()).where((s) => s.isNotEmpty).toSet();
     if (parts.isEmpty) {
       setState(
-        () => notice = 'Add your idea, transcript or document text first.',
+        () => notice = uiText(context, 'Add your idea, transcript or document text first.', 'முதலில் உங்கள் யோசனை, குரல் உரை அல்லது ஆவண உரையைச் சேர்க்கவும்.'),
       );
       return;
     }
@@ -358,7 +393,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       setState(
         () =>
             notice =
-                'Some documents have no extracted text. Add the text or remove those documents before continuing.',
+                uiText(context, 'Some documents have no extracted text. Add the text or remove those documents before continuing.', 'சில ஆவணங்களில் பிரித்தெடுக்கப்பட்ட உரை இல்லை. தொடர்வதற்கு முன் உரையைச் சேர்க்கவும் அல்லது அந்த ஆவணங்களை நீக்கவும்.'),
       );
       return;
     }
@@ -366,15 +401,19 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       setState(
         () =>
             notice =
-                'Review and enter a transcript for the recording before analysis.',
+                uiText(context, 'Review and enter a transcript for the recording before analysis.', 'பகுப்பாய்வுக்கு முன் ஒலிப்பதிவைச் சரிபார்த்து அதன் உரையை உள்ளிடவும்.'),
       );
       return;
     }
     final combined = parts
         .where((p) => !parts.any((other) => other != p && other.contains(p)))
         .join('\n\n');
+    final audiencePhase = uiText(context, 'Finding relevant audience suggestions', 'பொருத்தமான பயனர் குழுக்கள் கண்டறியப்படுகின்றன');
+    final screensPhase = uiText(context, 'Preparing suggested screens', 'பரிந்துரைக்கப்பட்ட திரைகள் தயாரிக்கப்படுகின்றன');
+    final savingPhase = uiText(context, 'Saving source context and suggestions', 'மூலத் தகவல்களும் பரிந்துரைகளும் சேமிக்கப்படுகின்றன');
+    final readyPhase = uiText(context, 'Project context ready', 'திட்டத் தகவல்கள் தயாராக உள்ளன');
     final progress = ValueNotifier<double>(0);
-    final phase = ValueNotifier<String>('Reading source text');
+    final phase = ValueNotifier<String>(uiText(context, 'Reading source text', 'மூல உரை வாசிக்கப்படுகிறது'));
     setState(() => busy = true);
     final dialog = showDialog<void>(
       context: context,
@@ -385,8 +424,8 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
             child: AlertDialog(
               title: Text(
                 isLocalDemo
-                    ? 'Preparing your project'
-                    : 'Preparing project inputs',
+                    ? uiText(context, 'Preparing your project', 'உங்கள் திட்டம் தயாரிக்கப்படுகிறது')
+                    : uiText(context, 'Preparing project inputs', 'திட்ட உள்ளீடுகள் தயாரிக்கப்படுகின்றன'),
               ),
               content: SizedBox(
                 width: 330,
@@ -427,10 +466,10 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                               Text(s, textAlign: TextAlign.center),
                     ),
                     const SizedBox(height: 9),
-                    const Text(
-                      'Local rules-based suggestions; AI analysis requires a configured provider.',
+                    Text(
+                      uiText(context, 'Local rules-based suggestions; AI analysis requires a configured provider.', 'உள்ளூர் விதிகளின் அடிப்படையிலான பரிந்துரைகள். AI பகுப்பாய்வுக்கு அமைக்கப்பட்ட சேவை தேவை.'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: muted, fontSize: 11),
+                      style: const TextStyle(color: muted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -446,15 +485,15 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         d.idea = combined;
       });
       progress.value = .25;
-      phase.value = 'Finding relevant audience suggestions';
+      phase.value = audiencePhase;
       await WidgetsBinding.instance.endOfFrame;
       final audience = audienceSuggestions(d);
       progress.value = .50;
-      phase.value = 'Preparing suggested screens';
+      phase.value = screensPhase;
       await WidgetsBinding.instance.endOfFrame;
       final screens = suggestScreensForDraft(d);
       progress.value = .75;
-      phase.value = 'Saving source context and suggestions';
+      phase.value = savingPhase;
       await WidgetsBinding.instance.endOfFrame;
       c.change(() {
         if (d.audiences.isEmpty && d.audience.trim().isEmpty) {
@@ -473,11 +512,11 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       saved = await c.save(ref.read(apiClientProvider));
       if (saved) {
         progress.value = 1;
-        phase.value = 'Project context ready';
+        phase.value = readyPhase;
         await WidgetsBinding.instance.endOfFrame;
       }
     } catch (e) {
-      if (mounted) setState(() => notice = 'Preparation failed: $e');
+      if (mounted) setState(() => notice = uiText(context, 'Preparation failed: $e', 'தயாரிப்பு தோல்வியடைந்தது: $e'));
     } finally {
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -490,7 +529,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     if (mounted && saved) {
       context.go('/projects/${widget.projectId}/studio/1');
     } else if (mounted) {
-      setState(() => notice = 'Unable to save project. Please retry.');
+      setState(() => notice = uiText(context, 'Unable to save project. Please retry.', 'திட்டத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சி செய்யவும்.'));
     }
   }
 
@@ -499,7 +538,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     final c = studioFor(widget.projectId);
     return StudioShell(
       projectId: widget.projectId,
-      title: 'Idea & sources',
+      title: uiText(context, 'Idea & sources', 'யோசனையும் மூலங்களும்'),
       child: AnimatedBuilder(
         animation: c,
         builder: (context, _) {
@@ -627,14 +666,14 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                         ),
                         onChanged: (v) => c.change(() => d.voiceTranscript = v),
                       ),
-                      const Text(
-                        'Audio is temporary. Dictation depends on browser and language support.',
-                        style: TextStyle(color: muted, fontSize: 11),
+                      Text(
+                        uiText(context, 'Audio is temporary. Dictation depends on browser and language support.', 'ஒலிப்பதிவு தற்காலிகமானது. குரல் உள்ளீடு உலாவி மற்றும் மொழி ஆதரவைப் பொறுத்தது.'),
+                        style: const TextStyle(color: muted, fontSize: 11),
                       ),
                     ],
                     if (mode == 'Documents') ...[
                       heading(
-                        'Documents',
+                        uiText(context, 'Documents', 'ஆவணங்கள்'),
                         subtitle: uiText(context, 'PDF, DOCX and TXT · 5 MB per file', 'PDF, DOCX மற்றும் TXT · கோப்புக்கு 5 MB'),
                       ),
                       const SizedBox(height: 10),
@@ -656,15 +695,33 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                             children: [
                               TextButton(
                                 onPressed: () async {
-                                  final value = await editText(
+                                  final generation = authSession.generation;
+                                  final originalText = d.sourceTexts[name];
+                                  final originalId = d.documentIds[name];
+
+                                  if (d.approved || !d.sourceNames.contains(name)) {
+                                    return;
+                                  }
+
+                                  final value = await _editIntakeDocument(
                                     context,
-                                    title: 'Review or add extracted text',
-                                    initial: d.sourceTexts[name] ?? '',
+                                    title: uiText(context, 'Review or add extracted text', 'பிரித்தெடுத்த உரையைப் பார் அல்லது சேர்'),
+                                    initial: originalText ?? '',
                                     lines: 10,
                                   );
-                                  if (value != null) {
-                                    c.change(() => d.sourceTexts[name] = value);
+
+                                  if (!mounted ||
+                                      value == null ||
+                                      authSession.generation != generation ||
+                                      !identical(c.draft, d) ||
+                                      d.approved ||
+                                      !d.sourceNames.contains(name) ||
+                                      d.documentIds[name] != originalId ||
+                                      d.sourceTexts[name] != originalText) {
+                                    return;
                                   }
+
+                                  c.change(() => d.sourceTexts[name] = value);
                                 },
                                 child: Text(uiText(context, 'View / edit text', 'உரையைப் பார் / திருத்து')),
                               ),
@@ -700,7 +757,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                       )) ...[
                         TextButton(
                           onPressed: busy ? null : () => parseDocument(c, name),
-                          child: Text('Retry server extraction: $name'),
+                          child: Text(uiText(context, 'Retry server extraction: $name', 'உரை பிரித்தெடுத்தலை மீண்டும் முயற்சி செய்: $name')),
                         ),
                         if (name.toLowerCase().endsWith('.pdf'))
                           TextButton(
@@ -709,7 +766,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                                     ? null
                                     : () =>
                                         parseDocument(c, name, useOcr: true),
-                            child: Text('Use external OCR: $name'),
+                            child: Text(uiText(context, 'Use external OCR: $name', 'வெளிப்புற OCR பயன்படுத்து: $name')),
                           ),
                       ],
                     if (busy) ...[
@@ -736,15 +793,15 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                       children: [
                         studioTag(
                           d.idea.trim().isEmpty
-                              ? 'No typed brief'
-                              : 'Typed brief',
+                              ? uiText(context, 'No typed brief', 'திட்டச் சுருக்கம் இல்லை')
+                              : uiText(context, 'Typed brief', 'திட்டச் சுருக்கம்'),
                         ),
                         studioTag(
                           d.voiceTranscript.isEmpty
-                              ? 'No transcript'
-                              : 'Transcript added',
+                              ? uiText(context, 'No transcript', 'குரல் உரை இல்லை')
+                              : uiText(context, 'Transcript added', 'குரல் உரை சேர்க்கப்பட்டது'),
                         ),
-                        studioTag('${d.sourceNames.length} documents'),
+                        studioTag(uiText(context, '${d.sourceNames.length} documents', '${d.sourceNames.length} ஆவணங்கள்')),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -783,4 +840,49 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       ),
     );
   }
+}
+
+Future<String?> _editIntakeDocument(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  int lines = 10,
+}) {
+  var editedText = initial;
+
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: 430,
+        child: TextFormField(
+          initialValue: initial,
+          autofocus: true,
+          maxLines: lines,
+          onChanged: (value) => editedText = value,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(
+            uiText(dialogContext, 'Cancel', 'ரத்து செய்'),
+          ),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = editedText.trim();
+
+            if (value.isNotEmpty) {
+              Navigator.pop(dialogContext, value);
+            }
+          },
+          child: Text(
+            uiText(dialogContext, 'Save', 'சேமி'),
+          ),
+        ),
+      ],
+    ),
+  );
 }
