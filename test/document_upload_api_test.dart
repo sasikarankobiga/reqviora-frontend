@@ -107,7 +107,7 @@ void main() {
       return http.Response(jsonEncode({
         'transcriptId': id,
         'editableText': 'வணக்கம்',
-      }), 200);
+      }), 200, headers: {'content-type': 'application/json; charset=utf-8'});
     }));
     addTearDown(api.dispose);
     final repo = StudioInputRepository(api);
