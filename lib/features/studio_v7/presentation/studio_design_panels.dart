@@ -4,8 +4,8 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
   Widget _layers(StudioController c) {
     final screen = active;
     return studioCard(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[const Icon(Icons.layers_outlined,color:violet,size:18),const SizedBox(width:8),const Expanded(child:Text('Layers',style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),
-        IconButton(tooltip:'Add component',onPressed:screen==null?null:()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
+      Row(children:[const Icon(Icons.layers_outlined,color:violet,size:18),const SizedBox(width:8),Expanded(child:Text(uiText(context, 'Layers', 'அடுக்குகள்'),style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),
+        IconButton(tooltip:'Add component',onPressed:screen==null || c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
       const Divider(height:12,color:border),
       if(screen==null)const Text('Select a screen first.',style:TextStyle(color:muted,fontSize:12)) else ...[
         DropdownButtonFormField<String>(isExpanded:true,initialValue:screen.id,
@@ -14,10 +14,15 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         const SizedBox(height:13),
         Text('${screen.elements.length} ELEMENTS · DRAG TO REORDER',style:const TextStyle(color:muted,fontSize:10,letterSpacing:.7,fontWeight:FontWeight.w700)),
         const SizedBox(height:7),
-        ReorderableListView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
+        ReorderableListView.builder(buildDefaultDragHandles:false,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
           onReorderItem:(oldIndex,newIndex) {
+            if (c.draft.approved || c.saving || !c.draft.screens.contains(screen)) return;
+            if (oldIndex < 0 || oldIndex >= screen.elements.length ||
+                newIndex < 0 || newIndex >= screen.elements.length) {
+              return;
+            }
             final element=screen.elements[oldIndex];
-            if(propertiesOf(screen,element)['locked']==true)return;
+            if(screen.properties[element]?['locked']==true)return;
             edit(() {final moved=screen.elements.removeAt(oldIndex);screen.elements.insert(newIndex,moved);});
           },itemBuilder:(context,index){
             final name=screen.elements[index];
@@ -28,14 +33,14 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
               decoration:BoxDecoration(color:selectedElement==name?const Color(0xFFF2F0FD):Colors.white,
                 borderRadius:BorderRadius.circular(9),border:Border.all(color:selectedElement==name?violet:border)),
               child:Row(children:[
-                ReorderableDragStartListener(index:index,child:Padding(padding:const EdgeInsets.all(7),child:Icon(Icons.drag_indicator_rounded,size:17,color:locked?border:muted))),
+                ReorderableDragStartListener(enabled:!locked && !c.draft.approved && !c.saving,index:index,child:Padding(padding:const EdgeInsets.all(7),child:Icon(Icons.drag_indicator_rounded,size:17,color:locked?border:muted))),
                 Expanded(child:InkWell(onTap:(){_refresh(()=>selectedElement=name);openComponentEditor();},child:Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:hidden?muted:ink))))),
-                IconButton(iconSize:16,tooltip:hidden?'Show':'Hide',onPressed:()=>edit(()=>propertiesOf(screen,name)['hidden']=!hidden),icon:Icon(hidden?Icons.visibility_off_outlined:Icons.visibility_outlined,color:muted)),
-                IconButton(iconSize:16,tooltip:locked?'Unlock':'Lock',onPressed:()=>edit(()=>propertiesOf(screen,name)['locked']=!locked),icon:Icon(locked?Icons.lock_outline:Icons.lock_open_outlined,color:muted)),
+                IconButton(iconSize:16,tooltip:hidden?'Show':'Hide',onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['hidden']=!hidden),icon:Icon(hidden?Icons.visibility_off_outlined:Icons.visibility_outlined,color:muted)),
+                IconButton(iconSize:16,tooltip:locked?'Unlock':'Lock',onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['locked']=!locked),icon:Icon(locked?Icons.lock_outline:Icons.lock_open_outlined,color:muted)),
               ]));
           }),
-        const SizedBox(height:7),OutlinedButton.icon(onPressed:()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
+        const SizedBox(height:7),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
       ],
     ]));
   }
@@ -49,21 +54,58 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         heading('Properties',subtitle:'Select a layer or tap a component on the canvas.'),
         const SizedBox(height:12),studioTag('${screen.name} · ${screen.elements.length} layers'),
         const SizedBox(height:15),const Text('Select an element to change style, layout, visibility or click behavior.',style:TextStyle(fontSize:12,color:muted,height:1.5)),
-        const SizedBox(height:16),OutlinedButton.icon(onPressed:()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
+        const SizedBox(height:16),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
       ]));
     }
     final properties=screen.properties[name] ?? <String,dynamic>{};
-    final locked=properties['locked']==true;
-    final align=(properties['alignment']??'left').toString();
-    final width=((properties['width'] as num?)?.toDouble()??100).clamp(40,100).toDouble();
-    final opacity=((properties['opacity'] as num?)?.toDouble()??100).clamp(25,100).toDouble();
-    final spacing=((properties['spacing'] as num?)?.toDouble()??0).clamp(0,24).toDouble();
-    final pack=(properties['style'] as String?)??c.draft.overrides[name]??c.draft.componentPack;
+    final locked=properties['locked']==true || c.draft.approved || c.saving;
+    final rawAlign = properties['alignment']?.toString();
+    final align = const ['left', 'center', 'right'].contains(rawAlign)
+        ? rawAlign!
+        : 'left';
+
+    double safeNumber(String key, double fallback, double min, double max) {
+      final raw = properties[key];
+      final value = raw is num
+          ? raw.toDouble()
+          : double.tryParse(raw?.toString() ?? '');
+      return (value != null && value.isFinite ? value : fallback)
+          .clamp(min, max)
+          .toDouble();
+    }
+
+    final width = safeNumber('width', 100, 40, 100);
+    final opacity = safeNumber('opacity', 100, 25, 100);
+    final spacing = safeNumber('spacing', 0, 0, 24);
+
+    final rawPack = properties['style']?.toString()
+        ?? c.draft.overrides[name]
+        ?? c.draft.componentPack;
+
+    final pack = packNames.contains(rawPack)
+        ? rawPack
+        : packNames.first;
     return studioCard(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[const Icon(Icons.tune_rounded,color:violet,size:18),const SizedBox(width:7),const Expanded(child:Text('Properties',style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),if(locked)const Icon(Icons.lock_outline,size:17,color:muted)]),
+      Row(children:[const Icon(Icons.tune_rounded,color:violet,size:18),const SizedBox(width:7),Expanded(child:Text(uiText(context, 'Properties', 'பண்புகள்'),style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),if(locked)const Icon(Icons.lock_outline,size:17,color:muted)]),
       const SizedBox(height:4),Text(name,style:const TextStyle(color:muted,fontSize:12)),const Divider(height:23,color:border),
-      const Text('Alignment',style:TextStyle(color:muted,fontSize:11)),const SizedBox(height:7),
-      SegmentedButton<String>(segments:const [ButtonSegment(value:'left',icon:Icon(Icons.format_align_left,size:17)),ButtonSegment(value:'center',icon:Icon(Icons.format_align_center,size:17)),ButtonSegment(value:'right',icon:Icon(Icons.format_align_right,size:17))],
+      Text(uiText(context, 'Alignment', 'சீரமைப்பு'),style:TextStyle(color:muted,fontSize:11)),const SizedBox(height:7),
+      SegmentedButton<String>(segments:[
+        ButtonSegment(
+          value:'left',
+          icon:const Icon(Icons.format_align_left,size:17),
+          tooltip:uiText(context,'Align left','இடப்புறச் சீரமைப்பு'),
+        ),
+        ButtonSegment(
+          value:'center',
+          icon:const Icon(Icons.format_align_center,size:17),
+          tooltip:uiText(context,'Align center','மையச் சீரமைப்பு'),
+        ),
+        ButtonSegment(
+          value:'right',
+          icon:const Icon(Icons.format_align_right,size:17),
+          tooltip:uiText(context,'Align right','வலப்புறச் சீரமைப்பு'),
+        ),
+      ],
         selected:{align},onSelectionChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['alignment']=v.first)),
       const SizedBox(height:14),Text('Width · ${width.round()}%',style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
       Slider(value:width,min:40,max:100,divisions:12,onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['width']=c.draft.snapToGrid?(v/5).round()*5:v)),
@@ -72,29 +114,29 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
       Text('Opacity · ${opacity.round()}%',style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
       Slider(value:opacity,min:25,max:100,divisions:15,onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['opacity']=v)),
       if(name.toLowerCase().contains('image') || (properties['kind']??'').toString().toLowerCase()=='image') ...[
-        const Divider(height:23,color:border),const Text('Image source',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
+        const Divider(height:23,color:border),Text(uiText(context, 'Image source', 'பட மூலம்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
         const SizedBox(height:7),DropdownButtonFormField<int>(key:ValueKey('asset-$name-${c.draft.assets.length}'),
-          initialValue:c.draft.assets.isEmpty?null:((properties['assetIndex'] as num?)?.toInt()??0).clamp(0,c.draft.assets.length-1).toInt(),
+          initialValue:c.draft.assets.isEmpty?null:safeNumber('assetIndex',0,0,(c.draft.assets.length-1).toDouble()).toInt(),
           decoration:const InputDecoration(labelText:'Choose uploaded image'),
           items:[for(var i=0;i<c.draft.assets.length;i++) DropdownMenuItem(value:i,child:Text(c.draft.assets[i]['name']??'Asset ${i+1}'))],
-          onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
-        if(c.draft.assets.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Add images in Step 3 · Theme & Brand.',style:TextStyle(color:muted,fontSize:11))),
+          onChanged:locked || c.draft.assets.isEmpty ? null : (v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
+        if(c.draft.assets.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Add images in the Brand Assets step · Theme & Brand.',style:TextStyle(color:muted,fontSize:11))),
         const SizedBox(height:9),
       ],
-      const Divider(height:23,color:border),const Text('Content label',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
+      const Divider(height:23,color:border),Text(uiText(context, 'Content label', 'உள்ளடக்கப் பெயர்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),TextFormField(key:ValueKey('label-${screen.id}-$name'),
         initialValue:(properties['label']??name).toString(),maxLines:1,
         enabled:!locked,decoration:const InputDecoration(hintText:'Displayed text'),
         onChanged:(value)=>edit(()=>propertiesOf(screen,name)['label']=value)),
-      const SizedBox(height:12),const Text('Component style',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:8),
+      const SizedBox(height:12),Text(uiText(context, 'Component style', 'கூறு வடிவம்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:8),
       DropdownButtonFormField<String>(key:ValueKey('style-$name-$pack'),initialValue:pack,isExpanded:true,
         decoration:const InputDecoration(labelText:'Style pack'),items:[for(final p in packNames)DropdownMenuItem(value:p,child:Text(p))],
         onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['style']=v??pack)),
-      const SizedBox(height:12),OutlinedButton.icon(onPressed:locked?null:()=>renameElement(screen,name),icon:const Icon(Icons.edit_outlined,size:17),label:const Text('Rename layer')),
+      const SizedBox(height:12),OutlinedButton.icon(onPressed:locked?null:()=>renameElement(screen,name),icon:const Icon(Icons.edit_outlined,size:17),label:Text(uiText(context, 'Rename layer', 'அடுக்கின் பெயரை மாற்று'))),
       const SizedBox(height:7),OutlinedButton.icon(onPressed:locked?null:()=>editNavigation(screen,name),icon:const Icon(Icons.route_outlined,size:17),label:const Text('Tap action / route')),
       const SizedBox(height:7),Wrap(spacing:7,runSpacing:7,children:[
-        OutlinedButton.icon(onPressed:locked?null:()=>duplicateElement(screen,name),icon:const Icon(Icons.copy_outlined,size:16),label:const Text('Duplicate')),
-        OutlinedButton.icon(onPressed:locked?null:()=>removeElement(screen,name),icon:const Icon(Icons.delete_outline,size:16),label:const Text('Delete')),
+        OutlinedButton.icon(onPressed:locked?null:()=>duplicateElement(screen,name),icon:const Icon(Icons.copy_outlined,size:16),label:Text(uiText(context, 'Duplicate', 'நகலெடு'))),
+        OutlinedButton.icon(onPressed:locked?null:()=>removeElement(screen,name),icon:const Icon(Icons.delete_outline,size:16),label:Text(uiText(context, 'Delete', 'நீக்கு'))),
       ]),
       const Divider(height:23,color:border),
       Text('Navigation · ${c.draft.rules.where((r)=>r.screenId==screen.id).length} actions',style:const TextStyle(fontWeight:FontWeight.w800,color:ink,fontSize:12)),
