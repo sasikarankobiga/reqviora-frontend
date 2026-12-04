@@ -49,6 +49,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                     disabled ||
                             cancelling ||
                             _completedJobId != null ||
+                            _unresolvedSubmission ||
                             (!consent && jobId == null)
                         ? null
                         : _submit,
@@ -74,14 +75,11 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                           : _cancel,
                   child: const Text('Cancel job'),
                 ),
-              if (requestKey != null && jobId == null && !busy)
-                TextButton(
-                  onPressed:
-                      () => _update(() {
-                        requestKey = null;
-                        requestContext = null;
-                      }),
-                  child: const Text('Discard pending request'),
+              if (_unresolvedSubmission)
+                const Text(
+                  'Previous submission status is unknown. '
+                  'A new AI request is blocked to avoid duplication. '
+                  'Contact the project administrator for recovery.',
                 ),
             ],
           ),
