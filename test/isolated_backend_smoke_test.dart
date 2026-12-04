@@ -154,6 +154,17 @@ void main() {
     final revisionId = (approved['revisionId'] ?? approved['id']) as String;
     final locked = await api.get('$projectPath/drafts/current') as Map;
     expect(locked['approvedRevisionId'], revisionId);
+    await expectLater(
+      api.put('$projectPath/drafts/current', {
+        'draft': {'forbiddenAfterApproval': true},
+        'expectedConcurrencyToken': locked['concurrencyToken'],
+      }),
+      throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 409)),
+    );
+    final unchanged = await api.get('$projectPath/drafts/current') as Map;
+    expect(unchanged['approvedRevisionId'], revisionId);
+    expect(unchanged['concurrencyToken'], locked['concurrencyToken']);
+    expect(unchanged['draft'], locked['draft']);
     final metadata = await approvals.createExport(project.id, revisionId);
     final exportId = (metadata['exportId'] ?? metadata['id']) as String;
     final bytes = await approvals.downloadExport(project.id, exportId);
