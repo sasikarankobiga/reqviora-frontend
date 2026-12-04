@@ -360,9 +360,8 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
       busy = true;
       error = null;
       message = null;
-      reviewed = false;
-      transcriptId = null;
-      transcript.clear();
+      // Keep the existing reviewed transcript until a replacement succeeds.
+      // The busy state prevents editing or saving while the request is active.
     });
 
     try {
@@ -392,6 +391,7 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
       setState(() {
         transcriptId = id;
         transcript.text = text;
+        reviewed = false;
         message = 'Transcript received. Review and edit before saving.';
       });
     } catch (failure) {

@@ -125,6 +125,25 @@ void main() {
     expect(paths, ['generate', 'regenerate', 'retrieve', 'import-preview']);
   });
 
+  test('Stitch tool failure warns against blind generation retry', () {
+    final message = studioAiError(
+      const ApiException(502, 'STITCH_TOOL_FAILED (HTTP 502)'),
+    );
+    expect(message, contains('Check the saved design reference'));
+    expect(message, contains('no new result was applied'));
+    expect(studioAiError(const ApiException(429, 'quota')),
+        contains('rate limit'));
+  });
+
+  test('Unavailable Stitch asset preserves reference recovery guidance', () {
+    final message = studioAiError(
+      const ApiException(502, 'STITCH_ASSET_UNAVAILABLE (HTTP 502)'),
+    );
+    expect(message, contains('Keep the saved design reference'));
+    expect(message, contains('retry its preview'));
+    expect(message, contains('No editable screen was imported'));
+  });
+
   test('Provider quota errors are not represented as successful results', () async {
     final client = api((request) async => response({'code': 'STITCH_HTTP_429'}, 429));
     await expectLater(

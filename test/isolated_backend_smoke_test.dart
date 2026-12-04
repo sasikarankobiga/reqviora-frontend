@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_blueprint_repository.dart';
 import 'package:reqviora_frontend/features/billing/data/project_quota_repository.dart';
@@ -154,7 +156,31 @@ void main() {
     expect(locked['approvedRevisionId'], revisionId);
     final metadata = await approvals.createExport(project.id, revisionId);
     final exportId = (metadata['exportId'] ?? metadata['id']) as String;
-    expect(await approvals.downloadExport(project.id, exportId), isNotEmpty);
+    final bytes = await approvals.downloadExport(project.id, exportId);
+    expect(bytes, isNotEmpty);
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    final manifestFile = archive.files.singleWhere(
+      (file) => file.name == 'manifest.json',
+    );
+    final manifest = jsonDecode(utf8.decode(manifestFile.content)) as Map;
+    expect(manifest['format'], 'reqviora.second-brain-manifest');
+    expect(manifest['projectId'], project.id);
+    expect(manifest['revisionId'], revisionId);
+    expect(manifest['approvalStatus'], 'approved');
+    final entries = manifest['files'] as List;
+    expect(entries.length, manifest['referenceCount']);
+    expect(archive.files.length, entries.length + 1);
+    for (final entry in entries.cast<Map>()) {
+      final file = archive.files.singleWhere(
+        (file) => file.name == entry['path'],
+      );
+      expect(file.size, entry['sizeBytes']);
+      expect(sha256.convert(file.content).toString(),
+          (entry['sha256'] as String).toLowerCase());
+    }
+    final repeated = await approvals.createExport(project.id, revisionId);
+    expect(repeated['exportId'] ?? repeated['id'], exportId);
+    expect(await approvals.downloadExport(project.id, exportId), bytes);
     await auth.logout();
     expect(authSession.authenticated, isFalse);
     await expectLater(

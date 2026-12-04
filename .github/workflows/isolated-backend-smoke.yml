@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: a27613b014c488d74bf431ecabeb9b1f3fcc0cae
+          ref: 229b46ee98323b759560231e1c374d1f88f18ba3
           path: .backend
           persist-credentials: false
       - uses: actions/setup-dotnet@v6

@@ -233,6 +233,12 @@ List<Map<String, String>> parseStudioBuilderSuggestions(String json) {
 String studioAiError(Object error) {
   if (isExternalAiConsentError(error)) return externalAiConsentMessage;
   if (error is ApiException) {
+    if (error.message.startsWith('STITCH_ASSET_UNAVAILABLE (HTTP ')) {
+      return 'Stitch design assets are unavailable. Keep the saved design reference and retry its preview when the provider is ready. No editable screen was imported.';
+    }
+    if (error.message.startsWith('STITCH_TOOL_FAILED (HTTP ')) {
+      return 'Stitch could not complete the provider operation. Check the saved design reference before retrying; no new result was applied.';
+    }
     return switch (error.statusCode) {
       0 || 504 => 'Request timed out or disconnected. Check status before retrying.',
       401 => 'Your session expired. Sign in again.',
