@@ -104,7 +104,10 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage> {
         }
         c.change(() {
           for (final screen in d.screens.where((s) => !s.generated)) {
-            seedStudioLayout(screen);
+            seedStudioLayout(
+              screen,
+              preserveExisting: screen.properties.isNotEmpty,
+            );
           }
         });
         setState(() => substep = 2);

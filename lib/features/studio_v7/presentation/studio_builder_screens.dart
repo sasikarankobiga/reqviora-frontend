@@ -51,15 +51,22 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
               for (final f in suggested)
                 FilterChip(
                   label: Text(f),
-                  selected: s.features.contains(f),
+                  selected: _duplicateFeature(s, f),
                   onSelected:
                       !_canEdit(c)
                           ? null
                           : (chosen) => update(c, () {
                             if (chosen) {
-                              if (!s.features.contains(f)) s.features.add(f);
+                              if (!_duplicateFeature(s, f)) s.features.add(f);
                             } else {
-                              s.features.remove(f);
+                              for (final feature in List<String>.of(
+                                s.features,
+                              )) {
+                                if (feature.trim().toLowerCase() ==
+                                    f.trim().toLowerCase()) {
+                                  _removeFeatureReferences(d, s, feature);
+                                }
+                              }
                             }
                             s.generated = false;
                           }),
@@ -111,7 +118,12 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
                       label: f,
                       onRemove:
                           () => update(c, () {
-                            s.features.remove(f);
+                            for (final feature in List<String>.of(s.features)) {
+                              if (feature.trim().toLowerCase() ==
+                                  f.trim().toLowerCase()) {
+                                _removeFeatureReferences(d, s, feature);
+                              }
+                            }
                             s.generated = false;
                           }),
                       onEdit: () async {
@@ -121,14 +133,13 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
                           initial: f,
                         );
                         if (v != null) {
-                          if (_duplicateFeature(s, v, except: f)) {
+                          if (_duplicateFeature(s, v, except: f) ||
+                              _featureReferenceCollision(s, f, v)) {
                             message('A feature with this name already exists.');
                             return;
                           }
                           update(c, () {
-                            final i = s.features.indexOf(f);
-                            if (i >= 0) s.features[i] = v;
-                            s.generated = false;
+                            _renameFeatureReferences(d, s, f, v);
                           });
                         }
                       },

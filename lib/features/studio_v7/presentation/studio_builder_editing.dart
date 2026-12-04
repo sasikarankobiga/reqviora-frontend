@@ -95,10 +95,72 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
     );
 
     draft.framePositions.removeWhere((id, value) => removed.contains(id));
+    draft.screenStates.removeWhere((id, value) => removed.contains(id));
 
     if (removed.contains(draft.selectedScreenId)) {
       draft.selectedScreenId =
           draft.screens.isEmpty ? '' : draft.screens.first.id;
     }
+  }
+
+  void _removeFeatureReferences(
+    StudioDraft draft,
+    StudioScreen screen,
+    String feature,
+  ) {
+    screen.features.remove(feature);
+    screen.elements.removeWhere((element) => element == feature);
+    screen.properties.remove(feature);
+
+    draft.rules.removeWhere(
+      (rule) => rule.screenId == screen.id && rule.source == feature,
+    );
+
+    screen.generated = false;
+  }
+
+  bool _featureReferenceCollision(
+    StudioScreen screen,
+    String oldName,
+    String newName,
+  ) {
+    if (oldName == newName) return false;
+
+    return screen.elements.contains(newName) ||
+        screen.properties.containsKey(newName);
+  }
+
+  void _renameFeatureReferences(
+    StudioDraft draft,
+    StudioScreen screen,
+    String oldName,
+    String newName,
+  ) {
+    if (oldName == newName) return;
+
+    final index = screen.features.indexOf(oldName);
+    if (index < 0) return;
+
+    screen.features[index] = newName;
+
+    for (var i = 0; i < screen.elements.length; i++) {
+      if (screen.elements[i] == oldName) {
+        screen.elements[i] = newName;
+      }
+    }
+
+    final properties = screen.properties.remove(oldName);
+
+    if (properties != null) {
+      screen.properties[newName] = properties;
+    }
+
+    for (final rule in draft.rules) {
+      if (rule.screenId == screen.id && rule.source == oldName) {
+        rule.source = newName;
+      }
+    }
+
+    screen.generated = false;
   }
 }

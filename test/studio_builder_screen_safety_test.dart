@@ -11,6 +11,7 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/projects/application/projects_providers.dart';
 import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_builder.dart';
+import 'package:reqviora_frontend/features/studio_v7/presentation/studio_ui.dart';
 import 'package:reqviora_frontend/l10n/app_localizations.dart';
 
 void main() {
@@ -25,6 +26,9 @@ void main() {
     'approved',
     'duplicate-feature',
     'stale-revision',
+    'rename-feature-reference',
+    'remove-feature-reference',
+    'feature-reference-collision',
   ]) {
     testWidgets('Builder screen safety: $scenario', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -61,6 +65,8 @@ void main() {
 
       draft.selectedScreenId = 'screen-1';
       draft.framePositions['screen-1'] = [40.0, 40.0];
+      draft.screenStates['screen-1'] = 'Loading';
+      draft.screenStates['screen-2'] = 'Success';
 
       draft.rules.add(
         StudioRule(
@@ -69,6 +75,24 @@ void main() {
           target: 'screen-2',
         ),
       );
+
+      if (scenario.endsWith('-reference') ||
+          scenario == 'feature-reference-collision') {
+        final screen = draft.screens.first;
+        screen.generated = true;
+        screen.elements = ['Search books', 'Custom card'];
+        screen.properties = {
+          'Search books': {'kind': 'Search', 'width': 80},
+          'Custom card': {'kind': 'Card', 'width': 90},
+        };
+        draft.rules.add(
+          StudioRule(
+            screenId: 'screen-2',
+            source: 'Read book',
+            target: 'screen-1',
+          ),
+        );
+      }
 
       final api = ApiClient(
         MockClient((request) async {
@@ -171,6 +195,43 @@ void main() {
           find.text('A feature with this name already exists.'),
           findsOneWidget,
         );
+      } else if (scenario.endsWith('-reference') ||
+          scenario == 'feature-reference-collision') {
+        await tapVisible(find.text('Continue: features'));
+
+        final chip = find.byWidgetPredicate(
+          (widget) => widget is EditableChip && widget.label == 'Search books',
+        );
+        expect(chip, findsOneWidget);
+        final screen = current.screens.first;
+
+        if (scenario == 'remove-feature-reference') {
+          await tapVisible(
+            find.descendant(of: chip, matching: find.byTooltip('Remove')),
+          );
+          expect(screen.features, isEmpty);
+          expect(screen.elements, ['Custom card']);
+          expect(screen.properties.containsKey('Search books'), isFalse);
+          expect(current.rules.length, 1);
+        } else {
+          await tapVisible(
+            find.descendant(of: chip, matching: find.byTooltip('Rename')),
+          );
+          final collision = scenario == 'feature-reference-collision';
+          await submitDialog(collision ? 'Custom card' : 'Find books');
+          final label = collision ? 'Search books' : 'Find books';
+          expect(screen.features, [label]);
+          expect(screen.elements, [label, 'Custom card']);
+          expect(screen.properties[label], {'kind': 'Search', 'width': 80});
+          expect(current.rules.length, 2);
+          expect(current.rules.first.source, label);
+          expect(current.rules.first.target, 'screen-2');
+        }
+
+        expect(screen.properties['Custom card'], {'kind': 'Card', 'width': 90});
+        expect(current.screens.last.features, ['Read book']);
+        expect(current.rules.last.screenId, 'screen-2');
+        expect(current.rules.last.source, 'Read book');
       } else if (scenario == 'rename-screen') {
         await tapVisible(find.byTooltip('Rename').first);
 
@@ -192,6 +253,8 @@ void main() {
         expect(current.framePositions.containsKey('screen-1'), isFalse);
 
         expect(current.selectedScreenId, 'screen-2');
+        expect(current.screenStates.containsKey('screen-1'), isFalse);
+        expect(current.screenStates['screen-2'], 'Success');
       } else {
         await tapVisible(find.text('Add screen'));
 

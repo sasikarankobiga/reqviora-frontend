@@ -27,9 +27,17 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
                   for (final name in recommended)
                     FilterChip(
                       label: Text(name),
-                      selected: d.screens.any((s) => s.name == name),
+                      selected: d.screens.any(
+                        (s) =>
+                            s.name.trim().toLowerCase() ==
+                            name.trim().toLowerCase(),
+                      ),
                       avatar: Icon(
-                        d.screens.any((s) => s.name == name)
+                        d.screens.any(
+                              (s) =>
+                                  s.name.trim().toLowerCase() ==
+                                  name.trim().toLowerCase(),
+                            )
                             ? Icons.check_circle
                             : Icons.add_circle_outline,
                         size: 17,
@@ -49,7 +57,11 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
                                 } else {
                                   final removed =
                                       d.screens
-                                          .where((s) => s.name == name)
+                                          .where(
+                                            (s) =>
+                                                s.name.trim().toLowerCase() ==
+                                                name.trim().toLowerCase(),
+                                          )
                                           .map((e) => e.id)
                                           .toSet();
                                   _removeScreens(d, removed);

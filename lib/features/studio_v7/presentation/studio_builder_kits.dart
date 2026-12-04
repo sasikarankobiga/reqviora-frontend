@@ -20,6 +20,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
     }
     if (!mounted ||
         widget.projectId != projectId ||
+        !_canEdit(c) ||
         !identical(c.draft, d) ||
         c.localRevision != revision ||
         d.approved ||
@@ -38,6 +39,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
       d.screens.clear();
       d.rules.clear();
       d.framePositions.clear();
+      d.screenStates.clear();
       d.selectedScreenId = '';
       d.screenSuggestionsShown = true;
       for (final name in all.take(count)) {
@@ -101,6 +103,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
                           Navigator.pop(ctx);
                           if (!mounted ||
                               widget.projectId != projectId ||
+                              !_canEdit(c) ||
                               !identical(c.draft, originalDraft) ||
                               c.localRevision != revision ||
                               c.draft.approved ||
