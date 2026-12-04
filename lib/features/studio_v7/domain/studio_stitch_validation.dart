@@ -25,6 +25,15 @@ StudioScreen validateImportedStitchScreen(dynamic raw, String expectedId) {
     throw const FormatException('Invalid imported component list.');
   }
 
+  final featureNames = <String>{};
+
+  for (final feature in features.cast<String>()) {
+    if (feature.trim().isEmpty ||
+        !featureNames.add(feature.trim().toLowerCase())) {
+      throw const FormatException('Invalid or duplicate imported feature.');
+    }
+  }
+
   if (properties.keys.any((key) => !elements.contains(key))) {
     throw const FormatException('Unexpected imported component property.');
   }
