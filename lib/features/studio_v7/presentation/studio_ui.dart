@@ -16,23 +16,62 @@ Widget studioCard({required Widget child, EdgeInsetsGeometry? padding, Color? co
   child: child,
 );
 
-Widget heading(String title, {String? subtitle, Widget? trailing}) => Row(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: ink)),
-      if (subtitle != null) ...[const SizedBox(height: 5), Text(subtitle, style: const TextStyle(color: muted, fontSize: 13))],
-    ])),
-    if (trailing != null) trailing,
-  ],
-);
+Widget heading(String title, {String? subtitle, Widget? trailing}) =>
+    LayoutBuilder(builder: (context, constraints) {
+      final description = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            color: ink,
+          )),
+          if (subtitle != null) ...[
+            const SizedBox(height: 5),
+            Text(subtitle, style: const TextStyle(
+              color: muted, fontSize: 13,
+            )),
+          ],
+        ],
+      );
+
+      if (trailing == null) return description;
+
+      if (constraints.maxWidth < 440) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            description,
+            const SizedBox(height: 8),
+            trailing,
+          ],
+        );
+      }
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: description),
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      );
+    });
 
 Widget studioTag(String label, {Color? tint, IconData? icon}) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
   decoration: BoxDecoration(color: (tint ?? violet).withValues(alpha: .09), borderRadius: BorderRadius.circular(8)),
   child: Row(mainAxisSize: MainAxisSize.min, children: [
     if (icon != null) ...[Icon(icon, color: tint ?? violet, size: 14), const SizedBox(width: 5)],
-    Text(label, style: TextStyle(fontSize: 11, color: tint ?? violet, fontWeight: FontWeight.w700)),
+    Flexible(child: Text(
+      label,
+      softWrap: true,
+      style: TextStyle(
+        fontSize: 11,
+        color: tint ?? violet,
+        fontWeight: FontWeight.w700,
+      ),
+    )),
   ]),
 );
 
@@ -58,12 +97,13 @@ Future<bool> confirmAction(BuildContext context, String title, String message) a
 ) ?? false;
 
 class PreviewPhone extends StatelessWidget {
-  const PreviewPhone({super.key, required this.draft, this.screen, this.wide = false, this.onElementTap, this.selectedElement, this.device,this.state,this.hiddenElements=const <String>{},this.disabledElements=const <String>{},this.elementKeys=const <String,GlobalKey>{}});
+  const PreviewPhone({super.key, required this.draft, this.screen, this.wide = false, this.onElementTap, this.selectedElement, this.device,this.state,this.onNavigate,this.hiddenElements=const <String>{},this.disabledElements=const <String>{},this.elementKeys=const <String,GlobalKey>{}});
   final StudioDraft draft;
   final StudioScreen? screen;
   final bool wide;
   final String? device;
   final void Function(String)? onElementTap;
+  final void Function(String)? onNavigate;
   final String? selectedElement;
   final String? state;
   final Set<String> hiddenElements,disabledElements;
@@ -77,6 +117,19 @@ class PreviewPhone extends StatelessWidget {
     final current = screen ?? (draft.screens.isEmpty ? StudioScreen(id: 'placeholder', name: draft.name) : draft.screens.first);
     final elements = current.generated ? current.elements : _previewElements(current);
     final compact = !wide;
+    final placement = draft.navigationPlacement == 'Auto' ? (wide ? 'None' : 'Legacy') : draft.navigationPlacement;
+    Widget navigation({bool vertical = false}) {
+      final items = draft.screens.take(4).toList();
+      if (items.isEmpty) return const SizedBox.shrink();
+      Widget entry(StudioScreen item) => InkWell(
+        onTap: onNavigate == null ? null : () => onNavigate!(item.id),
+        child: Padding(padding: const EdgeInsets.all(6), child: Text(item.name, maxLines: 1,
+          overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: item.id == current.id ? primary : fg))),
+      );
+      return Container(key: ValueKey('project-navigation-$placement'), color: Color(draft.surfaceColor ?? (draft.dark ? 0xFF1F2842 : 0xFFFFFFFF)),
+        child: vertical ? SizedBox(width: compact ? 68 : 98, child: SingleChildScrollView(child: Column(children: [for (final item in items) entry(item)])))
+          : Row(children: [for (final item in items) Expanded(child: entry(item))]));
+    }
     final renderDevice = device ?? draft.target;
     final family = switch(draft.font){
       'Serif' => 'Georgia', 'Monospace' => 'Courier New',
@@ -87,8 +140,8 @@ class PreviewPhone extends StatelessWidget {
       child:DefaultTextStyle.merge(
       style: TextStyle(fontFamily:family,height:draft.lineSpacing),
       child:Container(
-      width: wide ? (renderDevice == 'Desktop' ? 560 : 488) : 258,
-      height: wide ? (renderDevice=='Desktop'?330:285) : 515,
+      width: wide ? (renderDevice == 'Tablet' ? 420 : renderDevice == 'Desktop' ? 560 : 488) : 258,
+      height: wide ? (renderDevice == 'Tablet' ? 560 : renderDevice=='Desktop'?330:285) : 515,
       decoration: BoxDecoration(color: const Color(0xFF161A2C), borderRadius: BorderRadius.circular(wide ? 20 : 34), boxShadow: const [BoxShadow(color: Color(0x1E1A2342), blurRadius: 22, offset: Offset(0, 12))]),
       padding: EdgeInsets.all(wide ? 6 : 8),
       child: ClipRRect(
@@ -99,7 +152,10 @@ class PreviewPhone extends StatelessWidget {
             if (!wide) Padding(padding: const EdgeInsets.fromLTRB(18, 10, 18, 8), child: Row(children: [Text('9:41', style: TextStyle(fontSize: 9, color: fg, fontWeight: FontWeight.w800)), const Spacer(), Icon(Icons.wifi_rounded, color: fg, size: 12), const SizedBox(width: 4), Icon(Icons.battery_full_rounded, color: fg, size: 12)])),
             Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15), color: Color(draft.surfaceColor??(draft.dark?0xFF1F2842:0xFFFFFFFF)),
               child: Row(children: [logoPreview(draft,size:24),const SizedBox(width: 8), Expanded(child: Text(draft.name, maxLines:1,overflow:TextOverflow.ellipsis, style:TextStyle(color:fg,fontSize:compact?11:13,fontWeight:FontWeight.w800))), Icon(Icons.menu_rounded,color:fg,size:17)])),
-            Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (placement == 'Top') navigation(),
+            Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (placement == 'Sidebar') navigation(vertical: true),
+              Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(current.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: draft.textAlign == 'Center' ? TextAlign.center : draft.textAlign == 'Right' ? TextAlign.right : TextAlign.left, style: TextStyle(fontSize:draft.headingFontSize*(compact ? 0.83 : 1.0), fontWeight:draft.fontWeight=='Bold'?FontWeight.w900:FontWeight.w700, color: fg)),
               const SizedBox(height: 4), Text(draft.audiences.isEmpty ? (draft.audience.isEmpty ? 'Project preview' : draft.audience) : draft.audiences.join(' · '),maxLines:2,overflow:TextOverflow.ellipsis, style: TextStyle(color: fg.withValues(alpha: .6), fontSize: 10)),
               const SizedBox(height: 13),
@@ -108,7 +164,9 @@ class PreviewPhone extends StatelessWidget {
                 opacity:visibleState == 'Disabled' ? 0.35 : 1.0,
                 child:Column(children:[...elements.where((e)=>current.properties[e]?['hidden']!=true&&!hiddenElements.contains(e)).take(wide?10:24).map((e)=>KeyedSubtree(key:elementKeys[e],child:_element(e,current,primary,fg,compact)))])),
             ]))),
-            if (!wide) Container(padding: const EdgeInsets.symmetric(vertical: 11), color: Color(draft.surfaceColor??(draft.dark?0xFF1F2842:0xFFFFFFFF)), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [Icon(Icons.home_filled,size:18,color:primary),Icon(Icons.search,size:18,color:fg.withValues(alpha:.5)),Icon(Icons.favorite_border,size:18,color:fg.withValues(alpha:.5)),Icon(Icons.person_outline,size:18,color:fg.withValues(alpha:.5))])),
+            ])),
+            if (placement == 'Bottom') navigation(),
+            if (placement == 'Legacy') Container(padding: const EdgeInsets.symmetric(vertical: 11), color: Color(draft.surfaceColor??(draft.dark?0xFF1F2842:0xFFFFFFFF)), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [Icon(Icons.home_filled,size:18,color:primary),Icon(Icons.search,size:18,color:fg.withValues(alpha:.5)),Icon(Icons.favorite_border,size:18,color:fg.withValues(alpha:.5)),Icon(Icons.person_outline,size:18,color:fg.withValues(alpha:.5))])),
           ]),
         ),
       ),
@@ -252,7 +310,14 @@ class EditableChip extends StatelessWidget {
     decoration: BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(10),border:Border.all(color:border)),
     child:Row(mainAxisSize:MainAxisSize.min,children:[
       if(onEdit != null) IconButton(onPressed:onEdit,icon:const Icon(Icons.edit_outlined,size:14,color:muted),tooltip:'Rename'),
-      Padding(padding:EdgeInsets.only(left:onEdit == null?12:0),child:Text(label,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      Flexible(child: Padding(
+        padding: EdgeInsets.only(left: onEdit == null ? 12 : 0),
+        child: Text(
+          label,
+          softWrap: true,
+          style: const TextStyle(fontSize: 12,fontWeight: FontWeight.w600),
+        ),
+      )),
       IconButton(onPressed:onRemove,icon:const Icon(Icons.close_rounded,size:15,color:muted),tooltip:'Remove'),
     ]),
   );
@@ -276,7 +341,9 @@ class ColorEditor extends StatelessWidget {
             Row(children:[SizedBox(width:52,child:Text(item.$1)),Expanded(child:Slider(value:item.$2.toDouble(),min:0,max:255,onChanged:(v)=>setDialogState(()=>color=(color & ~(255 << item.$3)) | (v.toInt()<<item.$3)|0xFF000000))),Text('${item.$2}')]),
         ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,color),child:const Text('Apply'))]);
       }));
-      if(result != null)onChanged(result);
+      if (result != null && context.mounted) {
+        onChanged(result);
+      }
     },
     child: Container(padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:border),borderRadius:BorderRadius.circular(12)),child:Row(children:[Container(width:29,height:29,decoration:BoxDecoration(color:Color(value),borderRadius:BorderRadius.circular(8))),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:11,color:muted)),Text('#${(value & 0xFFFFFF).toRadixString(16).padLeft(6,'0').toUpperCase()}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700))])),const Icon(Icons.tune,size:17,color:muted)])),
   );

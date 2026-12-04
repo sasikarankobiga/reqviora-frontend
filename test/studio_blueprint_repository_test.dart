@@ -7,35 +7,34 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_blueprint_repository.dart';
 
 void main() {
-  test('Maps an explicit feature link with the current draft token', () async {
-    final api = ApiClient(
-      MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/api/projects/p1/blueprints/map-studio');
-        expect(jsonDecode(request.body), {
-          'expectedConcurrencyToken': 'draft-token',
-          'links': [
-            {
-              'screenId': 'home',
-              'feature': 'Tasks',
-              'requirementIds': ['REQ-TASKS'],
-            },
-          ],
-        });
-        return http.Response(
-          jsonEncode({
-            'version': 5,
-            'concurrencyToken': 'new-token',
-            'draft': {'studioV7': {}},
-          }),
-          200,
-        );
-      }),
-    );
+  test('Posts explicit feature mapping and validates the server receipt', () async {
+    final api = ApiClient(MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/projects/p1/blueprints/map-studio');
+      expect(jsonDecode(request.body), {
+        'expectedConcurrencyToken': 'token',
+        'links': [
+          {'screenId': 'home', 'feature': 'Search', 'requirementIds': ['REQ-1']},
+        ],
+      });
+      return http.Response(jsonEncode({'projectId': 'p1', 'version': 5, 'concurrencyToken': 'next',
+        'draft': {'studioBlueprintMapped': true, 'studioV7': {}}}), 200);
+    }));
     addTearDown(api.dispose);
-    await StudioBlueprintRepository(api).mapToBlueprint('p1', 'draft-token', [
-      (screenId: 'home', feature: 'Tasks', requirementId: 'REQ-TASKS'),
-    ]);
+    final result = await StudioBlueprintRepository(api).mapStudio('p1', 'token',
+      [{'screenId': 'home', 'feature': 'Search', 'requirementIds': ['REQ-1']}]);
+    expect(result['concurrencyToken'], 'next');
+    expect(result['version'], 5);
+  });
+
+  test('Rejects a mapping receipt for another project', () async {
+    final api = ApiClient(MockClient((_) async => http.Response(
+      jsonEncode({'projectId': 'other', 'version': 5, 'concurrencyToken': 'next',
+        'draft': {'studioBlueprintMapped': true, 'studioV7': {}}}), 200)));
+    addTearDown(api.dispose);
+    await expectLater(StudioBlueprintRepository(api).mapStudio('p1', 'token', [
+      {'screenId': 'home', 'feature': 'Search', 'requirementIds': ['REQ-1']},
+    ]), throwsFormatException);
   });
 
   test(

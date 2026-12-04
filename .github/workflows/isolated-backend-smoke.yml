@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: dac7dc3ef82331fe8fad5bab764bb39c3b8bb4f5
+          ref: dc306634ac9fc7877b110b02033bdb97d0b73b8c
           path: .backend
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -64,6 +64,9 @@ jobs:
           dotnet tool restore
           dotnet build src/Reqviora.Api --configuration Debug
           dotnet ef database update --no-build --project src/Reqviora.Infrastructure --startup-project src/Reqviora.Api --context ReqvioraDbContext
+          PGPASSWORD=isolated_smoke_fixture psql -h 127.0.0.1 -U postgres -d reqviora_isolated_smoke -v ON_ERROR_STOP=1 \
+            -f database/reqviora_review/001_create_review_store.sql \
+            -f database/reqviora_review/002_create_clarifications.sql
           dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls http://127.0.0.1:5264 > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
           for i in {1..60}; do
             if curl -fsS http://127.0.0.1:5264/health/live >/dev/null && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
@@ -74,11 +77,20 @@ jobs:
           echo 'Isolated services did not start.'
           exit 1
       - name: Run actual Flutter repository HTTP integration
+        shell: bash
         run: |
           flutter pub get
+          set +e
           flutter test --no-pub test/isolated_backend_smoke_test.dart --dart-define=REQVIORA_ISOLATED_SMOKE=true --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo 'Sanitized backend diagnostics:'
+            tail -n 400 "$RUNNER_TEMP/reqviora-smoke.log"
+          fi
+          exit "$status"
 
-      - name: Run real Chrome UI authentication and project smoke
+      - name: Run real Chrome UI authentication, locale, project and profile smoke
         shell: bash
         run: |
           python3 scripts/ci/mailbox_bridge.py > "$RUNNER_TEMP/reqviora-mailbox-bridge.log" 2>&1 &

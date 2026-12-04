@@ -264,9 +264,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
             : null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.confirmChange ? 'Confirm email change' : 'My account',
-        ),
+        title: Text(uiText(context, widget.confirmChange ? 'Confirm email change' : 'My account',
+          widget.confirmChange ? 'மின்னஞ்சல் மாற்றத்தை உறுதிசெய்' : 'எனது கணக்கு')),
+        actions: const [LanguageSwitcher(), SizedBox(width: 8)],
       ),
       body: Center(
         child: SingleChildScrollView(
