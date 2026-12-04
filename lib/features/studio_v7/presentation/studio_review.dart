@@ -154,7 +154,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     if (controller.saving || mapping) return;
     if (!controller.serverSaved && !controller.draft.approved &&
         !await controller.save(ref.read(apiClientProvider))) {
-      if (mounted) setState(() => message = 'Save the Studio draft before opening the server workflow.');
+      if (mounted && widget.projectId == projectId && identical(widget.controller, controller) && authSession.generation == generation && controller.localRevision == revision) setState(() => message = 'Save the Studio draft before opening the server workflow.');
       return;
     }
     if (mounted &&
@@ -207,7 +207,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           : c.error ?? 'Draft changed. Review mappings again.');
       }
     } catch (_) {
-      if (mounted) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
+      if (current()) setState(() => message = 'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.');
     } finally {
       if (mounted) setState(() => mapping = false);
     }
@@ -229,7 +229,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     try {
       if (!controller.serverSaved && !controller.draft.approved &&
           !await controller.save(api)) {
-        if (mounted) setState(() => message = 'Save the Studio draft before requesting the projection.');
+        if (current()) setState(() => message = 'Save the Studio draft before requesting the projection.');
         return;
       }
       if (!mounted || !current() || controller.saving ||
@@ -264,7 +264,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
       ));
     } catch (error) {
-      if (mounted) setState(() => message = 'Studio Blueprint projection unavailable: $error');
+      if (current()) setState(() => message = 'Studio Blueprint projection unavailable: $error');
     } finally {
       if (mounted) setState(() => projecting = false);
     }
@@ -303,21 +303,47 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
     String email='';
     String role='Viewer';
     bool sending=false;
+    bool completed=false;
     String? error;
     await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,rebuild)=>AlertDialog(
       title:Text(uiText(ctx,'Share project access','திட்ட அணுகலைப் பகிர்')),content:SizedBox(width:440,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Invite a verified collaborator. Actual access is granted only by the authenticated backend invitation flow.',style:TextStyle(color:muted,fontSize:12)),const SizedBox(height:14),
-        TextFormField(keyboardType:TextInputType.emailAddress,onChanged:(value)=>email=value,decoration:InputDecoration(labelText:uiText(ctx,'Email address','மின்னஞ்சல் முகவரி'))),
-        const SizedBox(height:12),DropdownButtonFormField<String>(initialValue:role,decoration:const InputDecoration(labelText:'Project role'),items:const [DropdownMenuItem(value:'Viewer',child:Text('Viewer · read only')),DropdownMenuItem(value:'Editor',child:Text('Editor · edit draft'))],onChanged:(v)=>rebuild(()=>role=v??role)),
+        TextFormField(enabled:!sending && !completed,keyboardType:TextInputType.emailAddress,onChanged:(value)=>email=value,decoration:InputDecoration(labelText:uiText(ctx,'Email address','மின்னஞ்சல் முகவரி'))),
+        const SizedBox(height:12),DropdownButtonFormField<String>(initialValue:role,decoration:const InputDecoration(labelText:'Project role'),items:const [DropdownMenuItem(value:'Viewer',child:Text('Viewer · read only')),DropdownMenuItem(value:'Editor',child:Text('Editor · edit draft'))],onChanged:sending || completed ? null : (v)=>rebuild(()=>role=v??role)),
         if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red,fontSize:12))),
-      ])),actions:[TextButton(onPressed:sending?null:()=>Navigator.pop(ctx),child:Text(uiText(ctx,'Cancel','ரத்து செய்'))),FilledButton(onPressed:sending?null:()async{
+      ])),actions:[TextButton(onPressed:sending?null:()=>Navigator.pop(ctx),child:Text(uiText(ctx,'Cancel','ரத்து செய்'))),FilledButton(onPressed:sending || completed ? null : ()async{
         if(!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())){rebuild(()=>error='Enter a valid email.');return;}
-        if (!current() || sending) return;
+        if (!current() || sending || completed) return;
         rebuild(()=>sending=true);
         try{
           await ref.read(apiClientProvider).post('/api/projects/$projectId/invitations',{'recipientEmail':email.trim(),'role':role});
-          if(ctx.mounted){Navigator.pop(ctx);if(current())setState(()=>message='Invitation record created by the backend. Email delivery depends on mail configuration.');}
-        }catch(_){if(ctx.mounted && current())rebuild((){error='Backend invitation unavailable or you lack project-owner access.';sending=false;});}
+          if (ctx.mounted) {
+            if (ModalRoute.of(ctx)?.isCurrent == true) {
+              Navigator.pop(ctx);
+            } else {
+              rebuild(() {
+                sending = false;
+                completed = true;
+                error = current()
+                    ? 'Invitation record created.'
+                    : 'The project session has changed. Close this dialog.';
+              });
+            }
+          }
+          if (current()) {
+            setState(() => message =
+                'Invitation record created by the backend. Email delivery depends on mail configuration.');
+          }
+        } catch (_) {
+          if (ctx.mounted) {
+            rebuild(() {
+              sending = false;
+              error = current()
+                  ? 'Backend invitation unavailable or you lack project-owner access.'
+                  : 'The project session has changed. Close this dialog.';
+            });
+          }
+        }
       },child:Text(sending?uiText(ctx,'Sending…','அனுப்பப்படுகிறது…'):uiText(ctx,'Send invitation','அழைப்பை அனுப்பு')))],
     )));
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -122,6 +123,134 @@ void main() {
           expect(requests.single['role'], 'Viewer');
         }
 
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final staleSession in [false, true]) {
+    testWidgets(
+      'In-flight invitation failure: stale session = $staleSession',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(1440, 1200);
+
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        authSession.signIn('invitation-account-one');
+
+        final projectId = 'pending-invitation-$staleSession';
+        final controller = studioFor(projectId);
+
+        final response = Completer<http.Response>();
+        var requests = 0;
+
+        final api = ApiClient(
+          MockClient((request) async {
+            if (request.method == 'POST' &&
+                request.url.path.endsWith('/invitations')) {
+              requests++;
+              return response.future;
+            }
+            return http.Response('{}', 404);
+          }),
+        );
+
+        addTearDown(api.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(api)],
+            child: MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: StudioReviewPage(
+                    projectId: projectId,
+                    controller: controller,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        final section = find.text('6. Export & share');
+        await tester.ensureVisible(section);
+        await tester.pumpAndSettle();
+        await tester.tap(section);
+        await tester.pumpAndSettle();
+
+        final share = find.text('Share project');
+        await tester.ensureVisible(share);
+        await tester.tap(share);
+        await tester.pumpAndSettle();
+
+        final emailField = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        );
+
+        await tester.enterText(
+          emailField,
+          'collaborator@example.com',
+        );
+
+        await tester.tap(find.text('Send invitation'));
+        await tester.pumpAndSettle();
+
+        expect(requests, 1);
+
+        expect(
+          tester.widget<TextFormField>(emailField).enabled,
+          isFalse,
+        );
+
+        final sendingButton = find.widgetWithText(
+          FilledButton,
+          'Sending…',
+        );
+
+        expect(
+          tester.widget<FilledButton>(sendingButton).onPressed,
+          isNull,
+        );
+
+        if (staleSession) {
+          authSession.signOut();
+          authSession.signIn('invitation-account-two');
+        }
+
+        response.complete(http.Response('{}', 403));
+
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            staleSession
+                ? 'The project session has changed. Close this dialog.'
+                : 'Backend invitation unavailable or you lack project-owner access.',
+          ),
+          findsOneWidget,
+        );
+
+        final cancel = find.widgetWithText(
+          TextButton,
+          'Cancel',
+        );
+
+        expect(
+          tester.widget<TextButton>(cancel).onPressed,
+          isNotNull,
+        );
+
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+
+        expect(requests, 1);
         expect(find.byType(AlertDialog), findsNothing);
         expect(tester.takeException(), isNull);
       },
