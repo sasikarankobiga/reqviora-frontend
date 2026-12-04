@@ -61,10 +61,17 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     if (busy || c.draft.approved) return;
     final originalDraft = c.draft;
     final generation = authSession.generation;
+    final projectId = widget.projectId;
+
+    bool currentOperation() =>
+        mounted &&
+        authSession.generation == generation &&
+        widget.projectId == projectId &&
+        identical(c.draft, originalDraft);
     setState(() => busy = true);
     try {
       final file = await ref.read(sourcePickerProvider).pick();
-      if (file == null || !mounted || authSession.generation != generation || !identical(c.draft, originalDraft) || c.draft.approved) return;
+      if (file == null || !mounted || !currentOperation() || !identical(c.draft, originalDraft) || c.draft.approved) return;
       if (!isLocalDemo) {
         if (c.draft.sourceNames.contains(file.name)) {
           setState(
@@ -80,7 +87,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
           uiText(context, 'The document will be uploaded to the project backend for local text extraction.', 'உரையைப் பிரித்தெடுக்க ஆவணம் திட்டத்தின் பின்தளத்தில் பதிவேற்றப்படும்.'),
         );
         if (!consent || !mounted ||
-            authSession.generation != generation ||
+            !currentOperation() ||
             !identical(c.draft, originalDraft) ||
             c.draft.approved) {
           return;
@@ -88,7 +95,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         final repository = StudioInputRepository(ref.read(apiClientProvider));
         final id = await repository.uploadDocument(widget.projectId, file);
         if (!mounted ||
-            authSession.generation != generation ||
+            !currentOperation() ||
             !identical(c.draft, originalDraft) ||
             c.draft.approved ||
             c.draft.sourceNames.contains(file.name)) {
@@ -122,7 +129,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                     : uiText(context, 'Document text extracted. Review or edit before analysis.', 'ஆவண உரை பிரித்தெடுக்கப்பட்டது. பகுப்பாய்வுக்கு முன் சரிபார்க்கவும் அல்லது திருத்தவும்.'),
       );
     } catch (e) {
-      if (mounted) setState(() => notice = uiText(context, 'Upload failed: $e', 'பதிவேற்றம் தோல்வியடைந்தது: $e'));
+      if (currentOperation()) setState(() => notice = uiText(context, 'Upload failed: $e', 'பதிவேற்றம் தோல்வியடைந்தது: $e'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -135,6 +142,13 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   }) async {
     final originalDraft = c.draft;
     final generation = authSession.generation;
+    final projectId = widget.projectId;
+
+    bool currentOperation() =>
+        mounted &&
+        authSession.generation == generation &&
+        widget.projectId == projectId &&
+        identical(c.draft, originalDraft);
     final originalText = originalDraft.sourceTexts[name];
     final id = originalDraft.documentIds[name];
     if (id == null || originalDraft.approved) return;
@@ -144,7 +158,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         uiText(context, 'Use external OCR?', 'வெளிப்புற OCR சேவையைப் பயன்படுத்தவா?'),
         uiText(context, 'The PDF will be sent to the configured OCR provider for text extraction.', 'உரையைப் பிரித்தெடுக்க PDF கோப்பு அமைக்கப்பட்ட OCR சேவைக்கு அனுப்பப்படும்.'),
       );
-      if (!mounted || !confirmed || authSession.generation != generation || !identical(c.draft, originalDraft) || c.draft.approved || c.draft.documentIds[name] != id || c.draft.sourceTexts[name] != originalText) return;
+      if (!mounted || !confirmed || !currentOperation() || !identical(c.draft, originalDraft) || c.draft.approved || c.draft.documentIds[name] != id || c.draft.sourceTexts[name] != originalText) return;
     }
     setState(() => busy = true);
     try {
@@ -152,7 +166,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         ref.read(apiClientProvider),
       ).parseDocument(widget.projectId, id, useOcr: useOcr);
       if (!mounted ||
-          authSession.generation != generation ||
+          !currentOperation() ||
           !identical(c.draft, originalDraft) ||
           c.draft.approved ||
           c.draft.documentIds[name] != id ||
@@ -170,7 +184,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                     : uiText(context, 'Server text is ready to review.', 'பின்தள உரை மதிப்பாய்வுக்குத் தயாராக உள்ளது.'),
       );
     } catch (e) {
-      if (mounted) {
+      if (currentOperation()) {
         setState(
           () => notice = uiText(context, 'Document is uploaded, but extraction failed: $e', 'ஆவணம் பதிவேற்றப்பட்டது. ஆனால் உரையைப் பிரித்தெடுக்க முடியவில்லை: $e'),
         );
@@ -186,6 +200,13 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     final originalDraft = c.draft;
     final originalTranscript = originalDraft.voiceTranscript;
     final generation = authSession.generation;
+    final projectId = widget.projectId;
+
+    bool currentOperation() =>
+        mounted &&
+        authSession.generation == generation &&
+        widget.projectId == projectId &&
+        identical(c.draft, originalDraft);
     final originalLanguage = language;
     setState(() => busy = true);
     try {
@@ -195,7 +216,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         uiText(context, 'Your recording will be sent to the project backend for voice processing.', 'குரல் செயலாக்கத்திற்காக உங்கள் ஒலிப்பதிவு திட்டத்தின் பின்தளத்திற்கு அனுப்பப்படும்.'),
       );
       if (!consent || !mounted ||
-          authSession.generation != generation ||
+          !currentOperation() ||
           !identical(c.draft, originalDraft) ||
           c.draft.approved ||
           !identical(audio, recording) ||
@@ -211,7 +232,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
         language == 'en-US' ? 'en' : 'ta-LK',
       );
       if (!mounted ||
-          authSession.generation != generation ||
+          !currentOperation() ||
           !identical(c.draft, originalDraft) ||
           c.draft.approved ||
           !identical(audio, recording) ||
@@ -227,7 +248,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                 uiText(context, 'Server transcript received. Review and edit it before sharing it with AI.', 'குரல் உரை பெறப்பட்டது. AI உடன் பகிர்வதற்கு முன் சரிபார்த்துத் திருத்தவும்.'),
       );
     } catch (e) {
-      if (mounted) {
+      if (currentOperation()) {
         setState(
           () =>
               notice =
@@ -242,7 +263,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   }
 
   Future<void> openAiReview(StudioController c) async {
-    if (busy) return;
+    if (busy || c.draft.approved || c.saving) return;
 
     final d = c.draft;
     final generation = authSession.generation;
@@ -376,7 +397,17 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   }
 
   Future<void> analyze(StudioController c) async {
+    if (busy || c.draft.approved || c.saving) return;
     final d = c.draft;
+    final generation = authSession.generation;
+    final projectId = widget.projectId;
+
+    bool currentPreparation() =>
+        mounted &&
+        widget.projectId == projectId &&
+        authSession.generation == generation &&
+        identical(c.draft, d) &&
+        !d.approved;
     final parts =
         [
           d.typedBrief ?? d.idea,
@@ -480,6 +511,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     bool saved = false;
     try {
       await WidgetsBinding.instance.endOfFrame;
+      if (!currentPreparation()) return;
       c.change(() {
         d.typedBrief ??= d.idea;
         d.idea = combined;
@@ -487,14 +519,17 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       progress.value = .25;
       phase.value = audiencePhase;
       await WidgetsBinding.instance.endOfFrame;
+      if (!currentPreparation()) return;
       final audience = audienceSuggestions(d);
       progress.value = .50;
       phase.value = screensPhase;
       await WidgetsBinding.instance.endOfFrame;
+      if (!currentPreparation()) return;
       final screens = suggestScreensForDraft(d);
       progress.value = .75;
       phase.value = savingPhase;
       await WidgetsBinding.instance.endOfFrame;
+      if (!currentPreparation()) return;
       c.change(() {
         if (d.audiences.isEmpty && d.audience.trim().isEmpty) {
           d.audiences.addAll(audience.take(3));
@@ -510,13 +545,15 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       });
       // Screen and feature suggestions are derived from the combined context in Step 2.
       saved = await c.save(ref.read(apiClientProvider));
+      if (!currentPreparation()) return;
       if (saved) {
         progress.value = 1;
         phase.value = readyPhase;
         await WidgetsBinding.instance.endOfFrame;
+      if (!currentPreparation()) return;
       }
     } catch (e) {
-      if (mounted) setState(() => notice = uiText(context, 'Preparation failed: $e', 'தயாரிப்பு தோல்வியடைந்தது: $e'));
+      if (currentPreparation()) setState(() => notice = uiText(context, 'Preparation failed: $e', 'தயாரிப்பு தோல்வியடைந்தது: $e'));
     } finally {
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -526,9 +563,9 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
       progress.dispose();
       phase.dispose();
     }
-    if (mounted && saved) {
+    if (mounted && currentPreparation() && saved) {
       context.go('/projects/${widget.projectId}/studio/1');
-    } else if (mounted) {
+    } else if (currentPreparation()) {
       setState(() => notice = uiText(context, 'Unable to save project. Please retry.', 'திட்டத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சி செய்யவும்.'));
     }
   }
@@ -546,6 +583,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
             return const Center(child: CircularProgressIndicator());
           }
           final d = c.draft;
+          final editable = !d.approved && !c.saving;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -580,6 +618,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                       TextFormField(
                         key: ValueKey('idea-${widget.projectId}'),
                         initialValue: d.typedBrief ?? d.idea,
+                        enabled: editable,
                         maxLines: 8,
                         decoration: InputDecoration(
                           labelText: uiText(context, 'Project brief', 'திட்டச் சுருக்கம்'),
@@ -610,7 +649,9 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                             child: Text('Tamil'),
                           ),
                         ],
-                        onChanged: (v) => setState(() => language = v!),
+                        onChanged: !editable || !editable || busy || recording || dictating || voiceBusy
+                            ? null
+                            : (v) => setState(() => language = v!),
                       ),
                       const SizedBox(height: 12),
                       Wrap(
@@ -618,7 +659,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                         runSpacing: 8,
                         children: [
                           FilledButton.icon(
-                            onPressed: voiceBusy || dictating ? null : record,
+                            onPressed: !editable || busy || voiceBusy || dictating ? null : record,
                             icon: Icon(recording ? Icons.stop : Icons.mic),
                             label: Text(
                               recording ? uiText(context, 'Stop recording', 'பதிவை நிறுத்து') : uiText(context, 'Record audio', 'ஒலியைப் பதிவு செய்'),
@@ -649,7 +690,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                               label: Text(uiText(context, 'Play recording', 'பதிவை இயக்கு')),
                             ),
                           OutlinedButton.icon(
-                            onPressed: recording ? null : () => dictate(c),
+                            onPressed: !editable || busy || voiceBusy || recording ? null : () => dictate(c),
                             icon: const Icon(Icons.record_voice_over),
                             label: Text(
                               dictating ? uiText(context, 'Stop dictation', 'குரல் உள்ளீட்டை நிறுத்து') : uiText(context, 'Dictate', 'குரல் உள்ளீடு'),
@@ -660,6 +701,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: voice,
+                        enabled: editable,
                         maxLines: 5,
                         decoration: InputDecoration(
                           labelText: uiText(context, 'Editable transcript', 'திருத்தக்கூடிய குரல் உரை'),
@@ -678,7 +720,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
-                        onPressed: busy ? null : () => upload(c),
+                        onPressed: !editable || busy ? null : () => upload(c),
                         icon: const Icon(Icons.upload_file),
                         label: Text(uiText(context, 'Upload document', 'ஆவணத்தைப் பதிவேற்று')),
                       ),
@@ -694,7 +736,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               TextButton(
-                                onPressed: () async {
+                                onPressed: !editable ? null : () async {
                                   final generation = authSession.generation;
                                   final originalText = d.sourceTexts[name];
                                   final originalId = d.documentIds[name];
@@ -727,7 +769,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                               ),
                               IconButton(
                                 onPressed:
-                                    () => c.change(() {
+                                    !editable || busy ? null : () => c.change(() {
                                       d.sourceNames.remove(name);
                                       d.sourceTexts.remove(name);
                                       d.documentIds.remove(name);
@@ -744,7 +786,7 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                         !recording)
                       OutlinedButton(
                         onPressed:
-                            busy || dictating || voiceBusy
+                            !editable || busy || dictating || voiceBusy
                                 ? null
                                 : () => transcribe(c),
                         child: Text(uiText(context, 'Transcribe with server', 'பின்தளம் மூலம் உரையாக மாற்று')),
@@ -756,13 +798,13 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                             !d.sourceTexts.containsKey(name),
                       )) ...[
                         TextButton(
-                          onPressed: busy ? null : () => parseDocument(c, name),
+                          onPressed: !editable || busy ? null : () => parseDocument(c, name),
                           child: Text(uiText(context, 'Retry server extraction: $name', 'உரை பிரித்தெடுத்தலை மீண்டும் முயற்சி செய்: $name')),
                         ),
                         if (name.toLowerCase().endsWith('.pdf'))
                           TextButton(
                             onPressed:
-                                busy
+                                !editable || busy
                                     ? null
                                     : () =>
                                         parseDocument(c, name, useOcr: true),
@@ -816,14 +858,14 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
                         if (!isLocalDemo)
                           OutlinedButton(
                             onPressed:
-                                busy || recording || dictating || voiceBusy
+                                !editable || busy || recording || dictating || voiceBusy
                                     ? null
                                     : () => openAiReview(c),
                             child: Text(uiText(context, 'Save and open AI source review', 'சேமித்து AI மூல மதிப்பாய்வைத் திற')),
                           ),
                         FilledButton.icon(
                           onPressed:
-                              busy || recording || dictating || voiceBusy
+                              !editable || busy || recording || dictating || voiceBusy
                                   ? null
                                   : () => analyze(c),
                           icon: const Icon(Icons.auto_awesome),
