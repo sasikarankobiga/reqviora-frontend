@@ -103,7 +103,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
     ),
   };
 
-  Future<void> _load([int page = 1]) async {
+  Future<void> _load([int page = 1, bool preserveNotice = false]) async {
     if (_busy || !authSession.authenticated || isLocalDemo) return;
     final code = _code.text.trim();
     _code.clear();
@@ -112,7 +112,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
     setState(() {
       _busy = true;
       _error = null;
-      _notice = null;
+      if (!preserveNotice) _notice = null;
       if (_refundMode) {
         _refunds = null;
       } else {
@@ -173,41 +173,50 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
   }
 
   Future<String?> _requestCode(String title) async {
-    final controller = TextEditingController();
-    final value = await showDialog<String>(
+    String code = '';
+
+    return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(title),
-            content: TextField(
-              key: const ValueKey('billing-dialog-code'),
-              controller: controller,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
-              ],
-              decoration: InputDecoration(
-                labelText: _t('Authenticator code', 'அங்கீகார குறியீடு'),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) => AlertDialog(
+          title: Text(title),
+          content: TextFormField(
+            key: const ValueKey('billing-dialog-code'),
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+            onChanged: (value) => refresh(() => code = value),
+            decoration: InputDecoration(
+              labelText: uiText(
+                dialogContext,
+                'Authenticator code',
+                'அங்கீகார குறியீடு',
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(_t('Cancel', 'ரத்து செய்')),
-              ),
-              FilledButton(
-                onPressed:
-                    () => Navigator.pop(dialogContext, controller.text.trim()),
-                child: Text(_t('Confirm', 'உறுதிப்படுத்து')),
-              ),
-            ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(uiText(
+                dialogContext, 'Cancel', 'ரத்து செய்',
+              )),
+            ),
+            FilledButton(
+              onPressed: RegExp(r'^\d{6}$').hasMatch(code)
+                  ? () => Navigator.pop(dialogContext, code)
+                  : null,
+              child: Text(uiText(
+                dialogContext, 'Confirm', 'உறுதிப்படுத்து',
+              )),
+            ),
+          ],
+        ),
+      ),
     );
-    controller.dispose();
-    return value;
   }
 
   Future<void> _details(AdminPaymentItem item) async {
@@ -257,6 +266,13 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
               ),
         );
       }
+    } on FormatException {
+      if (_current(operation, generation)) {
+        setState(() => _error = _t(
+          'The server returned incompatible billing data.',
+          'பின்தளம் பொருந்தாத பில்லிங் தரவை வழங்கியது.',
+        ));
+      }
     } finally {
       if (_current(operation, generation)) setState(() => _busy = false);
     }
@@ -303,7 +319,7 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
             '${_t('No financial transfer was initiated.', 'பணப் பரிமாற்றம் தொடங்கப்படவில்லை.')}';
       });
       _code.text = code;
-      await _load(_refunds?.page ?? 1);
+      await _load(_refunds?.page ?? 1, true);
     } on ApiException catch (error) {
       if (_current(operation, generation)) setState(() => _error = _apiError(error));
     } on StateError {
@@ -315,6 +331,20 @@ class _AdminBillingPageState extends ConsumerState<AdminBillingPage> {
                 'இந்த பணத்திருப்பல் மதிப்பாய்வு ஏற்கனவே நடைபெறுகிறது.',
               ),
         );
+      }
+    } on ArgumentError {
+      if (_current(operation, generation)) {
+        setState(() => _error = _t(
+          'Enter a current six-digit MFA code.',
+          'தற்போதைய ஆறு இலக்க MFA குறியீட்டை உள்ளிடவும்.',
+        ));
+      }
+    } on FormatException {
+      if (_current(operation, generation)) {
+        setState(() => _error = _t(
+          'The server returned incompatible billing data.',
+          'பின்தளம் பொருந்தாத பில்லிங் தரவை வழங்கியது.',
+        ));
       }
     } finally {
       if (_current(operation, generation)) setState(() => _busy = false);
