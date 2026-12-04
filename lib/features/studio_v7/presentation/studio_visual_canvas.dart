@@ -32,6 +32,26 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     });
   }
   String? source,component,dragId;
+
+  StudioController? connectionController;
+  StudioDraft? connectionDraft;
+  int? connectionGeneration;
+  int? connectionRevision;
+
+  bool get connectionIsCurrent =>
+      identical(connectionController, widget.controller) &&
+      identical(connectionDraft, d) &&
+      connectionGeneration == authSession.generation &&
+      connectionRevision == widget.controller.localRevision;
+
+  void clearConnection() {
+    source = null;
+    component = null;
+    connectionController = null;
+    connectionDraft = null;
+    connectionGeneration = null;
+    connectionRevision = null;
+  }
   Offset? dragPosition;
   StudioController? dragController;
   StudioDraft? dragDraft;
@@ -124,9 +144,39 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
   StudioDraft get d=>widget.controller.draft;
   double get frameWidth=>d.target=='Mobile'?258: d.target=='Desktop'?560:488;
   double get frameHeight=>d.target=='Mobile'?555:d.target=='Desktop'?370:325;
-  Offset position(int i){final s=d.screens[i];if(dragId==s.id&&dragIsCurrent)return dragPosition!;final xy=d.framePositions[s.id];return xy==null?Offset(40+(i%4)*(frameWidth+100),40+(i~/4)*(frameHeight+90)):Offset(xy[0],xy[1]);}
+  Offset position(int i) {
+    final screen = d.screens[i];
+
+    if (dragId == screen.id && dragIsCurrent) {
+      return dragPosition!;
+    }
+
+    final fallback = Offset(
+      40 + (i % 4) * (frameWidth + 100),
+      40 + (i ~/ 4) * (frameHeight + 90),
+    );
+
+    final xy = d.framePositions[screen.id];
+
+    if (xy == null ||
+        xy.length < 2 ||
+        !xy[0].isFinite ||
+        !xy[1].isFinite) {
+      return fallback;
+    }
+
+    return Offset(
+      xy[0].clamp(0, 6000).toDouble(),
+      xy[1].clamp(0, 6000).toDouble(),
+    );
+  }
+
   void setZoom(double v){setState(()=>zoom=v.clamp(.12,2.0).toDouble());transform.value=Matrix4.diagonal3Values(zoom,zoom,1);}
   void connect(StudioScreen target){
+    if (!connectionIsCurrent) {
+      setState(clearConnection);
+      return;
+    }
     if (d.approved || widget.controller.saving ||
         source == null || component == null ||
         !d.screens.contains(target)) {
@@ -136,7 +186,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     if (origin == null ||
         (!origin.elements.contains(component) &&
          !origin.features.contains(component))) {
-      setState(() { source = null; component = null; });
+      setState(clearConnection);
       return;
     }
     if(source==target.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a different destination screen.')));return;}
@@ -145,10 +195,49 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
       if(existing!=null){existing.target=target.id;d.rules.removeWhere((r)=>r!=existing&&r.screenId==source&&r.source==component&&r.action=='Navigate');}else {
         d.rules.add(StudioRule(screenId:source!,source:component!,target:target.id));
       }});
-    setState((){source=null;component=null;});
+    setState(clearConnection);
   }
   void selectScreen(int i){if(widget.navigation&&component!=null){connect(d.screens[i]);return;}widget.onScreen?.call(i);widget.controller.change(()=>d.selectedScreenId=d.screens[i].id);setState(()=>source=d.screens[i].id);}
-  void selectElement(int i,String element){if(!widget.navigation){widget.onElement?.call(i,element);return;}if(component!=null&&source!=d.screens[i].id){connect(d.screens[i]);return;}setState((){source=d.screens[i].id;component=element;});}
+  void selectElement(int i, String element) {
+    if (i < 0 || i >= d.screens.length) return;
+
+    if (!widget.navigation) {
+      widget.onElement?.call(i, element);
+      return;
+    }
+
+    if (d.approved || widget.controller.saving) return;
+
+    final screen = d.screens[i];
+
+    if (component != null && !connectionIsCurrent) {
+      setState(clearConnection);
+    }
+
+    if (component != null && source != screen.id) {
+      connect(screen);
+      return;
+    }
+
+    if (!screen.elements.contains(element) &&
+        !screen.features.contains(element)) {
+      return;
+    }
+
+    if (screen.properties[element]?['locked'] == true) {
+      return;
+    }
+
+    setState(() {
+      source = screen.id;
+      component = element;
+      connectionController = widget.controller;
+      connectionDraft = d;
+      connectionGeneration = authSession.generation;
+      connectionRevision = widget.controller.localRevision;
+    });
+  }
+
   Future<void> editLink(StudioRule r)async{
     final controller = widget.controller;
     final originalDraft = d;
@@ -186,7 +275,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
         IconButton(tooltip:'Zoom out',onPressed:()=>setZoom(zoom-.1),icon:const Icon(Icons.zoom_out)),Text('${(zoom*100).round()}%'),IconButton(tooltip:'Zoom in',onPressed:()=>setZoom(zoom+.1),icon:const Icon(Icons.zoom_in)),
         IconButton(tooltip:'Fit all',onPressed:()=>setZoom((MediaQuery.sizeOf(context).width-320)/w),icon:const Icon(Icons.fit_screen)),
         if(widget.navigation)IconButton(tooltip:'Fullscreen',onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(insetPadding:const EdgeInsets.all(8),child:SingleChildScrollView(child:Column(children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),StudioVisualCanvas(controller:c)])))),icon:const Icon(Icons.open_in_full)),
-        if(component!=null)TextButton(onPressed:()=>setState(()=>component=null),child:Text('Choose destination for $component · Cancel')),
+        if(component!=null)TextButton(onPressed:()=>setState(clearConnection),child:Text('Choose destination for $component · Cancel')),
       ])),
       SizedBox(height:(MediaQuery.sizeOf(context).height-300).clamp(400.0,850.0).toDouble(),child:LayoutBuilder(builder:(context,b)=>Stack(children:[
         Positioned.fill(child:InteractiveViewer(transformationController:transform,constrained:false,panEnabled:pan,boundaryMargin:const EdgeInsets.all(500),minScale:.12,maxScale:2,child:SizedBox(width:w,height:h,child:Stack(key:canvasKey,children:[
