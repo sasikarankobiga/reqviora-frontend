@@ -4,7 +4,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
   Widget _buildPrompt(BuildContext context) {
     final c = widget.controller;
     final d = c.draft;
-    final disabled = !c.canUseServerAi || busy || c.saving;
+    final disabled = !c.canUseServerAi || busy || cancelling || c.saving;
     return studioCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,6 +125,9 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                                   ? null
                                   : () async {
                                     final generation = _generation;
+                                    final originalDraft = c.draft;
+                                    final originalRevision = c.localRevision;
+                                    final originalTitle = item['title'];
                                     final value = await editText(
                                       context,
                                       title: 'Edit suggestion',
@@ -132,6 +135,13 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                                       lines: 3,
                                     );
                                     if (!_current(c, generation) ||
+                                        !identical(c.draft, originalDraft) ||
+                                        c.localRevision != originalRevision ||
+                                        !c.draft.aiSuggestions.any(
+                                          (entry) => identical(entry, item),
+                                        ) ||
+                                        item['status'] != 'pending' ||
+                                        item['title'] != originalTitle ||
                                         !c.canUseServerAi ||
                                         busy ||
                                         c.saving ||
@@ -152,6 +162,17 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                               disabled
                                   ? null
                                   : () {
+                                    if (!c.canUseServerAi ||
+                                        busy ||
+                                        cancelling ||
+                                        c.saving ||
+                                        !identical(widget.controller, c) ||
+                                        !c.draft.aiSuggestions.any(
+                                          (entry) => identical(entry, item),
+                                        ) ||
+                                        item['status'] != 'pending') {
+                                      return;
+                                    }
                                     c.change(() => item['status'] = 'rejected');
                                     _update(() {});
                                   },
@@ -187,9 +208,13 @@ extension _StudioAiPromptView on _StudioAiPromptState {
 
   void _accept(Map<String, String> item) {
     final c = widget.controller;
-    if (!c.canUseServerAi || busy) return;
+    if (!c.canUseServerAi || busy || cancelling || c.saving) return;
     final d = c.draft;
-    final title = item['title'] ?? '';
+    if (!d.aiSuggestions.any((entry) => identical(entry, item)) ||
+        item['status'] != 'pending') {
+      return;
+    }
+    final title = (item['title'] ?? '').trim();
     if (title.trim().isEmpty) return;
     if (item['kind'] == 'feature' && d.screens.isEmpty) {
       _update(() => status = 'Select a screen before accepting a feature.');
@@ -198,10 +223,16 @@ extension _StudioAiPromptView on _StudioAiPromptState {
     c.change(() {
       switch (item['kind']) {
         case 'audience':
-          if (!d.audiences.contains(title)) d.audiences.add(title);
+          if (!d.audiences.any(
+            (value) => value.trim().toLowerCase() == title.toLowerCase(),
+          )) {
+            d.audiences.add(title);
+          }
           d.audience = d.audiences.join(', ');
         case 'screen':
-          if (!d.screens.any((s) => s.name == title)) {
+          if (!d.screens.any(
+            (s) => s.name.trim().toLowerCase() == title.toLowerCase(),
+          )) {
             d.screens.add(
               StudioScreen(id: c.newId(), name: title, features: []),
             );
@@ -211,7 +242,11 @@ extension _StudioAiPromptView on _StudioAiPromptState {
           final selected =
               d.screens.where((s) => s.id == d.selectedScreenId).firstOrNull ??
               d.screens.first;
-          if (!selected.features.contains(title)) selected.features.add(title);
+          if (!selected.features.any(
+            (value) => value.trim().toLowerCase() == title.toLowerCase(),
+          )) {
+            selected.features.add(title);
+          }
         case 'requirement':
           d.idea = '${d.idea}\n$title'.trim();
       }

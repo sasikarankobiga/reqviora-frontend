@@ -109,10 +109,17 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
 
   Future<void> _submit() async {
     final c = widget.controller;
-    if (!c.canUseServerAi || busy || cancelling || _completedJobId != null) {
+    if (!c.canUseServerAi ||
+        c.saving ||
+        busy ||
+        cancelling ||
+        _completedJobId != null) {
       return;
     }
     final generation = _generation;
+    final submittedDraft = c.draft;
+    final submittedRevision = c.localRevision;
+    final submittedStep = widget.step;
     final recovery = _recovery;
     jobId ??= recovery.read();
     if (jobId == null && !consent) return;
@@ -131,8 +138,26 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
         }
         try {
           if (requestContext == null) {
+            final originalDraft = c.draft;
+            final originalRevision = c.localRevision;
+            final originalStep = widget.step;
             final confirmed = await repo.confirmedRequirements();
-            if (!_current(c, generation) || !c.canUseServerAi) return;
+
+            if (!_current(c, generation) || !c.canUseServerAi) {
+              return;
+            }
+
+            if (!identical(c.draft, originalDraft) ||
+                c.localRevision != originalRevision ||
+                widget.step != originalStep ||
+                c.saving) {
+              setState(
+                () =>
+                    status =
+                        'Project context changed. Review the latest draft before requesting AI suggestions.',
+              );
+              return;
+            }
             final d = c.draft;
             final text =
                 'Studio step: ${widget.step}\nProject: ${d.name}\nCategory: ${d.category}\n'
@@ -176,6 +201,17 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
         setState(() => status = 'Gemini builder job: ${job.state}.');
         if (job.terminal) {
           if (job.state == 'completed') {
+            if (!identical(c.draft, submittedDraft) ||
+                c.localRevision != submittedRevision ||
+                widget.step != submittedStep ||
+                c.saving) {
+              setState(
+                () =>
+                    status =
+                        'Draft changed while AI was running. Resume the saved job to review its suggestions.',
+              );
+              return;
+            }
             final additions = parseStudioBuilderSuggestions(job.result!);
             repo.ensureSession();
             c.change(() {
