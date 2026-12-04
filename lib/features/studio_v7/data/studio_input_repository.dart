@@ -68,15 +68,7 @@ class StudioInputRepository {
     final id = result['transcriptId'];
     if (id is! String ||
         !RegExp(
-          r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}
-      throw const FormatException(
-        'No reviewable server transcript was returned.',
-      );
-    }
-    return text;
-  }
-}
-,
+          r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
         ).hasMatch(id) ||
         id == '00000000-0000-0000-0000-000000000000' ||
         text is! String ||
