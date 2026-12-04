@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,15 +23,41 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
   String? _error;
   AiUsageWindow? _usage;
   AiQuota? _quota;
+  DateTime? _retryAt;
+  Timer? _retryTimer;
   @override
   void initState() {
     super.initState();
     Future.microtask(_load);
   }
 
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  bool get _canLoad => !_busy && !(_retryAt?.isAfter(DateTime.now()) ?? false);
+
+  void _scheduleRetryButton() {
+    _retryTimer?.cancel();
+    final remaining = _retryAt?.difference(DateTime.now());
+    if (remaining == null || remaining <= Duration.zero) return;
+    _retryTimer = Timer(
+      remaining > const Duration(minutes: 1)
+          ? const Duration(minutes: 1)
+          : remaining,
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _scheduleRetryButton();
+      },
+    );
+  }
+
   String _t(String en, String ta) => uiText(context, en, ta);
   Future<void> _load() async {
-    if (_busy) return;
+    if (!mounted || !_canLoad) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -46,6 +74,10 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
       }
     } catch (e) {
       if (mounted) {
+        if (e case ApiException(retryAfter: final delay?)) {
+          _retryAt = DateTime.now().add(delay);
+          _scheduleRetryButton();
+        }
         setState(
           () =>
               _error =
@@ -107,7 +139,7 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
                           )
                           .toList(),
                   onChanged:
-                      _busy
+                      !_canLoad
                           ? null
                           : (v) {
                             if (v != null) {
@@ -137,6 +169,11 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
+            if (_error != null)
+              TextButton(
+                onPressed: _canLoad ? _load : null,
+                child: Text(_t('Retry', 'மீண்டும் முயலவும்')),
+              ),
             if (quota != null)
               Card(
                 child: Padding(
@@ -145,17 +182,43 @@ class _ProjectAiUsagePageState extends ConsumerState<ProjectAiUsagePage> {
                     spacing: 22,
                     runSpacing: 12,
                     children: [
-                      _Metric('Partition', quota.partition),
-                      _Metric('Window', '${quota.windowSeconds}s'),
-                      _Metric('API requests', '${quota.apiRequests}'),
-                      _Metric('AI submissions', '${quota.aiSubmissions}'),
-                      _Metric('Stitch requests', '${quota.stitchRequests}'),
-                      _Metric('Rate-limit mode', quota.rateLimitMode),
                       _Metric(
-                        'Paid token limit',
+                        _t('Partition', 'வரம்பின் பிரிவு'),
+                        quota.partition,
+                      ),
+                      _Metric(
+                        _t('Window (seconds)', 'கால அளவு (விநாடிகள்)'),
+                        '${quota.windowSeconds}',
+                      ),
+                      _Metric(
+                        _t('API requests', 'API கோரிக்கைகள்'),
+                        '${quota.apiRequests}',
+                      ),
+                      _Metric(
+                        _t('AI submissions', 'AI சமர்ப்பிப்புகள்'),
+                        '${quota.aiSubmissions}',
+                      ),
+                      _Metric(
+                        _t('Stitch requests', 'Stitch கோரிக்கைகள்'),
+                        '${quota.stitchRequests}',
+                      ),
+                      _Metric(
+                        _t('Rate-limit mode', 'விகித வரம்பு முறை'),
+                        quota.rateLimitMode,
+                      ),
+                      _Metric(
+                        _t('Paid token limit', 'கட்டண டோக்கன் வரம்பு'),
                         quota.projectTokenLimit?.toString() ??
                             _t('Not configured', 'கட்டமைக்கப்படவில்லை'),
                       ),
+                      if (quota.remainingProjectTokens case final remaining?)
+                        _Metric(
+                          _t(
+                            'Remaining project tokens',
+                            'மீதமுள்ள திட்ட டோக்கன்கள்',
+                          ),
+                          '$remaining',
+                        ),
                     ],
                   ),
                 ),

@@ -2,6 +2,16 @@
 
 Updated: 2026-12-04 (Asia/Colombo)
 
+## Latest cross-repository verification batch
+
+Work started from frontend `8003f98e4733510506087b8689fc04119980beeb` and backend `7c1b473ec29bf969b22ca175da62223f39c08936`. Both changes target `Varmitha`. The older results below describe their own checkpoints.
+
+- Project AI usage now shows the server-reported remaining token allowance when available. The backend exposes `Retry-After` to configured browser origins, and the project usage page honors the delay for manual retries and refresh. The API client preserves the existing manual retry model.
+- Studio can resume a previously acknowledged builder-assist job within the same tab and account/project scope. It fetches server status and keeps the job receipt through the editor's explicit save. A refresh before the submission response arrives still needs server-side job discovery for recovery.
+- Backend Release build succeeded. The local backend suite ran 455 passing tests with 12 skips, including a new CORS integration test for allowed and excluded origins. The Flutter suite passed all 940 tests. The G1 schema, fixture, OpenAPI inventory, and RBAC checks passed.
+- The earlier live Gemini run passed. In the same run, Stitch discovery, generation and screen retrieval reached HTML asset download, which returned HTTP 401. The asset recovery already on backend `Varmitha` still needs a credentialed live rerun. The live workflow requires the protected `develop` verification environment or an authorized isolated local configuration. [Provider verification, attempt 2](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47276379508/attempts/2)
+- Deployment decisions require isolated-browser acceptance with disposable accounts, SMTP and OTP, provider and PayHere sandbox verification, administrator and privacy tests under real roles, and owner approval. The protected demo was outside this batch.
+
 ## Repository status
 
 - Frontend branch/checkpoint inspected: `Varmitha` at `672b9f0afd668884bfab9d3edf27b53e04d71c93` before this change.
