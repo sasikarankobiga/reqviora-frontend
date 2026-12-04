@@ -4,7 +4,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
   Widget _layers(StudioController c) {
     final screen = active;
     return studioCard(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[const Icon(Icons.layers_outlined,color:violet,size:18),const SizedBox(width:8),const Expanded(child:Text('Layers',style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),
+      Row(children:[const Icon(Icons.layers_outlined,color:violet,size:18),const SizedBox(width:8),Expanded(child:Text(uiText(context, 'Layers', 'அடுக்குகள்'),style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),
         IconButton(tooltip:'Add component',onPressed:screen==null || c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
       const Divider(height:12,color:border),
       if(screen==null)const Text('Select a screen first.',style:TextStyle(color:muted,fontSize:12)) else ...[
@@ -86,10 +86,26 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         ? rawPack
         : packNames.first;
     return studioCard(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[const Icon(Icons.tune_rounded,color:violet,size:18),const SizedBox(width:7),const Expanded(child:Text('Properties',style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),if(locked)const Icon(Icons.lock_outline,size:17,color:muted)]),
+      Row(children:[const Icon(Icons.tune_rounded,color:violet,size:18),const SizedBox(width:7),Expanded(child:Text(uiText(context, 'Properties', 'பண்புகள்'),style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),if(locked)const Icon(Icons.lock_outline,size:17,color:muted)]),
       const SizedBox(height:4),Text(name,style:const TextStyle(color:muted,fontSize:12)),const Divider(height:23,color:border),
-      const Text('Alignment',style:TextStyle(color:muted,fontSize:11)),const SizedBox(height:7),
-      SegmentedButton<String>(segments:const [ButtonSegment(value:'left',icon:Icon(Icons.format_align_left,size:17)),ButtonSegment(value:'center',icon:Icon(Icons.format_align_center,size:17)),ButtonSegment(value:'right',icon:Icon(Icons.format_align_right,size:17))],
+      Text(uiText(context, 'Alignment', 'சீரமைப்பு'),style:TextStyle(color:muted,fontSize:11)),const SizedBox(height:7),
+      SegmentedButton<String>(segments:[
+        ButtonSegment(
+          value:'left',
+          icon:const Icon(Icons.format_align_left,size:17),
+          tooltip:uiText(context,'Align left','இடப்புறச் சீரமைப்பு'),
+        ),
+        ButtonSegment(
+          value:'center',
+          icon:const Icon(Icons.format_align_center,size:17),
+          tooltip:uiText(context,'Align center','மையச் சீரமைப்பு'),
+        ),
+        ButtonSegment(
+          value:'right',
+          icon:const Icon(Icons.format_align_right,size:17),
+          tooltip:uiText(context,'Align right','வலப்புறச் சீரமைப்பு'),
+        ),
+      ],
         selected:{align},onSelectionChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['alignment']=v.first)),
       const SizedBox(height:14),Text('Width · ${width.round()}%',style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
       Slider(value:width,min:40,max:100,divisions:12,onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['width']=c.draft.snapToGrid?(v/5).round()*5:v)),
@@ -98,29 +114,29 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
       Text('Opacity · ${opacity.round()}%',style:const TextStyle(color:ink,fontSize:11,fontWeight:FontWeight.w700)),
       Slider(value:opacity,min:25,max:100,divisions:15,onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['opacity']=v)),
       if(name.toLowerCase().contains('image') || (properties['kind']??'').toString().toLowerCase()=='image') ...[
-        const Divider(height:23,color:border),const Text('Image source',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
+        const Divider(height:23,color:border),Text(uiText(context, 'Image source', 'பட மூலம்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
         const SizedBox(height:7),DropdownButtonFormField<int>(key:ValueKey('asset-$name-${c.draft.assets.length}'),
           initialValue:c.draft.assets.isEmpty?null:safeNumber('assetIndex',0,0,(c.draft.assets.length-1).toDouble()).toInt(),
           decoration:const InputDecoration(labelText:'Choose uploaded image'),
           items:[for(var i=0;i<c.draft.assets.length;i++) DropdownMenuItem(value:i,child:Text(c.draft.assets[i]['name']??'Asset ${i+1}'))],
           onChanged:locked || c.draft.assets.isEmpty ? null : (v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
-        if(c.draft.assets.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Add images in Step 3 · Theme & Brand.',style:TextStyle(color:muted,fontSize:11))),
+        if(c.draft.assets.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Add images in the Brand Assets step · Theme & Brand.',style:TextStyle(color:muted,fontSize:11))),
         const SizedBox(height:9),
       ],
-      const Divider(height:23,color:border),const Text('Content label',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
+      const Divider(height:23,color:border),Text(uiText(context, 'Content label', 'உள்ளடக்கப் பெயர்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),TextFormField(key:ValueKey('label-${screen.id}-$name'),
         initialValue:(properties['label']??name).toString(),maxLines:1,
         enabled:!locked,decoration:const InputDecoration(hintText:'Displayed text'),
         onChanged:(value)=>edit(()=>propertiesOf(screen,name)['label']=value)),
-      const SizedBox(height:12),const Text('Component style',style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:8),
+      const SizedBox(height:12),Text(uiText(context, 'Component style', 'கூறு வடிவம்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:8),
       DropdownButtonFormField<String>(key:ValueKey('style-$name-$pack'),initialValue:pack,isExpanded:true,
         decoration:const InputDecoration(labelText:'Style pack'),items:[for(final p in packNames)DropdownMenuItem(value:p,child:Text(p))],
         onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['style']=v??pack)),
-      const SizedBox(height:12),OutlinedButton.icon(onPressed:locked?null:()=>renameElement(screen,name),icon:const Icon(Icons.edit_outlined,size:17),label:const Text('Rename layer')),
+      const SizedBox(height:12),OutlinedButton.icon(onPressed:locked?null:()=>renameElement(screen,name),icon:const Icon(Icons.edit_outlined,size:17),label:Text(uiText(context, 'Rename layer', 'அடுக்கின் பெயரை மாற்று'))),
       const SizedBox(height:7),OutlinedButton.icon(onPressed:locked?null:()=>editNavigation(screen,name),icon:const Icon(Icons.route_outlined,size:17),label:const Text('Tap action / route')),
       const SizedBox(height:7),Wrap(spacing:7,runSpacing:7,children:[
-        OutlinedButton.icon(onPressed:locked?null:()=>duplicateElement(screen,name),icon:const Icon(Icons.copy_outlined,size:16),label:const Text('Duplicate')),
-        OutlinedButton.icon(onPressed:locked?null:()=>removeElement(screen,name),icon:const Icon(Icons.delete_outline,size:16),label:const Text('Delete')),
+        OutlinedButton.icon(onPressed:locked?null:()=>duplicateElement(screen,name),icon:const Icon(Icons.copy_outlined,size:16),label:Text(uiText(context, 'Duplicate', 'நகலெடு'))),
+        OutlinedButton.icon(onPressed:locked?null:()=>removeElement(screen,name),icon:const Icon(Icons.delete_outline,size:16),label:Text(uiText(context, 'Delete', 'நீக்கு'))),
       ]),
       const Divider(height:23,color:border),
       Text('Navigation · ${c.draft.rules.where((r)=>r.screenId==screen.id).length} actions',style:const TextStyle(fontWeight:FontWeight.w800,color:ink,fontSize:12)),
