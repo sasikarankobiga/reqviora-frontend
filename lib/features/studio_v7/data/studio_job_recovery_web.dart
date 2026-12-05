@@ -26,6 +26,7 @@ Stream<void> watch(String jobKey, String pendingKey) => web
     .map<void>((_) {});
 
 Future<bool?> withLock(String name, Future<void> Function() action) async {
+  final runInCallerZone = Zone.current.bindCallback(action);
   Object? failure;
   StackTrace? stack;
   var acquired = false;
@@ -33,7 +34,7 @@ Future<bool?> withLock(String name, Future<void> Function() action) async {
     if (lock == null) return null;
     acquired = true;
     try {
-      await action();
+      await runInCallerZone();
     } catch (error, trace) {
       failure = error;
       stack = trace;
