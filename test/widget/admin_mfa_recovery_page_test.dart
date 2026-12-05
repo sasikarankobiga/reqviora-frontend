@@ -228,7 +228,8 @@ void main() {
 
     authSession.signIn('new-session');
 
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(field('admin-recovery-denied'), findsOneWidget);
 
     response.complete(http.Response('', 202));
 
@@ -262,7 +263,10 @@ void main() {
     await prepare(tester, email: 'invalid-email');
     await tap(tester, 'admin-recovery-submit');
     expect(requests, 0);
-    expect(find.text('சரியான நிர்வாகி மின்னஞ்சல் முகவரியை உள்ளிடவும்.'), findsOneWidget);
+    expect(
+      find.text('சரியான நிர்வாகி மின்னஞ்சல் முகவரியை உள்ளிடவும்.'),
+      findsOneWidget,
+    );
     final confirm = field('admin-recovery-confirm');
     expect(tester.widget<CheckboxListTile>(confirm).value, isTrue);
     await tester.ensureVisible(field('admin-recovery-email'));
@@ -275,7 +279,10 @@ void main() {
     expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
     await tap(tester, 'admin-recovery-submit');
     expect(requests, 1);
-    expect(find.text('தகுதி இருந்தால் பாதுகாப்பான மீட்பு வழிமுறைகள் அனுப்பப்படும்.'), findsOneWidget);
+    expect(
+      find.text('தகுதி இருந்தால் பாதுகாப்பான மீட்பு வழிமுறைகள் அனுப்பப்படும்.'),
+      findsOneWidget,
+    );
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
     expect(authSession.authenticated, isTrue);
     await closePage(tester);

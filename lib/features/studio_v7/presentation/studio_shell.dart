@@ -74,7 +74,7 @@ class StudioShell extends ConsumerWidget {
           if (desktop) const LanguageSwitcher(),
           const AuthenticatedAvatar(radius: 16),
           const SizedBox(width: 8),
-          if (compactHeader)
+          if (headerWidth < 950)
             IconButton(tooltip: label('Logout'), onPressed: canLogout ? logout : null,
               icon: const Icon(Icons.logout, size: 20))
           else
