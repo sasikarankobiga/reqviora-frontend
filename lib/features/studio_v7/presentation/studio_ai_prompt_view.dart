@@ -12,8 +12,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
         children: [
           heading(
             'AI prompt & human review',
-            subtitle:
-                'Gemini builder suggestions use the configured backend. Review each suggestion before saving it.',
+            subtitle: 'Gemini builder suggestions use the configured backend. Review each suggestion before saving it.',
           ),
           const SizedBox(height: 10),
           TextFormField(
@@ -35,8 +34,9 @@ extension _StudioAiPromptView on _StudioAiPromptState {
               title: const Text(
                 'I consent to sending project context and this prompt to the configured AI provider.',
               ),
-              onChanged:
-                  disabled ? null : (v) => _update(() => consent = v ?? false),
+              onChanged: disabled
+                  ? null
+                  : (v) => _update(() => consent = v ?? false),
             ),
           ),
           ExternalAiPolicyButton(disabled: busy),
@@ -47,12 +47,11 @@ extension _StudioAiPromptView on _StudioAiPromptState {
               FilledButton.icon(
                 onPressed:
                     disabled ||
-                            cancelling ||
-                            _completedJobId != null ||
-                            _unresolvedSubmission ||
-                            (!consent && jobId == null)
-                        ? null
-                        : _submit,
+                        cancelling ||
+                        _completedJobId != null ||
+                        (!consent && jobId == null && !_unresolvedSubmission)
+                    ? null
+                    : _submit,
                 icon: Icon(
                   busy ? Icons.hourglass_top : Icons.auto_awesome,
                   size: 18,
@@ -63,23 +62,23 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                       : jobId != null
                       ? 'Resume job'
                       : requestKey != null
-                      ? 'Retry submission'
+                      ? _receiptText('Check submission', 'கோரிக்கையைச் சரிபார்')
                       : 'Request AI suggestions',
                 ),
               ),
               if (jobId != null)
                 OutlinedButton(
-                  onPressed:
-                      cancelling || c.saving || !c.canUseServerAi
-                          ? null
-                          : _cancel,
+                  onPressed: cancelling || c.saving || !c.canUseServerAi
+                      ? null
+                      : _cancel,
                   child: const Text('Cancel job'),
                 ),
               if (_unresolvedSubmission)
-                const Text(
-                  'Previous submission status is unknown. '
-                  'A new AI request is blocked to avoid duplication. '
-                  'Contact the project administrator for recovery.',
+                Text(
+                  _receiptText(
+                    'Check the previous submission before starting another AI job.',
+                    'புதிய AI பணியைத் தொடங்கும் முன் முந்தைய கோரிக்கையைச் சரிபார்க்கவும்.',
+                  ),
                 ),
             ],
           ),
@@ -118,62 +117,58 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                           child: const Text('Accept'),
                         ),
                         TextButton(
-                          onPressed:
-                              disabled
-                                  ? null
-                                  : () async {
-                                    final generation = _generation;
-                                    final originalDraft = c.draft;
-                                    final originalRevision = c.localRevision;
-                                    final originalTitle = item['title'];
-                                    final value = await editText(
-                                      context,
-                                      title: 'Edit suggestion',
-                                      initial: item['title'] ?? '',
-                                      lines: 3,
-                                    );
-                                    if (!_current(c, generation) ||
-                                        !identical(c.draft, originalDraft) ||
-                                        c.localRevision != originalRevision ||
-                                        !c.draft.aiSuggestions.any(
-                                          (entry) => identical(entry, item),
-                                        ) ||
-                                        item['status'] != 'pending' ||
-                                        item['title'] != originalTitle ||
-                                        !c.canUseServerAi ||
-                                        busy ||
-                                        c.saving ||
-                                        value == null ||
-                                        value.trim().isEmpty ||
-                                        value.length > 620) {
-                                      return;
-                                    }
-                                    c.change(
-                                      () => item['title'] = value.trim(),
-                                    );
-                                    _update(() {});
-                                  },
+                          onPressed: disabled
+                              ? null
+                              : () async {
+                                  final generation = _generation;
+                                  final originalDraft = c.draft;
+                                  final originalRevision = c.localRevision;
+                                  final originalTitle = item['title'];
+                                  final value = await editText(
+                                    context,
+                                    title: 'Edit suggestion',
+                                    initial: item['title'] ?? '',
+                                    lines: 3,
+                                  );
+                                  if (!_current(c, generation) ||
+                                      !identical(c.draft, originalDraft) ||
+                                      c.localRevision != originalRevision ||
+                                      !c.draft.aiSuggestions.any(
+                                        (entry) => identical(entry, item),
+                                      ) ||
+                                      item['status'] != 'pending' ||
+                                      item['title'] != originalTitle ||
+                                      !c.canUseServerAi ||
+                                      busy ||
+                                      c.saving ||
+                                      value == null ||
+                                      value.trim().isEmpty ||
+                                      value.length > 620) {
+                                    return;
+                                  }
+                                  c.change(() => item['title'] = value.trim());
+                                  _update(() {});
+                                },
                           child: const Text('Edit'),
                         ),
                         TextButton(
-                          onPressed:
-                              disabled
-                                  ? null
-                                  : () {
-                                    if (!c.canUseServerAi ||
-                                        busy ||
-                                        cancelling ||
-                                        c.saving ||
-                                        !identical(widget.controller, c) ||
-                                        !c.draft.aiSuggestions.any(
-                                          (entry) => identical(entry, item),
-                                        ) ||
-                                        item['status'] != 'pending') {
-                                      return;
-                                    }
-                                    c.change(() => item['status'] = 'rejected');
-                                    _update(() {});
-                                  },
+                          onPressed: disabled
+                              ? null
+                              : () {
+                                  if (!c.canUseServerAi ||
+                                      busy ||
+                                      cancelling ||
+                                      c.saving ||
+                                      !identical(widget.controller, c) ||
+                                      !c.draft.aiSuggestions.any(
+                                        (entry) => identical(entry, item),
+                                      ) ||
+                                      item['status'] != 'pending') {
+                                    return;
+                                  }
+                                  c.change(() => item['status'] = 'rejected');
+                                  _update(() {});
+                                },
                           child: const Text('Reject'),
                         ),
                       ],
@@ -251,9 +246,8 @@ extension _StudioAiPromptView on _StudioAiPromptState {
       item['status'] = 'accepted';
     });
     _update(
-      () =>
-          status =
-              'Suggestion accepted locally. Save reviewed suggestions to persist.',
+      () => status =
+          'Suggestion accepted locally. Save reviewed suggestions to persist.',
     );
   }
 }
