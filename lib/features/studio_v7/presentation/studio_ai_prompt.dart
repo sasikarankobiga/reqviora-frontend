@@ -13,6 +13,7 @@ import 'studio_ui.dart';
 import '../../privacy/presentation/external_ai_policy_dialog.dart';
 
 part 'studio_ai_prompt_view.dart';
+part 'studio_ai_submission.dart';
 
 /// Structured server suggestions are never silently applied.
 class StudioAiPrompt extends ConsumerStatefulWidget {
@@ -59,7 +60,7 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
       _generation,
     );
     jobId = _recovery.read();
-    requestKey = null;
+    requestKey = _recovery.readPendingKey();
     requestContext = null;
     _completedJobId = null;
     busy = false;
@@ -70,6 +71,9 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
             ? null
             : 'Previous AI job found. Resume to retrieve its status and suggestions.';
   }
+
+  bool get _unresolvedSubmission =>
+      jobId == null && requestKey != null && requestContext == null;
 
   bool _current(StudioController controller, int generation) =>
       mounted &&
@@ -107,125 +111,7 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
     }
   }
 
-  Future<void> _submit() async {
-    final c = widget.controller;
-    if (!c.canUseServerAi || busy || cancelling || _completedJobId != null) {
-      return;
-    }
-    final generation = _generation;
-    final recovery = _recovery;
-    jobId ??= recovery.read();
-    if (jobId == null && !consent) return;
-    setState(() {
-      busy = true;
-      status = 'Preparing authenticated request…';
-    });
-    try {
-      final repo = StudioAiRepository(ref.read(apiClientProvider), c.projectId);
-      if (jobId == null) {
-        if (!recovery.beginSubmission()) {
-          setState(
-            () => status = 'A submission is in progress for this project.',
-          );
-          return;
-        }
-        try {
-          if (requestContext == null) {
-            final confirmed = await repo.confirmedRequirements();
-            if (!_current(c, generation) || !c.canUseServerAi) return;
-            final d = c.draft;
-            final text =
-                'Studio step: ${widget.step}\nProject: ${d.name}\nCategory: ${d.category}\n'
-                'Platform: ${d.targets.join(", ")}\nAudience: ${d.audiences.join(", ")}\n'
-                'Request: ${d.aiPrompt}\nConfirmed requirements:\n${confirmed.join("\n")}\n'
-                'Selected screens and features: ${d.screens.map((s) => "${s.name}: ${s.features.join(", ")}").join("; ")}\n'
-                'Project brief: ${d.idea}';
-            if (text.length > 20000) {
-              setState(
-                () =>
-                    status =
-                        'Project context exceeds the provider limit. Shorten the project brief or prompt.',
-              );
-              return;
-            }
-            requestContext = text;
-            requestKey = const Uuid().v4();
-          }
-          final receipt = await repo.submitBuilder(
-            requestContext!,
-            requestKey!,
-          );
-          repo.ensureSession();
-          recovery.remember(receipt.id);
-          if (!_current(c, generation)) return;
-          jobId = receipt.id;
-        } finally {
-          recovery.endSubmission();
-        }
-      }
-      final id = jobId!;
-      for (
-        var attempt = 0;
-        attempt < 120 && _current(c, generation);
-        attempt++
-      ) {
-        final job = await repo.job(id);
-        if (!_current(c, generation) || jobId != id || !c.canUseServerAi) {
-          return;
-        }
-        setState(() => status = 'Gemini builder job: ${job.state}.');
-        if (job.terminal) {
-          if (job.state == 'completed') {
-            final additions = parseStudioBuilderSuggestions(job.result!);
-            repo.ensureSession();
-            c.change(() {
-              final items = c.draft.aiSuggestions;
-              for (final item in additions) {
-                if (!items.any(
-                  (e) =>
-                      e['kind'] == item['kind'] && e['title'] == item['title'],
-                )) {
-                  items.add(item);
-                }
-              }
-            });
-            _completedJobId = id;
-            setState(
-              () =>
-                  status =
-                      'Received ${additions.length} suggestions. Review before saving.',
-            );
-          } else {
-            recovery.clear(id);
-          }
-          jobId = null;
-          requestKey = null;
-          requestContext = null;
-          return;
-        }
-        await Future<void>.delayed(const Duration(seconds: 2));
-      }
-      if (_current(c, generation)) {
-        setState(
-          () =>
-              status =
-                  'Job still pending. Resume the same job to check its status.',
-        );
-      }
-    } catch (e) {
-      if (_current(c, generation)) {
-        if (e is ApiException && e.statusCode == 404 && jobId != null) {
-          recovery.clear(jobId!);
-          jobId = null;
-          requestKey = null;
-          requestContext = null;
-        }
-        setState(() => status = studioAiError(e));
-      }
-    } finally {
-      if (_current(c, generation)) setState(() => busy = false);
-    }
-  }
+  Future<void> _submit() => _submitRequest();
 
   Future<void> _cancel() async {
     final id = jobId;

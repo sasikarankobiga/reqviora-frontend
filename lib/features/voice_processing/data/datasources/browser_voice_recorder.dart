@@ -18,7 +18,7 @@ external void _resume();
 external void _cancel();
 
 @JS('reqvioraVoiceRecorder.play')
-external JSPromise<JSBoolean> _play(JSUint8Array bytes);
+external JSPromise<JSBoolean> _play(JSUint8Array bytes, JSString mimeType);
 
 @JS('reqvioraVoiceRecorder.stopPlayback')
 external void _stopPlayback();
@@ -42,13 +42,13 @@ class BrowserVoiceRecorder {
     );
   }
 
-  Future<void> play(Uint8List bytes) async {
-    await _play(bytes.toJS).toDart;
+  Future<void> play(Uint8List bytes, {String mimeType = 'audio/webm'}) async {
+    await _play(bytes.toJS, mimeType.toJS).toDart;
   }
 
   void stopPlayback() => _stopPlayback();
 
-  void pause()=>_pause();
-  void resume()=>_resume();
+  void pause() => _pause();
+  void resume() => _resume();
   void cancel() => _cancel();
 }

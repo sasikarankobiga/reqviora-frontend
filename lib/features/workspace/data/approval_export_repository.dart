@@ -1,9 +1,16 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/auth/auth_session.dart';
 
 class ApprovalExportRepository {
   const ApprovalExportRepository(this.api);
 
   final ApiClient api;
+
+  void _checkSession(int generation) {
+    if (authSession.generation != generation) {
+      throw const ApiException(401, 'The account session changed.');
+    }
+  }
 
   String _project(String projectId) => '/api/projects/$projectId';
 
@@ -32,6 +39,23 @@ class ApprovalExportRepository {
     }
   }
 
+  void _requireMatchingId(dynamic actual, String expected, String field) {
+    if (actual is! String || actual.toLowerCase() != expected.toLowerCase()) {
+      throw FormatException('Unexpected $field in server response.');
+    }
+  }
+
+  void _validateResponseId(dynamic value, String field) {
+    if (value is! String) {
+      throw FormatException('Missing $field in server response.');
+    }
+    try {
+      _requireGuid(value, field);
+    } on ArgumentError {
+      throw FormatException('Invalid $field in server response.');
+    }
+  }
+
   Future<Map<String, dynamic>> approve({
     required String projectId,
     required String expectedConcurrencyToken,
@@ -49,18 +73,43 @@ class ApprovalExportRepository {
       throw ArgumentError('Concurrency token is required');
     }
 
-    return _object(
+    final generation = authSession.generation;
+    final result = _object(
       await api.post('${_project(projectId)}/approvals', {
         'expectedConcurrencyToken': expectedConcurrencyToken,
         'validationRunId': validationRunId,
       }),
     );
+
+    _validateResponseId(result['revisionId'], 'revision ID');
+    _requireMatchingId(
+      result['validationRunId'],
+      validationRunId,
+      'validation run ID',
+    );
+    if (result.containsKey('projectId')) {
+      _requireMatchingId(result['projectId'], projectId, 'project ID');
+    }
+
+    _checkSession(generation);
+    return result;
   }
 
   Future<List<Map<String, dynamic>>> getRevisions(String projectId) async {
     _requireGuid(projectId, 'project ID');
 
-    return _list(await api.get('${_project(projectId)}/approvals'));
+    final generation = authSession.generation;
+    final result = _list(await api.get('${_project(projectId)}/approvals'));
+
+    for (final item in result) {
+      _validateResponseId(item['revisionId'], 'revision ID');
+      if (item.containsKey('projectId')) {
+        _requireMatchingId(item['projectId'], projectId, 'project ID');
+      }
+    }
+
+    _checkSession(generation);
+    return result;
   }
 
   Future<Map<String, dynamic>> getRevision(
@@ -70,9 +119,18 @@ class ApprovalExportRepository {
     _requireGuid(projectId, 'project ID');
     _requireGuid(revisionId, 'revision ID');
 
-    return _object(
+    final generation = authSession.generation;
+    final result = _object(
       await api.get('${_project(projectId)}/approvals/$revisionId'),
     );
+
+    _requireMatchingId(result['revisionId'], revisionId, 'revision ID');
+    if (result.containsKey('projectId')) {
+      _requireMatchingId(result['projectId'], projectId, 'project ID');
+    }
+
+    _checkSession(generation);
+    return result;
   }
 
   Future<Map<String, dynamic>> createExport(
@@ -82,18 +140,40 @@ class ApprovalExportRepository {
     _requireGuid(projectId, 'project ID');
     _requireGuid(revisionId, 'revision ID');
 
-    return _object(
+    final generation = authSession.generation;
+    final result = _object(
       await api.post(
         '${_project(projectId)}/exports/from-revision/$revisionId',
         {},
       ),
     );
+
+    _validateResponseId(result['exportId'], 'export ID');
+    _requireMatchingId(
+      result['approvedRevisionId'],
+      revisionId,
+      'approved revision ID',
+    );
+
+    _checkSession(generation);
+    return result;
   }
 
   Future<List<Map<String, dynamic>>> getExports(String projectId) async {
     _requireGuid(projectId, 'project ID');
 
-    return _list(await api.get('${_project(projectId)}/exports'));
+    final generation = authSession.generation;
+    final result = _list(await api.get('${_project(projectId)}/exports'));
+
+    for (final item in result) {
+      _validateResponseId(item['exportId'], 'export ID');
+      if (item.containsKey('approvedRevisionId')) {
+        _validateResponseId(item['approvedRevisionId'], 'approved revision ID');
+      }
+    }
+
+    _checkSession(generation);
+    return result;
   }
 
   Future<Map<String, dynamic>> getExport(
@@ -103,16 +183,30 @@ class ApprovalExportRepository {
     _requireGuid(projectId, 'project ID');
     _requireGuid(exportId, 'export ID');
 
-    return _object(await api.get('${_project(projectId)}/exports/$exportId'));
+    final generation = authSession.generation;
+    final result = _object(
+      await api.get('${_project(projectId)}/exports/$exportId'),
+    );
+
+    _requireMatchingId(result['exportId'], exportId, 'export ID');
+
+    if (result.containsKey('approvedRevisionId')) {
+      _validateResponseId(result['approvedRevisionId'], 'approved revision ID');
+    }
+
+    _checkSession(generation);
+    return result;
   }
 
   Future<List<int>> downloadExport(String projectId, String exportId) async {
     _requireGuid(projectId, 'project ID');
     _requireGuid(exportId, 'export ID');
 
+    final generation = authSession.generation;
     final bytes = await api.getBytes(
       '${_project(projectId)}/exports/$exportId/download',
     );
+    _checkSession(generation);
 
     if (bytes.length < 4 ||
         bytes[0] != 0x50 ||

@@ -1,0 +1,124 @@
+part of 'studio_intake.dart';
+
+extension _IntakePart5 on _StudioIntakePageState {
+  List<Widget> _voiceFields(
+    BuildContext context,
+    StudioController c,
+    StudioDraft d,
+    bool editable,
+  ) => [
+    heading(
+      uiText(context, 'Voice input', 'குரல் உள்ளீடு'),
+      subtitle: uiText(
+        context,
+        'Record and play back audio, or use supported browser dictation.',
+        'ஒலியைப் பதிவு செய்து இயக்கவும் அல்லது ஆதரிக்கப்படும் குரல் உள்ளீட்டைப் பயன்படுத்தவும்.',
+      ),
+    ),
+    const SizedBox(height: 10),
+    DropdownButtonFormField<String>(
+      initialValue: language,
+      items: const [
+        DropdownMenuItem(value: 'en-US', child: Text('English')),
+        DropdownMenuItem(value: 'ta-LK', child: Text('Tamil')),
+      ],
+      onChanged:
+          !editable || busy || recording || dictating || voiceBusy
+              ? null
+              : (v) => _refreshIntake(() => language = v!),
+    ),
+    const SizedBox(height: 12),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('studio-upload-audio'),
+          onPressed:
+              !editable || busy || recording || dictating || voiceBusy
+                  ? null
+                  : () => _selectAudio(c),
+          icon: const Icon(Icons.upload_file),
+          label: Text(
+            uiText(context, 'Upload audio', 'ஒலிக்கோப்பைப் பதிவேற்று'),
+          ),
+        ),
+        FilledButton.icon(
+          onPressed:
+              voiceBusy || dictating || (!recording && (!editable || busy))
+                  ? null
+                  : record,
+          icon: Icon(recording ? Icons.stop : Icons.mic),
+          label: Text(
+            recording
+                ? uiText(context, 'Stop recording', 'பதிவை நிறுத்து')
+                : uiText(context, 'Record audio', 'ஒலியைப் பதிவு செய்'),
+          ),
+        ),
+        if (recording)
+          OutlinedButton.icon(
+            onPressed:
+                voiceBusy
+                    ? null
+                    : () {
+                      if (paused) {
+                        recorder.resume();
+                      } else {
+                        recorder.pause();
+                      }
+                      _refreshIntake(() => paused = !paused);
+                    },
+            icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+            label: Text(
+              paused
+                  ? uiText(context, 'Resume', 'தொடர்')
+                  : uiText(context, 'Pause', 'இடைநிறுத்து'),
+            ),
+          ),
+        if (audio != null)
+          OutlinedButton.icon(
+            onPressed:
+                recording || voiceBusy || dictating || busy
+                    ? null
+                    : () => _playSelectedAudio(c),
+            icon: const Icon(Icons.play_arrow),
+            label: Text(uiText(context, 'Play recording', 'பதிவை இயக்கு')),
+          ),
+        OutlinedButton.icon(
+          onPressed:
+              !editable || busy || voiceBusy || recording
+                  ? null
+                  : () => dictate(c),
+          icon: const Icon(Icons.record_voice_over),
+          label: Text(
+            dictating
+                ? uiText(context, 'Stop dictation', 'குரல் உள்ளீட்டை நிறுத்து')
+                : uiText(context, 'Dictate', 'குரல் உள்ளீடு'),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 12),
+    TextField(
+      controller: voice,
+      enabled: editable,
+      maxLines: 5,
+      decoration: InputDecoration(
+        labelText: uiText(
+          context,
+          'Editable transcript',
+          'திருத்தக்கூடிய குரல் உரை',
+        ),
+      ),
+      onChanged: (v) => c.change(() => d.voiceTranscript = v),
+    ),
+    Text(
+      uiText(
+        context,
+        'Audio is temporary. Dictation depends on browser and language support.',
+        'ஒலிப்பதிவு தற்காலிகமானது. குரல் உள்ளீடு உலாவி மற்றும் மொழி ஆதரவைப் பொறுத்தது.',
+      ),
+      style: const TextStyle(color: muted, fontSize: 11),
+    ),
+  ];
+}
