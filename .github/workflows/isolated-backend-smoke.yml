@@ -2,7 +2,7 @@ name: Isolated frontend-backend smoke
 
 on:
   push:
-    branches: [develop, Kobiga]
+    branches: [develop, Kobiga, Varmitha]
   workflow_dispatch:
 
 permissions:
