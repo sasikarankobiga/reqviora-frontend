@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -21,6 +22,7 @@ void main() {
     WidgetTester tester,
     Future<http.Response> Function(http.Request) handler, {
     bool allowed = true,
+    Locale locale = const Locale('en'),
   }) async {
     final api = ApiClient(MockClient(handler));
 
@@ -28,6 +30,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('en'), Locale('ta')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: AdminMfaRecoveryPage(
           repository: AdminMfaRepository(api),
           canRequestRecovery: allowed,
@@ -237,6 +242,33 @@ void main() {
 
     expect(authSession.token, 'new-session');
 
+    await closePage(tester);
+  });
+
+  testWidgets('Tamil recovery preserves authorization and confirmation', (
+    tester,
+  ) async {
+    authSession.signIn('supervisor-session');
+    var requests = 0;
+    await openPage(tester, (request) async {
+      requests++;
+      expect(request.url.path, '/api/security/admin-mfa/recovery/request');
+      expect(jsonDecode(request.body), {'adminEmail': 'admin@example.com'});
+      return http.Response('', 202);
+    }, locale: const Locale('ta'));
+    expect(find.text('நிர்வாகி MFA மீட்பு'), findsOneWidget);
+    final submit = field('admin-recovery-submit');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await prepare(tester, email: 'invalid-email');
+    await tap(tester, 'admin-recovery-submit');
+    expect(requests, 0);
+    expect(find.text('சரியான நிர்வாகி மின்னஞ்சல் முகவரியை உள்ளிடவும்.'), findsOneWidget);
+    await prepare(tester);
+    await tap(tester, 'admin-recovery-submit');
+    expect(requests, 1);
+    expect(find.text('தகுதி இருந்தால் பாதுகாப்பான மீட்பு வழிமுறைகள் அனுப்பப்படும்.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(authSession.authenticated, isTrue);
     await closePage(tester);
   });
 }
