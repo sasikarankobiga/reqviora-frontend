@@ -212,11 +212,11 @@
     }
   }
 
-  async function play(bytes) {
+  async function play(bytes, mimeType = "audio/webm") {
     stopPlayback();
 
     playbackUrl = URL.createObjectURL(
-      new Blob([bytes], { type: "audio/webm" })
+      new Blob([bytes], { type: mimeType })
     );
 
     player = new Audio(playbackUrl);

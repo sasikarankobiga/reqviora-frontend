@@ -4,6 +4,8 @@ import 'studio_job_recovery_stub.dart'
     if (dart.library.html) 'studio_job_recovery_web.dart'
     as storage;
 
+part 'studio_pending_submission.dart';
+
 /// A same-tab receipt for one account and project. The server verifies access.
 class StudioJobRecovery {
   StudioJobRecovery(String? account, String projectId, int generation)
