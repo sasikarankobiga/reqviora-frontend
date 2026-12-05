@@ -5,6 +5,7 @@ enum AuthSessionPhase { signInRequired, restoring, authenticated, expired }
 
 class AuthSession extends ChangeNotifier {
   int _generation = 0;
+  int _confirmedBrowserLogouts = 0;
 
   final ValueNotifier<int> _generationSignal = ValueNotifier<int>(0);
 
@@ -150,6 +151,18 @@ class AuthSession extends ChangeNotifier {
     notifyListeners();
 
     return true;
+  }
+
+  int get confirmedBrowserLogouts => _confirmedBrowserLogouts;
+
+  void confirmBrowserLogout(int expectedGeneration) {
+    if (_generation != expectedGeneration ||
+        !authenticated ||
+        _browserUserId == null) {
+      return;
+    }
+    _confirmedBrowserLogouts++;
+    notifyListeners();
   }
 
   void signOut({bool expired = false}) {

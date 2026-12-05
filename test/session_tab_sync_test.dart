@@ -41,6 +41,7 @@ void main() {
     startBrowserSession();
     expect(publications, 1);
 
+    session.confirmBrowserLogout(session.generation);
     session.signOut();
     expect(publications, 2);
   });
@@ -125,6 +126,7 @@ void main() {
     expect(session.authenticated, isTrue);
     expect(publications, 0);
 
+    session.confirmBrowserLogout(session.generation);
     session.signOut();
     expect(publications, 1);
   });
@@ -167,5 +169,91 @@ void main() {
 
     startBrowserSession();
     expect(publications, 1);
+  });
+
+  test('Passive browser expiry does not invalidate other tabs', () {
+    startBrowserSession();
+    expect(publications, 1);
+
+    session.signOut(expired: true);
+
+    expect(session.authenticated, isFalse);
+    expect(session.phase, AuthSessionPhase.expired);
+    expect(publications, 1);
+  });
+
+  test('Repeated signed-out invalidation does not broadcast', () {
+    session.signOut();
+    session.signOut();
+
+    expect(session.authenticated, isFalse);
+    expect(publications, 0);
+  });
+
+  test('Non-browser sessions do not broadcast', () {
+    session.signIn('demo-token');
+    expect(publications, 0);
+
+    session.signOut();
+    expect(publications, 0);
+
+    session.startSession(
+      accessToken: 'native-access',
+      refreshToken: 'native-refresh',
+      accessExpiresAt: DateTime.now().add(const Duration(minutes: 5)),
+    );
+
+    expect(publications, 0);
+
+    session.signOut();
+    expect(publications, 0);
+  });
+
+  test('Expiry followed by local sign-out remains silent', () {
+    startBrowserSession();
+
+    session.signOut(expired: true);
+    session.signOut();
+
+    expect(publications, 1);
+    expect(session.authenticated, isFalse);
+  });
+
+  test('Remote invalidation clears browser publication state', () {
+    startBrowserSession();
+
+    incoming.add(null);
+    session.signOut();
+
+    expect(publications, 1);
+
+    startBrowserSession();
+    expect(publications, 2);
+  });
+
+  test('Local browser sign-out without confirmation stays silent', () {
+    startBrowserSession();
+
+    session.signOut();
+
+    expect(publications, 1);
+    expect(session.authenticated, isFalse);
+  });
+
+  test('Stale browser logout confirmation cannot publish', () {
+    startBrowserSession();
+    final oldGeneration = session.generation;
+
+    startBrowserSession();
+    session.confirmBrowserLogout(oldGeneration);
+
+    expect(publications, 2);
+    expect(session.authenticated, isTrue);
+  });
+
+  test('Confirmed logout without browser credentials stays silent', () {
+    session.confirmBrowserLogout(session.generation);
+
+    expect(publications, 0);
   });
 }

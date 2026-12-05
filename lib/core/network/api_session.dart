@@ -203,6 +203,7 @@ mixin _ApiSession on _ApiTransport {
     );
     _ensureSession(generation);
     _parse(response);
+    authSession.confirmBrowserLogout(generation);
   }
 
   Future<BrowserCredentials> _browserRefresh(

@@ -13,7 +13,8 @@ class SessionTabSync {
     required void Function() publish,
   }) : _session = session,
        _publish = publish,
-       _generation = session.generation {
+       _generation = session.generation,
+       _confirmedLogouts = session.confirmedBrowserLogouts {
     _subscription = incoming.listen((_) => _invalidate());
     _session.addListener(_sessionChanged);
   }
@@ -22,17 +23,30 @@ class SessionTabSync {
   final void Function() _publish;
   late final StreamSubscription<void> _subscription;
   int _generation;
+  int _confirmedLogouts;
   bool _receiving = false;
   bool _restoring = false;
 
   void _sessionChanged() {
     final next = _session.generation;
-    if (next == _generation) return;
+    final logoutCount = _session.confirmedBrowserLogouts;
+
+    final generationChanged = next != _generation;
+    final logoutConfirmed = logoutCount != _confirmedLogouts;
 
     _generation = next;
+    _confirmedLogouts = logoutCount;
+
     if (_receiving || _restoring) return;
 
-    _publish();
+    final browserLogin =
+        generationChanged &&
+        _session.authenticated &&
+        _session.browserUserId != null;
+
+    if (browserLogin || logoutConfirmed) {
+      _publish();
+    }
   }
 
   void _invalidate() {
