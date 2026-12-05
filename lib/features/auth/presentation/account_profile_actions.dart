@@ -43,14 +43,7 @@ extension _AccountProfileActions on _AccountProfilePageState {
         ref.invalidate(authenticatedProfileProvider);
         await ref.read(authenticatedProfileProvider.future);
         if (!mounted || generation != authSession.generation) return;
-        _updateState(
-          () =>
-              _notice = uiText(
-                context,
-                'Profile updated.',
-                'சுயவிவரம் புதுப்பிக்கப்பட்டது.',
-              ),
-        );
+        _updateState(() => _notice = 'Profile updated.');
       }
     } catch (error) {
       if (mounted && generation == authSession.generation) {

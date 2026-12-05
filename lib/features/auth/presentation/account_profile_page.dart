@@ -10,6 +10,7 @@ import '../../../core/auth/auth_session.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_error_message.dart';
 import 'profile_localized_errors.dart';
+import 'profile_localized_notices.dart';
 import '../domain/auth_validation.dart';
 import '../data/profile_image_picker_stub.dart'
     if (dart.library.js_interop) '../data/profile_image_picker_web.dart';
@@ -195,9 +196,12 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Your email will only change after you confirm '
-                          'the secure link sent to your new address.',
+                        Text(
+                          localizedProfileNotice(
+                            context,
+                            'Your email will only change after you confirm '
+                            'the secure link sent to your new address.',
+                          ),
                         ),
                       ] else
                         Text(
@@ -259,7 +263,9 @@ class _AccountProfilePageState extends ConsumerState<AccountProfilePage> {
                           padding: const EdgeInsets.only(top: 12),
                           child: Semantics(
                             liveRegion: true,
-                            child: Text(_notice!),
+                            child: Text(
+                              localizedProfileNotice(context, _notice!),
+                            ),
                           ),
                         ),
                       TextButton(
