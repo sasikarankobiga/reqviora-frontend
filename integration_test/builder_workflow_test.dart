@@ -1,11 +1,17 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
+import 'package:reqviora_frontend/features/studio_v7/presentation/studio_ui.dart';
+import 'package:reqviora_frontend/features/studio_v7/presentation/studio_visual_canvas.dart';
 
 const _brief = 'A booking application for students to reserve study rooms.';
-const _feature = 'Reserve study room';
+const _multiScreen = bool.fromEnvironment('REQVIORA_MULTI_SCREEN_SMOKE');
+const _screenCount = _multiScreen ? 2 : 1;
+const _feature = _multiScreen ? 'Continue booking button' : 'Reserve study room';
 const _feedback = 'Reservation preview only';
 
 Future<void> _wait(WidgetTester tester, Finder finder) async {
@@ -54,11 +60,11 @@ Future<void> exerciseBuilderJourney(
   await _tap(tester, find.text('Save & continue'));
   await _step(tester, id, 2);
 
-  // Preparation produces suggested screens. Retain a single screen via
+  // Preparation produces suggested screens. Retain the scenario's screen count via
   // rendered remove actions; no direct mutation of the controller or API.
   final c = studioFor(id);
-  expect(c.draft.screens, isNotEmpty);
-  while (c.draft.screens.length > 1) {
+  expect(c.draft.screens.length, greaterThanOrEqualTo(_screenCount));
+  while (c.draft.screens.length > _screenCount) {
     final before = c.draft.screens.length;
     await _tap(tester, find.byTooltip('Remove').last);
     expect(c.draft.screens.length, before - 1);
@@ -76,7 +82,7 @@ Future<void> exerciseBuilderJourney(
   ));
   await _tap(tester, find.text('Continue: summary'));
   await _wait(tester, find.text('Screens & Features Summary'));
-  expect(c.draft.screens.single.features, contains(_feature));
+  expect(c.draft.screens.first.features, contains(_feature));
   await _tap(tester, find.text('Save & continue'));
 
   await _step(tester, id, 3);
@@ -109,6 +115,7 @@ Future<void> exerciseBuilderJourney(
   ));
   expect(c.draft.rules.single.action, 'Popup');
   expect(c.draft.rules.single.message, _feedback);
+  if (_multiScreen) await _exerciseMultiScreen(tester, c);
   await _tap(tester, find.text('Save & continue'));
 
   await _step(tester, id, 7);
@@ -135,15 +142,68 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(response['concurrencyToken'], isNotEmpty);
   expect(draft.highestStep, 8);
   expect(draft.typedBrief, _brief);
-  expect(draft.screens, hasLength(1));
-  expect(draft.screens.single.features, contains(_feature));
+  expect(draft.screens, hasLength(_screenCount));
+  expect(draft.screens.first.features, contains(_feature));
   expect(draft.palette, 'Ocean Blue');
   expect(draft.logoPreset, 'Globe');
   expect(draft.componentPack, 'Minimal');
   expect(draft.navigationPlacement, 'Bottom');
-  expect(draft.rules.single.message, _feedback);
+  expect(draft.rules.singleWhere((r) => r.action == 'Popup').message, _feedback);
+  if (_multiScreen) {
+    final route = draft.rules.singleWhere((r) => r.action == 'Navigate');
+    expect(route.screenId, draft.screens.first.id);
+    expect(route.source, _feature);
+    expect(route.target, draft.screens.last.id);
+  } else {
+    expect(draft.rules, hasLength(1));
+  }
   expect(draft.approved, isFalse);
   expect(response['approvedRevisionId'], isNull);
+}
+
+// Actual canvas and preview clicks; do not invoke widget callbacks directly.
+Future<void> _exerciseMultiScreen(WidgetTester tester, StudioController c) async {
+  final d = c.draft;
+  final source = d.screens.first;
+  final target = d.screens.last;
+  final canvas = find.byType(StudioVisualCanvas);
+  Finder insideCanvas(Finder finder) => find.descendant(of: canvas, matching: finder);
+  await _tap(tester, insideCanvas(find.byTooltip('Fit all')));
+  await _tap(tester, insideCanvas(find.byKey(ValueKey('canvas-frame-${source.id}'))));
+  final sourcePhone = insideCanvas(find.byWidgetPredicate(
+    (widget) => widget is PreviewPhone && widget.screen?.id == source.id,
+  ));
+  await _tap(tester, find.descendant(of: sourcePhone, matching: find.text(_feature)));
+  await _wait(tester, find.text('Choose destination for $_feature · Cancel'));
+  await _tap(tester, insideCanvas(find.byKey(ValueKey('canvas-frame-${target.id}'))));
+  final route = d.rules.singleWhere((r) => r.action == 'Navigate');
+  expect(route.screenId, source.id);
+  expect(route.source, _feature);
+  expect(route.target, target.id);
+  expect(d.selectedScreenId, source.id);
+
+  final before = jsonEncode(d.toJson());
+  final revision = c.localRevision;
+  await _tap(tester, find.byKey(const ValueKey('studio-step-preview')));
+  await _wait(tester, find.text('Live preview · Step 6 of 8'));
+  final dialog = find.byKey(const ValueKey('studio-preview-panel'));
+  final picker = find.byKey(const ValueKey('studio-preview-screen'));
+  String? selected() => tester.widget<DropdownButton<String>>(picker).value;
+  final button = find.descendant(of: dialog, matching: find.text(_feature));
+  final back = find.byKey(const ValueKey('studio-preview-back'));
+  expect(selected(), source.id);
+  await _tap(tester, button);
+  expect(selected(), target.id);
+  await _tap(tester, back);
+  expect(selected(), source.id);
+  await _tap(tester, button);
+  expect(selected(), target.id);
+  await _tap(tester, find.byKey(const ValueKey('studio-preview-reset')));
+  expect(selected(), source.id);
+  expect(tester.widget<OutlinedButton>(back).onPressed, isNull);
+  await _tap(tester, find.byTooltip('Close preview'));
+  expect(jsonEncode(d.toJson()), before);
+  expect(c.localRevision, revision);
 }
 
 /// Preserve the framework's existing handler and fail on every captured error.
