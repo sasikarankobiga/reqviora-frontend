@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../l10n/language_settings.dart';
-import 'admin_ai_usage_labels.dart';
 import '../../../ai_usage/data/ai_usage_repository.dart';
 import '../../../ai_usage/domain/ai_usage_models.dart';
 import '../../../projects/application/projects_providers.dart';
+import 'admin_ai_usage_labels.dart';
 
 class AdminAiUsagePage extends ConsumerStatefulWidget {
   const AdminAiUsagePage({super.key});
@@ -21,6 +21,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
   String? _error;
   AiUsageWindow? _summary;
   List<AiUsageAttempt> _attempts = const [];
+  ({String project, int days})? _appliedFilter;
   static const _limit = 50;
   @override
   void dispose() {
@@ -28,7 +29,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
     super.dispose();
   }
 
-  Future<void> _load({int offset = 0}) async {
+  Future<void> _load({int? offset}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -36,21 +37,27 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
     });
     try {
       final repo = AiUsageRepository(ref.read(apiClientProvider));
-      final project = _project.text.trim();
+      final previous = _appliedFilter;
+      final filter =
+          (offset == null ? null : previous) ??
+          (project: _project.text.trim(), days: _days);
+      final reloadSummary = offset == null || previous == null;
       final values = await Future.wait([
-        repo.adminSummary(projectId: project, days: _days),
+        if (reloadSummary)
+          repo.adminSummary(projectId: filter.project, days: filter.days),
         repo.adminAttempts(
-          projectId: project,
-          days: _days,
-          offset: offset,
+          projectId: filter.project,
+          days: filter.days,
+          offset: offset ?? 0,
           limit: _limit,
         ),
       ]);
       if (mounted) {
         setState(() {
-          _summary = values[0] as AiUsageWindow;
-          _attempts = values[1] as List<AiUsageAttempt>;
-          _offset = offset;
+          if (reloadSummary) _summary = values.first as AiUsageWindow;
+          _attempts = values.last as List<AiUsageAttempt>;
+          _appliedFilter = filter;
+          _offset = offset ?? 0;
         });
       }
     } catch (e) {
@@ -68,19 +75,25 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
     }
   }
 
+  String _t(String en, String ta) => uiText(context, en, ta);
   String _tokens(int? value) =>
       value?.toString() ??
-      uiText(
-        context,
-        'Unknown / unreported',
-        'தெரியவில்லை / அறிக்கையிடப்படவில்லை',
-      );
+      _t('Unknown / unreported', 'தெரியவில்லை / தெரிவிக்கப்படவில்லை');
+
+  String _attemptDetails(AiUsageAttempt item) => [
+    '${_t('Attempt', 'முயற்சி')}: ${item.id}',
+    '${_t('Request', 'கோரிக்கை')}: ${item.requestId}',
+    '${_t('Project', 'திட்டம்')}: ${item.projectId}',
+    '${_t('Job', 'பணி')}: ${item.jobId ?? _t('Not associated', 'இணைக்கப்படவில்லை')}',
+    'HTTP: ${item.httpStatus ?? _t('Unknown', 'தெரியவில்லை')}',
+    '${_t('Input tokens', 'உள்ளீட்டுக் குறியீடுகள்')}: ${_tokens(item.inputTokens)}',
+    '${_t('Output tokens', 'வெளியீட்டுக் குறியீடுகள்')}: ${_tokens(item.outputTokens)}',
+    '${_t('Total tokens', 'மொத்தக் குறியீடுகள்')}: ${_tokens(item.totalTokens)}',
+  ].join('\n');
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(
-        uiText(context, 'Administrator AI usage', 'நிர்வாக AI பயன்பாடு'),
-      ),
+      title: Text(_t('Administrator AI usage', 'நிர்வாக AI பயன்பாடு')),
     ),
     body: ListView(
       padding: const EdgeInsets.all(20),
@@ -94,9 +107,9 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
               width: 360,
               child: TextField(
                 controller: _project,
+                enabled: !_busy,
                 decoration: InputDecoration(
-                  labelText: uiText(
-                    context,
+                  labelText: _t(
                     'Project UUID (optional)',
                     'திட்ட UUID (விருப்பத்திற்குரியது)',
                   ),
@@ -111,7 +124,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
                       .map(
                         (x) => DropdownMenuItem(
                           value: x,
-                          child: Text(uiText(context, '$x days', '$x நாட்கள்')),
+                          child: Text(_t('$x days', '$x நாட்கள்')),
                         ),
                       )
                       .toList(),
@@ -120,35 +133,41 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
             FilledButton.icon(
               onPressed: _busy ? null : () => _load(),
               icon: const Icon(Icons.refresh),
-              label: Text(uiText(context, 'Load', 'ஏற்று')),
+              label: Text(_t('Load', 'ஏற்று')),
             ),
           ],
         ),
         const SizedBox(height: 12),
         Text(
-          uiText(
-            context,
+          _t(
             'Attempt accounting is shown separately from AI job lifecycle monitoring. Unknown provider token usage is never treated as zero.',
             'AI பணிகளின் நிலைக் கண்காணிப்பிலிருந்து முயற்சிக் கணக்கீடு தனியாகக் காட்டப்படுகிறது. தெரியாத token பயன்பாடு பூச்சியமாகக் கருதப்படுவதில்லை.',
           ),
         ),
         if (_busy)
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: LinearProgressIndicator(),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: LinearProgressIndicator(
+              semanticsLabel: _t(
+                'Loading AI usage',
+                'AI பயன்பாட்டு விவரங்கள் ஏற்றப்படுகின்றன',
+              ),
+            ),
           ),
         if (_error != null)
-          Text(
-            localizedPageError(context, _error!),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              localizedPageError(context, _error!),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         if (_summary != null) ...[
           const SizedBox(height: 18),
           Text(
-            uiText(
-              context,
+            _t(
               'Provider and operation summary',
-              'சேவை வழங்குநர் மற்றும் செயல்பாட்டுச் சுருக்கம்',
+              'வழங்குநர் மற்றும் செயல்பாட்டுச் சுருக்கம்',
             ),
             style: Theme.of(context).textTheme.titleLarge,
           ),
@@ -157,23 +176,22 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
               child: ListTile(
                 title: Text('${group.provider} · ${group.operation}'),
                 subtitle: Text(
-                  'Attempts ${group.attempts} · Successful HTTP ${group.successfulHttpResponses} · Unresolved ${group.unresolved}\nReported tokens: ${_tokens(group.reportedTotalTokens)} (${group.attemptsWithReportedTotal} attempts)',
+                  _t(
+                    'Attempts ${group.attempts} · Successful HTTP ${group.successfulHttpResponses} · Unresolved ${group.unresolved}\nReported tokens: ${_tokens(group.reportedTotalTokens)} (${group.attemptsWithReportedTotal} attempts)',
+                    'முயற்சிகள் ${group.attempts} · வெற்றிகரமான HTTP ${group.successfulHttpResponses} · தீர்க்கப்படாதவை ${group.unresolved}\nதெரிவிக்கப்பட்ட குறியீடுகள்: ${_tokens(group.reportedTotalTokens)} (${group.attemptsWithReportedTotal} முயற்சிகள்)',
+                  ),
                 ),
               ),
             ),
         ],
         const SizedBox(height: 18),
         Text(
-          uiText(context, 'Individual attempts', 'தனிப்பட்ட முயற்சிகள்'),
+          _t('Individual attempts', 'தனிப்பட்ட முயற்சிகள்'),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         if (!_busy && _attempts.isEmpty)
           Text(
-            uiText(
-              context,
-              'No attempts in this period.',
-              'இந்தக் காலப்பகுதியில் முயற்சிகள் இல்லை.',
-            ),
+            _t('No attempts in this period.', 'இக்காலத்தில் முயற்சிகள் இல்லை.'),
           ),
         for (final item in _attempts)
           Card(
@@ -187,9 +205,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
                   padding: const EdgeInsets.all(16),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: SelectableText(
-                      'Attempt: ${item.id}\nRequest: ${item.requestId}\nProject: ${item.projectId}\nJob: ${item.jobId ?? 'Not associated'}\nHTTP: ${item.httpStatus?.toString() ?? 'Unknown'}\nInput tokens: ${_tokens(item.inputTokens)}\nOutput tokens: ${_tokens(item.outputTokens)}\nTotal tokens: ${_tokens(item.totalTokens)}',
-                    ),
+                    child: SelectableText(_attemptDetails(item)),
                   ),
                 ),
               ],
@@ -199,21 +215,22 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
+              tooltip: _t('Previous page', 'முந்தைய பக்கம்'),
               onPressed:
                   _offset == 0 || _busy
                       ? null
                       : () =>
                           _load(offset: (_offset - _limit).clamp(0, 1 << 30)),
-              tooltip: uiText(context, 'Previous page', 'முந்தைய பக்கம்'),
               icon: const Icon(Icons.chevron_left),
             ),
-            Text('${_offset + 1}–${_offset + _attempts.length}'),
+            if (_attempts.isNotEmpty)
+              Text('${_offset + 1}–${_offset + _attempts.length}'),
             IconButton(
+              tooltip: _t('Next page', 'அடுத்த பக்கம்'),
               onPressed:
                   _attempts.length < _limit || _busy
                       ? null
                       : () => _load(offset: _offset + _limit),
-              tooltip: uiText(context, 'Next page', 'அடுத்த பக்கம்'),
               icon: const Icon(Icons.chevron_right),
             ),
           ],

@@ -1,67 +1,55 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:async';
-import 'dart:html' as html;
-import 'dart:typed_data';
+import 'dart:js_interop';
+
+import 'package:web/web.dart' as web;
 
 import '../domain/source_picker.dart';
 
-Future<SourceFile?> pickAudioFile() async {
+Future<SourceFile?> pickAudioFile({web.HTMLInputElement? picker}) async {
   final input =
-      html.FileUploadInputElement()..accept = '.wav,.mp3,.m4a,.mp4,.webm';
-
+      (picker ?? web.HTMLInputElement())
+        ..type = 'file'
+        ..accept = '.wav,.mp3,.m4a,.mp4,.webm';
   final selection = Completer<SourceFile?>();
 
-  final change = input.onChange.listen((_) async {
-    try {
-      final file = input.files?.firstOrNull;
+  void finish([SourceFile? result]) {
+    if (!selection.isCompleted) selection.complete(result);
+  }
 
+  Future<void> readFile() async {
+    try {
+      final file = input.files?.item(0);
       if (file == null) {
-        if (!selection.isCompleted) selection.complete(null);
+        finish();
         return;
       }
-
       if (file.size <= 0 || file.size > 25000000) {
         throw StateError('Audio must not exceed 25 MB');
       }
-
-      final reader = html.FileReader();
-
-      final loaded = reader.onLoad.first;
-      reader.readAsArrayBuffer(file);
-
-      await loaded.timeout(const Duration(seconds: 30));
-
-      final raw = reader.result;
-
-      final bytes = switch (raw) {
-        ByteBuffer value => Uint8List.view(value),
-        Uint8List value => value,
-        _ => throw StateError('Cannot read audio file'),
-      };
-
-      if (!selection.isCompleted) {
-        selection.complete(SourceFile(file.name, bytes));
-      }
+      final buffer = await file.arrayBuffer().toDart.timeout(
+        const Duration(seconds: 30),
+      );
+      finish(SourceFile(file.name, buffer.toDart.asUint8List()));
     } catch (error, stack) {
-      if (!selection.isCompleted) {
-        selection.completeError(error, stack);
-      }
+      if (!selection.isCompleted) selection.completeError(error, stack);
     }
-  });
+  }
 
-  final cancel = input.on['cancel'].listen((_) {
-    if (!selection.isCompleted) selection.complete(null);
-  });
-
+  final change = ((web.Event _) => unawaited(readFile())).toJS;
+  final cancel = ((web.Event _) => finish()).toJS;
+  input.addEventListener('change', change);
+  input.addEventListener('cancel', cancel);
   try {
     input.click();
-
     return await selection.future.timeout(
       const Duration(minutes: 2),
-      onTimeout: () => null,
+      onTimeout: () {
+        finish();
+        return null;
+      },
     );
   } finally {
-    await change.cancel();
-    await cancel.cancel();
+    input.removeEventListener('change', change);
+    input.removeEventListener('cancel', cancel);
   }
 }

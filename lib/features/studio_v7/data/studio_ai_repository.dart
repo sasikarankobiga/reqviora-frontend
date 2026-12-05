@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/auth/auth_session.dart';
+import '../../../core/business_reference.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/studio_models.dart';
 import '../domain/studio_stitch_validation.dart';
@@ -30,10 +31,11 @@ class StudioDesignRef {
 }
 
 class StudioBuilderJob {
-  const StudioBuilderJob(this.id, this.state, {this.result});
+  const StudioBuilderJob(this.id, this.state, {this.result, this.referenceId});
   final String id;
   final String state;
   final String? result;
+  final String? referenceId;
   bool get terminal => ['completed', 'failed', 'cancelled'].contains(state);
 }
 
@@ -80,9 +82,8 @@ class StudioAiRepository {
     ensureSession();
     if (!_guid.hasMatch(id)) throw ArgumentError('Invalid AI job ID.');
     final path = '/api/ai/jobs/$id';
-    final raw = cancel
-        ? await api.post('$path/cancel', {})
-        : await api.get(path);
+    final raw =
+        cancel ? await api.post('$path/cancel', {}) : await api.get(path);
     ensureSession();
     return _job(raw, id);
   }
@@ -133,6 +134,7 @@ class StudioAiRepository {
       raw['id'] as String,
       raw['state'] as String,
       result: result is String ? result : null,
+      referenceId: readBusinessReference(raw['referenceId'], 'AIJ'),
     );
   }
 

@@ -19,6 +19,7 @@ extension _StudioAiSubmission on _StudioAiPromptState {
     requestKey ??= recovery.readPendingKey();
 
     if (jobId == null && requestKey == null && !consent) return;
+    final checkingExistingRequest = requestKey != null;
     _update(() {
       busy = true;
       status = 'Preparing authenticated request…';
@@ -28,71 +29,120 @@ extension _StudioAiSubmission on _StudioAiPromptState {
       if (jobId == null) {
         if (!recovery.beginSubmission()) {
           _update(
-            () => status = _receiptText(
-              'A submission or receipt check is in progress for this project.',
-              'இந்தத் திட்டத்தில் கோரிக்கை அல்லது ரசீது சரிபார்ப்பு நடைபெறுகிறது.',
-            ),
+            () =>
+                status = _receiptText(
+                  'A submission or receipt check is in progress for this project.',
+                  'இந்தத் திட்டத்தில் கோரிக்கை அல்லது ரசீது சரிபார்ப்பு நடைபெறுகிறது.',
+                ),
           );
           return;
         }
+        var readyToPoll = false;
         try {
-          final pending = requestKey;
-          if (pending != null) {
-            final receipt = await repo.recoverBuilderReceipt(pending);
-            if (receipt == null) {
-              if (_current(c, generation)) {
-                _update(
-                  () => status = _receiptText(
-                    'No receipt yet. The request may still be processing. Check again later.',
-                    'ரசீது இன்னும் கிடைக்கவில்லை. கோரிக்கை செயலாக்கத்தில் இருக்கலாம். பிறகு மீண்டும் சரிபார்க்கவும்.',
-                  ),
-                );
-              }
-              return;
-            }
-            if (!_acceptReceipt(recovery, pending, receipt, c, generation)) {
-              return;
-            }
-          } else {
-            final confirmed = await repo.confirmedRequirements();
+          final acquired = await recovery.withBrowserLock(() async {
             if (!_current(c, generation) || !c.canUseServerAi) return;
-            if (!identical(c.draft, submittedDraft) ||
-                c.localRevision != submittedRevision ||
-                widget.step != submittedStep ||
-                c.saving) {
-              _update(
-                () => status = 'Project context changed. Review the latest draft before requesting AI suggestions.',
-              );
+            jobId = recovery.read();
+            requestKey = recovery.readPendingKey();
+            if (jobId != null) {
+              readyToPoll = true;
               return;
             }
-            final d = c.draft;
-            final text =
-                'Studio step: ${widget.step}\nProject: ${d.name}\nCategory: ${d.category}\n'
-                'Platform: ${d.targets.join(", ")}\nAudience: ${d.audiences.join(", ")}\n'
-                'Request: ${d.aiPrompt}\nConfirmed requirements:\n${confirmed.join("\n")}\n'
-                'Selected screens and features: ${d.screens.map((s) => "${s.name}: ${s.features.join(", ")}").join("; ")}\n'
-                'Project brief: ${d.idea}';
-            if (text.length > 20000) {
-              _update(
-                () => status = 'Project context exceeds the provider limit. Shorten the project brief or prompt.',
-              );
-              return;
+            final pending = requestKey;
+            if (pending != null) {
+              final receipt = await repo.recoverBuilderReceipt(pending);
+              if (receipt == null) {
+                if (_current(c, generation)) {
+                  _update(
+                    () =>
+                        status = _receiptText(
+                          'No receipt yet. The request may still be processing. Check again later.',
+                          'ரசீது இன்னும் கிடைக்கவில்லை. கோரிக்கை செயலாக்கத்தில் இருக்கலாம். பிறகு மீண்டும் சரிபார்க்கவும்.',
+                        ),
+                  );
+                }
+                return;
+              }
+              if (!_acceptReceipt(recovery, pending, receipt, c, generation)) {
+                return;
+              }
+            } else {
+              if (checkingExistingRequest) {
+                _update(
+                  () =>
+                      status = _receiptText(
+                        'The saved request is no longer present. Review the project before requesting another job.',
+                        'சேமிக்கப்பட்ட கோரிக்கை இப்போது இல்லை. புதிய பணியைக் கோரும் முன் திட்டத்தை மதிப்பாய்வு செய்யவும்.',
+                      ),
+                );
+                return;
+              }
+              if (!consent) return;
+              final confirmed = await repo.confirmedRequirements();
+              if (!_current(c, generation) || !c.canUseServerAi) return;
+              if (!identical(c.draft, submittedDraft) ||
+                  c.localRevision != submittedRevision ||
+                  widget.step != submittedStep ||
+                  c.saving) {
+                _update(
+                  () =>
+                      status =
+                          'Project context changed. Review the latest draft before requesting AI suggestions.',
+                );
+                return;
+              }
+              final d = c.draft;
+              final text =
+                  'Studio step: ${widget.step}\nProject: ${d.name}\nCategory: ${d.category}\n'
+                  'Platform: ${d.targets.join(", ")}\nAudience: ${d.audiences.join(", ")}\n'
+                  'Request: ${d.aiPrompt}\nConfirmed requirements:\n${confirmed.join("\n")}\n'
+                  'Selected screens and features: ${d.screens.map((s) => "${s.name}: ${s.features.join(", ")}").join("; ")}\n'
+                  'Project brief: ${d.idea}';
+              if (text.length > 20000) {
+                _update(
+                  () =>
+                      status =
+                          'Project context exceeds the provider limit. Shorten the project brief or prompt.',
+                );
+                return;
+              }
+              final key = const Uuid().v4();
+              if (!recovery.rememberPendingKey(key)) {
+                requestKey = recovery.readPendingKey();
+                _update(
+                  () =>
+                      status =
+                          'Unable to protect the request identity. No new AI request was sent.',
+                );
+                return;
+              }
+              requestKey = key;
+              final receipt = await repo.submitBuilder(text, key);
+              if (!_acceptReceipt(recovery, key, receipt, c, generation)) {
+                return;
+              }
             }
-            final key = const Uuid().v4();
-            if (!recovery.rememberPendingKey(key)) {
-              requestKey = recovery.readPendingKey();
-              _update(
-                () => status = 'Unable to protect the request identity. No new AI request was sent.',
-              );
-              return;
-            }
-            requestKey = key;
-            final receipt = await repo.submitBuilder(text, key);
-            if (!_acceptReceipt(recovery, key, receipt, c, generation)) return;
+            readyToPoll = true;
+          });
+          if (!_current(c, generation)) return;
+          if (acquired != true) {
+            _update(
+              () =>
+                  status =
+                      acquired == false
+                          ? _receiptText(
+                            'Another tab is checking or submitting this job. Try again shortly.',
+                            'மற்றொரு தாவல் இந்தப் பணியைச் சரிபார்க்கிறது அல்லது சமர்ப்பிக்கிறது. சிறிது நேரத்தில் மீண்டும் முயலவும்.',
+                          )
+                          : _receiptText(
+                            'Secure browser coordination is unavailable. Open this project in a supported browser.',
+                            'பாதுகாப்பான ஒருங்கிணைப்பு கிடைக்கவில்லை. ஆதரிக்கப்படும் உலாவியில் திட்டத்தைத் திறக்கவும்.',
+                          ),
+            );
           }
         } finally {
           recovery.endSubmission();
         }
+        if (!readyToPoll) return;
       }
       final id = jobId!;
       for (
@@ -104,7 +154,18 @@ extension _StudioAiSubmission on _StudioAiPromptState {
         if (!_current(c, generation) || jobId != id || !c.canUseServerAi) {
           return;
         }
-        _update(() => status = 'Gemini builder job: ${job.state}.');
+        final reference = job.referenceId;
+        _update(
+          () =>
+              status = _receiptText(
+                reference == null
+                    ? 'Gemini builder job: ${job.state}.'
+                    : 'Gemini builder job ($reference): ${job.state}.',
+                reference == null
+                    ? 'Gemini உருவாக்கப் பணியின் நிலை: ${job.state}.'
+                    : 'Gemini உருவாக்கப் பணி ($reference): ${job.state}.',
+              ),
+        );
         if (job.terminal) {
           if (job.state == 'completed') {
             if (!identical(c.draft, submittedDraft) ||
@@ -112,7 +173,9 @@ extension _StudioAiSubmission on _StudioAiPromptState {
                 widget.step != submittedStep ||
                 c.saving) {
               _update(
-                () => status = 'Draft changed while AI was running. Resume the saved job to review its suggestions.',
+                () =>
+                    status =
+                        'Draft changed while AI was running. Resume the saved job to review its suggestions.',
               );
               return;
             }
@@ -131,8 +194,9 @@ extension _StudioAiSubmission on _StudioAiPromptState {
             });
             _completedJobId = id;
             _update(
-              () => status =
-                  'Received ${additions.length} suggestions. Review before saving.',
+              () =>
+                  status =
+                      '${reference == null ? '' : '$reference · '}${_receiptText('Received ${additions.length} suggestions. Review before saving.', '${additions.length} பரிந்துரைகள் கிடைத்தன. சேமிக்கும் முன் மதிப்பாய்வு செய்யவும்.')}',
             );
           } else {
             recovery.clear(id);
@@ -145,8 +209,9 @@ extension _StudioAiSubmission on _StudioAiPromptState {
       }
       if (_current(c, generation)) {
         _update(
-          () => status =
-              'Job still pending. Resume the same job to check its status.',
+          () =>
+              status =
+                  'Job still pending. Resume the same job to check its status.',
         );
       }
     } catch (e) {
@@ -178,7 +243,9 @@ extension _StudioAiSubmission on _StudioAiPromptState {
       requestKey = null;
     } else {
       _update(
-        () => status = 'Job received, but recovery storage could not be confirmed. Keep this page open and resume the job.',
+        () =>
+            status =
+                'Job received, but recovery storage could not be confirmed. Keep this page open and resume the job.',
       );
     }
     return stored;

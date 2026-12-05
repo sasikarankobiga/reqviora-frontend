@@ -31,6 +31,9 @@ jobs:
       - name: Build Web
         run: flutter build web --release --no-pub --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
 
+      - name: Build Wasm Web
+        run: flutter build web --wasm --release --no-pub --output=build/web-wasm --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
+
       - name: G1 contract fixture checks
         run: |
           python3 -m pip install -r scripts/contract-requirements.txt

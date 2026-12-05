@@ -36,7 +36,10 @@ void main() {
       }),
     );
     addTearDown(api.dispose);
-    final lookup = StudioAiRepository(api, project).recoverBuilderReceipt(other);
+    final lookup = StudioAiRepository(
+      api,
+      project,
+    ).recoverBuilderReceipt(other);
     final checked = expectLater(
       lookup,
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
@@ -48,121 +51,143 @@ void main() {
     await checked;
   });
 
-  testWidgets(
-    'A timed-out submission survives remount and a 404 without a repeat POST',
-    (tester) async {
-      authSession.startBrowserSession(
-        account,
-        'test-session',
-        DateTime.utc(2030),
-        'test-csrf',
-      );
-      addTearDown(authSession.signOut);
-      final recovery = StudioJobRecovery(
-        account,
-        project,
-        authSession.generation,
-      );
-      addTearDown(() => recovery.clear(job));
-      final lostResponse = Completer<http.Response>();
-      String? submittedKey;
-      var submissions = 0;
-      var lookups = 0;
-      var polls = 0;
-      final api = ApiClient(
-        MockClient((request) async {
-          switch (request.url.path) {
-            case '/api/projects/$project':
-              return _json({'id': project, 'name': 'Library'});
-            case '/api/projects/$project/drafts/current':
-              return _json({'draft': {}, 'concurrencyToken': 'revision'});
-            case '/api/projects/$project/requirements/candidates':
-              return _json([]);
-            case submitPath:
-              expect(request.method, 'POST');
-              submissions++;
-              submittedKey = request.headers['Idempotency-Key'];
-              expect(recovery.readPendingKey(), submittedKey);
-              return lostResponse.future;
-            case '$submitPath/receipt':
-              expect(request.method, 'GET');
-              expect(request.url.queryParameters, {'projectId': project});
-              expect(request.headers['Idempotency-Key'], submittedKey);
-              lookups++;
-              if (lookups == 1) return _json({}, 404);
-              return _json({'id': job, 'state': 'completed'});
-            case '/api/ai/jobs/$job':
-              polls++;
-              return _json({
-                'id': job,
-                'projectId': project,
-                'state': 'completed',
-                'result': jsonEncode({
-                  'schemaVersion': '1.0',
-                  'audiences': ['Students'],
-                  'roles': [],
-                  'features': [],
-                  'screens': [],
-                  'navigation': [],
-                  'nextSteps': [],
-                }),
-              });
-            default:
-              throw StateError(
-                'Unexpected request: ${request.method} ${request.url.path}',
-              );
-          }
-        }),
-        requestTimeout: const Duration(seconds: 1),
-      );
-      addTearDown(api.dispose);
-      final controller = StudioController(project);
-      addTearDown(controller.dispose);
-      await controller.load(api);
+  for (final clearedElsewhere in [false, true]) {
+    testWidgets(
+      clearedElsewhere
+          ? 'Checking a request cleared by another tab never submits a new job'
+          : 'A timed-out submission survives remount and a 404 without a repeat POST',
+      (tester) async {
+        authSession.startBrowserSession(
+          account,
+          'test-session',
+          DateTime.utc(2030),
+          'test-csrf',
+        );
+        addTearDown(authSession.signOut);
+        final recovery = StudioJobRecovery(
+          account,
+          project,
+          authSession.generation,
+        );
+        addTearDown(() => recovery.clear(job));
+        final lostResponse = Completer<http.Response>();
+        String? submittedKey;
+        var submissions = 0;
+        var lookups = 0;
+        var polls = 0;
+        final api = ApiClient(
+          MockClient((request) async {
+            switch (request.url.path) {
+              case '/api/projects/$project':
+                return _json({'id': project, 'name': 'Library'});
+              case '/api/projects/$project/drafts/current':
+                return _json({'draft': {}, 'concurrencyToken': 'revision'});
+              case '/api/projects/$project/requirements/candidates':
+                return _json([]);
+              case submitPath:
+                expect(request.method, 'POST');
+                submissions++;
+                submittedKey = request.headers['Idempotency-Key'];
+                expect(recovery.readPendingKey(), submittedKey);
+                return lostResponse.future;
+              case '$submitPath/receipt':
+                expect(request.method, 'GET');
+                expect(request.url.queryParameters, {'projectId': project});
+                expect(request.headers['Idempotency-Key'], submittedKey);
+                lookups++;
+                if (lookups == 1) return _json({}, 404);
+                return _json({'id': job, 'state': 'completed'});
+              case '/api/ai/jobs/$job':
+                polls++;
+                return _json({
+                  'id': job,
+                  'projectId': project,
+                  'state': 'completed',
+                  'referenceId': 'AIJ-000241',
+                  'result': jsonEncode({
+                    'schemaVersion': '1.0',
+                    'audiences': ['Students'],
+                    'roles': [],
+                    'features': [],
+                    'screens': [],
+                    'navigation': [],
+                    'nextSteps': [],
+                  }),
+                });
+              default:
+                throw StateError(
+                  'Unexpected request: ${request.method} ${request.url.path}',
+                );
+            }
+          }),
+          requestTimeout: const Duration(seconds: 1),
+        );
+        addTearDown(api.dispose);
+        final controller = StudioController(project);
+        addTearDown(controller.dispose);
+        await controller.load(api);
 
-      Widget view() => ProviderScope(
-        overrides: [apiClientProvider.overrideWithValue(api)],
-        child: MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: StudioAiPrompt(controller: controller),
+        Widget view() => ProviderScope(
+          overrides: [apiClientProvider.overrideWithValue(api)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: StudioAiPrompt(controller: controller),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpWidget(view());
-      await tester.tap(find.byType(CheckboxListTile));
-      await tester.pump();
-      await tester.tap(find.text('Request AI suggestions'));
-      await tester.pump();
-      expect(submissions, 1);
-      expect(submittedKey, isNotNull);
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pumpAndSettle();
-      expect(lookups, 0);
-      expect(recovery.readPendingKey(), submittedKey);
-      expect(StudioJobRecovery(other, project, 2).readPendingKey(), isNull);
-      expect(StudioJobRecovery(account, other, 1).readPendingKey(), isNull);
+        );
+        await tester.pumpWidget(view());
+        await tester.tap(find.byType(CheckboxListTile));
+        await tester.pump();
+        await tester.tap(find.text('Request AI suggestions'));
+        await tester.pump();
+        expect(submissions, 1);
+        expect(submittedKey, isNotNull);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(lookups, 0);
+        expect(recovery.readPendingKey(), submittedKey);
+        expect(StudioJobRecovery(other, project, 2).readPendingKey(), isNull);
+        expect(StudioJobRecovery(account, other, 1).readPendingKey(), isNull);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(view());
-      await tester.pumpAndSettle();
-      expect(find.text('Request AI suggestions'), findsNothing);
-      await tester.tap(find.text('Check submission'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('No receipt yet'), findsOneWidget);
-      expect(recovery.readPendingKey(), submittedKey);
-      expect(polls, 0);
-      await tester.tap(find.text('Check submission'));
-      await tester.pumpAndSettle();
-      expect(lookups, 2);
-      expect(submissions, 1);
-      expect(polls, 1);
-      expect(recovery.readPendingKey(), isNull);
-      expect(recovery.read(), job);
-      expect(controller.draft.aiSuggestions.single['title'], 'Students');
-      lostResponse.complete(_json({'id': job, 'state': 'pending'}, 202));
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+        if (clearedElsewhere) {
+          expect(recovery.acknowledgePending(submittedKey!, job), isTrue);
+          recovery.clear(job);
+          await tester.tap(find.text('Check submission'));
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining('saved request is no longer present'),
+            findsOneWidget,
+          );
+          expect(submissions, 1);
+          expect(lookups, 0);
+          lostResponse.complete(_json({'id': job, 'state': 'pending'}, 202));
+          await tester.pumpWidget(const SizedBox.shrink());
+          return;
+        }
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(view());
+        await tester.pumpAndSettle();
+        expect(find.text('Request AI suggestions'), findsNothing);
+        await tester.tap(find.text('Check submission'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('No receipt yet'), findsOneWidget);
+        expect(recovery.readPendingKey(), submittedKey);
+        expect(polls, 0);
+        await tester.tap(find.text('Check submission'));
+        await tester.pumpAndSettle();
+        expect(lookups, 2);
+        expect(submissions, 1);
+        expect(polls, 1);
+        expect(recovery.readPendingKey(), isNull);
+        expect(recovery.read(), job);
+        expect(controller.draft.aiSuggestions.single['title'], 'Students');
+        expect(find.textContaining('AIJ-000241'), findsOneWidget);
+        lostResponse.complete(_json({'id': job, 'state': 'pending'}, 202));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 }

@@ -1,12 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'studio_job_recovery_stub.dart'
-    if (dart.library.html) 'studio_job_recovery_web.dart'
+    if (dart.library.js_interop) 'studio_job_recovery_web.dart'
     as storage;
 
 part 'studio_pending_submission.dart';
 
-/// A same-tab receipt for one account and project. The server verifies access.
+/// Opaque recovery metadata for one account and project. The server verifies access.
 class StudioJobRecovery {
   StudioJobRecovery(String? account, String projectId, int generation)
     : _scope = _receiptScope(account, projectId),
@@ -31,6 +32,12 @@ class StudioJobRecovery {
 
   bool beginSubmission() => _submissions.add(_submissionKey);
   void endSubmission() => _submissions.remove(_submissionKey);
+
+  Future<bool?> withBrowserLock(Future<void> Function() action) =>
+      storage.withLock('reqviora:builder-lock:v1:$_scope', action);
+
+  Stream<void> get changes =>
+      _scope == null ? const Stream.empty() : storage.watch(_key, _pendingKey);
 
   String? read() {
     if (_scope == null) return null;

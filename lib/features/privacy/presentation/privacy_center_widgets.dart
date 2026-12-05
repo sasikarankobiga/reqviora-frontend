@@ -108,6 +108,13 @@ class PrivacyReceiptCard extends StatelessWidget {
         'Approved hold — not deleted',
         'அங்கீகரிப்பு நிறுத்தம் — நீக்கப்படவில்லை',
       ),
+      'approved_waiting' => t(
+        'Approved · waiting period',
+        'அங்கீகரிக்கப்பட்டது · காத்திருப்பு காலம்',
+      ),
+      'executing' => t('Deletion in progress', 'கணக்கு நீக்கம் நடைபெறுகிறது'),
+      'completed' => t('Deletion completed', 'கணக்கு நீக்கம் முடிந்தது'),
+      'failed' => t('Deletion failed', 'கணக்கு நீக்கம் தோல்வியடைந்தது'),
       _ => t('Cancelled', 'ரத்து செய்யப்பட்டது'),
     };
     return Card(
@@ -135,11 +142,11 @@ class PrivacyReceiptCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Chip(label: Text(status)),
               ],
             ),
+            Chip(label: Text(status)),
             const SizedBox(height: 8),
-            SelectableText('Request: ${receipt.id}'),
+            SelectableText('${t('Request', 'கோரிக்கை')}: ${receipt.id}'),
             Text(
               '${t('Requested', 'கோரப்பட்டது')}: ${receipt.requestedAt.toLocal()}',
             ),
@@ -147,11 +154,19 @@ class PrivacyReceiptCard extends StatelessWidget {
               Text(
                 '${t('Expires', 'காலாவதி')}: ${receipt.expiresAt!.toLocal()}',
               ),
-            if (receipt.status == 'approved_hold')
+            if (receipt.status == 'approved_waiting' &&
+                receipt.executeAfterAt != null)
+              Text(
+                '${t('Waiting period ends', 'காத்திருப்பு காலம் முடியும் நேரம்')}: ${receipt.executeAfterAt!.toLocal()}',
+              ),
+            if (receipt.kind == 'deletion' &&
+                !receipt.executionEnabled &&
+                (receipt.status == 'approved_hold' ||
+                    receipt.status == 'approved_waiting'))
               Text(
                 t(
-                  'Approval is a hold only. Destructive execution is disabled.',
-                  'அங்கீகாரம் நிறுத்தம் மட்டுமே. அழிக்கும் செயல்பாடு முடக்கப்பட்டுள்ளது.',
+                  'Account deletion execution is disabled.',
+                  'கணக்கு நீக்கத்தைச் செயல்படுத்துவது முடக்கப்பட்டுள்ளது.',
                 ),
               ),
             Wrap(

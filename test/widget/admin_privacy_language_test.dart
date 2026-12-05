@@ -86,7 +86,7 @@ void main() {
         }
 
         expect(
-          find.text(tamil ? 'நிறுத்திவைப்பை அங்கீகரி' : 'Approve hold'),
+          find.text(tamil ? 'கோரிக்கையை அங்கீகரி' : 'Approve request'),
           findsNothing,
         );
 
