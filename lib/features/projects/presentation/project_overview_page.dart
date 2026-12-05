@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/app_shell.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
 import '../../../l10n/language_settings.dart';
@@ -44,11 +45,16 @@ class _Contents extends ConsumerWidget {
   final ProjectDraft draft;
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final generation = authSession.generation;
     final values = await showDialog<_ProjectEdit>(
       context: context,
       builder: (_) => _EditProjectDialog(draft: draft),
     );
-    if (values == null || !context.mounted) return;
+    if (values == null ||
+        !context.mounted ||
+        generation != authSession.generation) {
+      return;
+    }
 
     try {
       await ref
@@ -59,6 +65,7 @@ class _Contents extends ConsumerWidget {
             description: values.description,
             category: values.category,
           );
+      if (!context.mounted || generation != authSession.generation) return;
       ref.invalidate(projectsProvider);
       ref.invalidate(projectDraftProvider(draft.projectId));
       if (context.mounted) {
@@ -75,7 +82,7 @@ class _Contents extends ConsumerWidget {
         );
       }
     } catch (_) {
-      if (context.mounted) {
+      if (context.mounted && generation == authSession.generation) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

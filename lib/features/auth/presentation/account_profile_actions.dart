@@ -58,19 +58,42 @@ extension _AccountProfileActions on _AccountProfilePageState {
 
   Future<void> _editName(String currentName) async {
     final generation = authSession.generation;
+    final form = GlobalKey<FormState>();
     var name = currentName;
+
     final result = await showDialog<String>(
       context: context,
       builder:
           (context) => AlertDialog(
             title: const LocalizedUiText('Edit display name'),
-            content: TextFormField(
-              key: const ValueKey('profile-edit-name'),
-              initialValue: currentName,
-              maxLength: 200,
-              onChanged: (value) => name = value,
-              decoration: InputDecoration(
-                labelText: uiText(context, 'Display name', 'காட்சிப் பெயர்'),
+            content: Form(
+              key: form,
+              child: TextFormField(
+                key: const ValueKey('profile-edit-name'),
+                initialValue: currentName,
+                maxLength: 200,
+                onChanged: (value) => name = value,
+                validator: (value) {
+                  final normalized = (value ?? '').trim();
+                  if (normalized.length < 2) {
+                    return uiText(
+                      context,
+                      'Display name must contain at least 2 characters',
+                      'காட்சிப் பெயரில் குறைந்தது 2 எழுத்துகள் இருக்க வேண்டும்',
+                    );
+                  }
+                  if (normalized.length > 200) {
+                    return uiText(
+                      context,
+                      'Display name must not exceed 200 characters',
+                      'காட்சிப் பெயர் 200 எழுத்துகளைத் தாண்டக்கூடாது',
+                    );
+                  }
+                  return null;
+                },
+                decoration: InputDecoration(
+                  labelText: uiText(context, 'Display name', 'காட்சிப் பெயர்'),
+                ),
               ),
             ),
             actions: [
@@ -79,15 +102,21 @@ extension _AccountProfileActions on _AccountProfilePageState {
                 child: const LocalizedUiText('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, name.trim()),
+                key: const ValueKey('profile-save-name'),
+                onPressed: () {
+                  if (form.currentState?.validate() != true) return;
+                  Navigator.pop(context, name.trim());
+                },
                 child: const LocalizedUiText('Save'),
               ),
             ],
           ),
     );
+
     if (!mounted || result == null || generation != authSession.generation) {
       return;
     }
+
     await _changeProfile(() async {
       await ref.read(authRepositoryProvider).updateProfile(result);
       return true;

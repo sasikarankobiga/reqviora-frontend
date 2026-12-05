@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:reqviora_frontend/core/auth/auth_session.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
@@ -118,6 +119,7 @@ Widget appFor(
 void main() {
   _registerBilingualDashboardTests();
   _registerProjectValidationTests();
+  _registerProjectSessionTests();
 
   test(
     'project list retains backend category and filters actual results',

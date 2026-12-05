@@ -76,3 +76,36 @@ void _registerProjectValidationTests() {
     });
   }
 }
+
+void _registerProjectSessionTests() {
+  for (final language in ['en', 'ta']) {
+    testWidgets('Stale project edit is rejected in $language', (tester) async {
+      authSession.signIn('first-account');
+      addTearDown(authSession.signOut);
+
+      final repository = _ProjectsRepository();
+
+      await tester.pumpWidget(
+        appFor(repository, '/projects/$projectId/overview', language: language),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('edit-project')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-project-name')),
+        'Stale account edit',
+      );
+
+      authSession.signIn('second-account');
+
+      await tester.tap(find.byKey(const ValueKey('save-project-edit')));
+      await tester.pumpAndSettle();
+
+      expect(repository.updatedName, isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
