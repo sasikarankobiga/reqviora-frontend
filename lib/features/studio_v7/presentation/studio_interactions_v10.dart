@@ -47,5 +47,51 @@ class StudioInteractionsV10 extends StatelessWidget{
  }
  List<String> _suggestions(StudioScreen s){final value='${s.name} ${s.features.join(' ')}'.toLowerCase();return <String>['Popup','Toast',if(value.contains('form')||value.contains('sign')||value.contains('password')||value.contains('input')||value.contains('email'))'Validation','Loading',if(value.contains('password')||value.contains('filter')||value.contains('menu'))'Show / hide','Enable / disable'];}
  @override Widget build(BuildContext context){final d=controller.draft;final screen=d.screens.where((s)=>s.id==d.selectedScreenId).firstOrNull??d.screens.firstOrNull;if(screen==null)return studioCard(child:Text(studioBuilderLabel(context,'Select screens first.')));
- final rules=d.rules.where((r)=>r.screenId==screen.id&&r.action!='Navigate').toList();return Column(children:[studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(studioBuilderLabel(context, 'Component behaviors'),subtitle:studioBuilderLabel(context, 'Configure how components respond after connecting your screens above.'),trailing:FilledButton.icon(onPressed:d.approved || controller.saving ? null :()=>rule(context,screen),icon:const Icon(Icons.add),label:Text(studioBuilderLabel(context,'Add rule')))),const SizedBox(height:12),DropdownButtonFormField<String>(key:ValueKey(screen.id),initialValue:screen.id,isExpanded:true,decoration:InputDecoration(labelText:studioBuilderLabel(context,'Configure screen')),items:[for(final s in d.screens)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:d.approved || controller.saving ? null :(v)=>controller.change(()=>d.selectedScreenId=v!)),const SizedBox(height:12),Text(studioBuilderLabel(context,'Suggested behaviors')),Wrap(spacing:7,runSpacing:7,children:[for(final a in _suggestions(screen))ActionChip(label:Text(studioBuilderLabel(context,a)),onPressed:d.approved || controller.saving ? null :()=>rule(context,screen,suggested:a))]),const Divider(),if(rules.isEmpty)Text(studioBuilderLabel(context,'No behaviors configured yet.')),for(final r in rules)ListTile(title:Text('${r.source} · ${studioBuilderLabel(context,r.action)}'),subtitle:Text(r.message),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(tooltip:studioBuilderLabel(context,'Edit'),onPressed:d.approved || controller.saving ? null :()=>rule(context,screen,existing:r),icon:const Icon(Icons.edit_outlined)),IconButton(tooltip:studioBuilderLabel(context,'Remove'),onPressed:d.approved || controller.saving ? null :()=>controller.change(()=>d.rules.remove(r)),icon:const Icon(Icons.delete_outline))]))]))]);}
+ final rules=d.rules.where((r)=>r.screenId==screen.id&&r.action!='Navigate').toList();return Column(children:[studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(studioBuilderLabel(context, 'Component behaviors'),subtitle:studioBuilderLabel(context, 'Configure how components respond after connecting your screens above.'),trailing:FilledButton.icon(onPressed:d.approved || controller.saving ? null :()=>rule(context,screen),icon:const Icon(Icons.add),label:Text(studioBuilderLabel(context,'Add rule')))),const SizedBox(height:12),DropdownButtonFormField<String>(key:ValueKey(screen.id),initialValue:screen.id,isExpanded:true,decoration:InputDecoration(labelText:studioBuilderLabel(context,'Configure screen')),items:[for(final s in d.screens)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:d.approved || controller.saving ? null :(v)=>controller.change(()=>d.selectedScreenId=v!)),const SizedBox(height:12),Text(studioBuilderLabel(context,'Suggested behaviors')),Wrap(spacing:7,runSpacing:7,children:[for(final a in _suggestions(screen))ActionChip(label:Text(studioBuilderLabel(context,a)),onPressed:d.approved || controller.saving ? null :()=>rule(context,screen,suggested:a))]),const Divider(),if(rules.isEmpty)Text(studioBuilderLabel(context,'No behaviors configured yet.')),for(final r in rules)
+          Material(
+            color: Colors.transparent,
+            child: ListTile(
+              key: ValueKey('studio-behavior-${r.screenId}-${r.source}'),
+              title: Text('${r.source} · ${studioBuilderLabel(context,r.action)}'),
+              subtitle: Text(r.message),
+              trailing: MediaQuery.sizeOf(context).width >= 600
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(tooltip: studioBuilderLabel(context, 'Edit'),
+                        onPressed: d.approved || controller.saving ? null :
+                            () => rule(context, screen, existing: r),
+                        icon: const Icon(Icons.edit_outlined)),
+                      IconButton(tooltip: studioBuilderLabel(context, 'Remove'),
+                        onPressed: d.approved || controller.saving ? null :
+                            () => controller.change(() => d.rules.remove(r)),
+                        icon: const Icon(Icons.delete_outline)),
+                    ])
+                  : PopupMenuButton<String>(
+                tooltip: studioBuilderLabel(context, 'Edit') + ' / ' +
+                    studioBuilderLabel(context, 'Remove'),
+                enabled: !d.approved && !controller.saving,
+                onSelected: (action) {
+                  if (d.approved || controller.saving ||
+                      !identical(controller.draft, d) || !d.rules.contains(r)) {
+                    return;
+                  }
+                  if (action == 'edit') {
+                    rule(context, screen, existing: r);
+                  } else if (action == 'remove') {
+                    controller.change(() => d.rules.remove(r));
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Text(studioBuilderLabel(context, 'Edit')),
+                  ),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(studioBuilderLabel(context, 'Remove')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ]))]);}
 }
