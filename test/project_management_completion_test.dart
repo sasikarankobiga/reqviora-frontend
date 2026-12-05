@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,8 @@ import 'package:reqviora_frontend/features/projects/domain/projects_repository.d
 import 'package:reqviora_frontend/features/projects/application/projects_providers.dart';
 import 'package:reqviora_frontend/features/projects/presentation/project_overview_page.dart';
 import 'package:reqviora_frontend/features/projects/presentation/projects_page.dart';
+
+part 'project_management_bilingual_cases.dart';
 
 const projectId = '87d7a096-af02-4ec3-98ae-51f313a02111';
 
@@ -83,7 +86,11 @@ class _ProjectsRepository implements ProjectsRepository {
   ) => throw UnimplementedError();
 }
 
-Widget appFor(ProjectsRepository repository, String location) {
+Widget appFor(
+  ProjectsRepository repository,
+  String location, {
+  String language = 'en',
+}) {
   final router = GoRouter(
     initialLocation: location,
     routes: [
@@ -98,11 +105,18 @@ Widget appFor(ProjectsRepository repository, String location) {
   );
   return ProviderScope(
     overrides: [projectsRepositoryProvider.overrideWithValue(repository)],
-    child: MaterialApp.router(routerConfig: router),
+    child: MaterialApp.router(
+      routerConfig: router,
+      locale: Locale(language),
+      supportedLocales: const [Locale('en'), Locale('ta')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    ),
   );
 }
 
 void main() {
+  _registerBilingualDashboardTests();
+
   test(
     'project list retains backend category and filters actual results',
     () async {
