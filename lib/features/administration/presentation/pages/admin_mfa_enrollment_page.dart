@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/auth/auth_session.dart';
 import '../../../../l10n/language_settings.dart';
 import '../../data/repositories/admin_mfa_repository.dart';
+import 'admin_mfa_qr.dart';
 part 'admin_mfa_enrollment_fields.dart';
+
 /// Dedicated signed-out enrollment UI for administrator MFA.
 /// This page must not replace normal account MFA or admin login MFA.
 class AdminMfaEnrollmentPage extends StatefulWidget {
@@ -19,6 +21,7 @@ class AdminMfaEnrollmentPage extends StatefulWidget {
   @override
   State<AdminMfaEnrollmentPage> createState() => _AdminMfaEnrollmentPageState();
 }
+
 class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -42,7 +45,8 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     super.initState();
     _sessionGeneration = authSession.generation;
     _blocked = authSession.authenticated;
-    if (!_blocked && widget.initialCredential.length >= 32 &&
+    if (!_blocked &&
+        widget.initialCredential.length >= 32 &&
         widget.initialCredential.length <= 512 &&
         !RegExp(r'\s').hasMatch(widget.initialCredential)) {
       _token.text = widget.initialCredential;
@@ -53,6 +57,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       }
     });
   }
+
   void _clearSensitiveData() {
     _email.clear();
     _password.clear();
@@ -62,6 +67,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     _provision = null;
     _savedCodes = false;
   }
+
   void _invalidate() {
     if (!mounted) return;
     _clearSensitiveData();
@@ -73,6 +79,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       _error = null;
     });
   }
+
   bool _guard() {
     if (!mounted || _blocked) return false;
     if (!_validSession) {
@@ -81,6 +88,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     }
     return true;
   }
+
   void _startRequest() {
     setState(() {
       _busy = true;
@@ -88,6 +96,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       _message = null;
     });
   }
+
   Future<void> _requestBootstrap() async {
     if (!_guard() || _busy || _provision != null || _verified) return;
     final email = _email.text.trim();
@@ -115,6 +124,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       }
     }
   }
+
   Future<void> _requestProvision() async {
     if (!_guard() || _busy || _provision != null || _verified) return;
     final credential = _token.text;
@@ -141,6 +151,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       }
     }
   }
+
   Future<void> _verify() async {
     if (!_guard() || _busy || !_savedCodes || _verified) return;
     final credential = _credential;
@@ -167,14 +178,17 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       }
     }
   }
+
   void _returnToSignIn() {
     if (_busy) return;
     _invalidate();
     widget.onReturnToSignIn();
   }
+
   void _confirmSavedCodes(bool? value) {
     setState(() => _savedCodes = value ?? false);
   }
+
   String _enrollmentNotice(String message) {
     const translations = <String, String>{
       'If eligible, enrollment instructions will be sent securely.':
@@ -196,66 +210,92 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     final blocked = _blocked || !_validSession;
     return Scaffold(
       appBar: AppBar(
-        title: Text(uiText(context, 'Administrator MFA setup', 'நிர்வாகி MFA அமைப்பு')),
+        title: Text(
+          uiText(context, 'Administrator MFA setup', 'நிர்வாகி MFA அமைப்பு'),
+        ),
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              children: [
-                if (blocked)
-                  Text(uiText(context, 'The session changed. Return to sign in.', 'அமர்வு மாறிவிட்டது. உள்நுழைவுக்குத் திரும்பவும்.'))
-                else ...[
-                  if (_busy)
-                    LinearProgressIndicator(
-                      semanticsLabel: uiText(context, 'MFA request in progress', 'MFA கோரிக்கை நடைபெறுகிறது'),
-                    ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                        _enrollmentNotice(_error!),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                        ),
-                      ),
-                    ),
-                  if (_message != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(_enrollmentNotice(_message!)),
-                      ),
-                    ),
-                  if (_verified)
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (blocked)
                     Text(
-                      uiText(context, 'Sign in again using your administrator credentials.', 'நிர்வாகி சான்றுகளைப் பயன்படுத்தி மீண்டும் உள்நுழையவும்.'),
+                      uiText(
+                        context,
+                        'The session changed. Return to sign in.',
+                        'அமர்வு மாறிவிட்டது. உள்நுழைவுக்குத் திரும்பவும்.',
+                      ),
                     )
-                  else if (_provision != null)
-                    ..._provisionContent(_provision!)
-                  else
-                    ..._initialContent(),
+                  else ...[
+                    if (_busy)
+                      LinearProgressIndicator(
+                        semanticsLabel: uiText(
+                          context,
+                          'MFA request in progress',
+                          'MFA கோரிக்கை நடைபெறுகிறது',
+                        ),
+                      ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _enrollmentNotice(_error!),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_message != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(_enrollmentNotice(_message!)),
+                        ),
+                      ),
+                    if (_verified)
+                      Text(
+                        uiText(
+                          context,
+                          'Sign in again using your administrator credentials.',
+                          'நிர்வாகி சான்றுகளைப் பயன்படுத்தி மீண்டும் உள்நுழையவும்.',
+                        ),
+                      )
+                    else if (_provision != null)
+                      ..._provisionContent(_provision!)
+                    else
+                      ..._initialContent(),
+                  ],
+                  const SizedBox(height: 20),
+                  OutlinedButton(
+                    key: const ValueKey('admin-enrollment-return'),
+                    onPressed: _busy && !blocked ? null : _returnToSignIn,
+                    child: Text(
+                      uiText(
+                        context,
+                        'Return to sign in',
+                        'உள்நுழைவுக்குத் திரும்பவும்',
+                      ),
+                    ),
+                  ),
                 ],
-                const SizedBox(height: 20),
-                OutlinedButton(
-                  key: const ValueKey('admin-enrollment-return'),
-                  onPressed: _busy && !blocked ? null : _returnToSignIn,
-                  child: Text(uiText(context, 'Return to sign in', 'உள்நுழைவுக்குத் திரும்பவும்')),
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
   @override
   void dispose() {
     _sessionGuard.cancel();

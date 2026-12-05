@@ -144,6 +144,7 @@ void main() {
     await provision(tester);
 
     expect(field('admin-enrollment-secret'), findsOneWidget);
+    expect(field('admin-enrollment-qr'), findsOneWidget);
 
     final verify = field('admin-enrollment-verify');
 
@@ -163,6 +164,7 @@ void main() {
     expect(verifications, 1);
 
     expect(field('admin-enrollment-secret'), findsNothing);
+    expect(field('admin-enrollment-qr'), findsNothing);
 
     expect(field('admin-enrollment-recovery-codes'), findsNothing);
 
@@ -250,30 +252,39 @@ void main() {
     await closePage(tester);
   });
 
-  testWidgets('Tamil deep-link enrollment preserves credential and clears it on failure', (
-    tester,
-  ) async {
-    var requests = 0;
-    await openPage(tester, (request) async {
-      requests++;
-      expect(request.url.path, '/api/security/admin-mfa/provision');
-      expect(jsonDecode(request.body), {'token': token});
-      return http.Response('{"title":"PRIVATE_INTERNAL_RESPONSE"}', 400);
-    }, initialCredential: token, locale: const Locale('ta'));
+  testWidgets(
+    'Tamil deep-link enrollment preserves credential and clears it on failure',
+    (tester) async {
+      var requests = 0;
+      await openPage(
+        tester,
+        (request) async {
+          requests++;
+          expect(request.url.path, '/api/security/admin-mfa/provision');
+          expect(jsonDecode(request.body), {'token': token});
+          return http.Response('{"title":"PRIVATE_INTERNAL_RESPONSE"}', 400);
+        },
+        initialCredential: token,
+        locale: const Locale('ta'),
+      );
 
-    expect(find.text('நிர்வாகி MFA அமைப்பு'), findsOneWidget);
-    final credential = field('admin-enrollment-token');
-    await tester.ensureVisible(credential);
-    final input = tester.widget<TextField>(credential);
-    expect(input.controller!.text, token);
-    expect(input.obscureText, isTrue);
-    expect(requests, 0);
-    await tap(tester, 'admin-provision-request');
-    expect(requests, 1);
-    expect(find.text('MFA அமைக்க முடியவில்லை. பதிவு சான்றைச் சரிபார்க்கவும்.'), findsOneWidget);
-    expect(input.controller!.text, isEmpty);
-    expect(find.textContaining('PRIVATE_INTERNAL_RESPONSE'), findsNothing);
-    expect(tester.takeException(), isNull);
-    await closePage(tester);
-  });
+      expect(find.text('நிர்வாகி MFA அமைப்பு'), findsOneWidget);
+      final credential = field('admin-enrollment-token');
+      await tester.ensureVisible(credential);
+      final input = tester.widget<TextField>(credential);
+      expect(input.controller!.text, token);
+      expect(input.obscureText, isTrue);
+      expect(requests, 0);
+      await tap(tester, 'admin-provision-request');
+      expect(requests, 1);
+      expect(
+        find.text('MFA அமைக்க முடியவில்லை. பதிவு சான்றைச் சரிபார்க்கவும்.'),
+        findsOneWidget,
+      );
+      expect(input.controller!.text, isEmpty);
+      expect(find.textContaining('PRIVATE_INTERNAL_RESPONSE'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await closePage(tester);
+    },
+  );
 }

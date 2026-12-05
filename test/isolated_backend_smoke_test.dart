@@ -50,7 +50,7 @@ void main() {
   test('Real backend: registration, email confirmation, OTP, project and logout',
       () async {
     // Never execute mutations against an arbitrary or production server.
-    expect(apiBaseUrl, 'http://127.0.0.1:5264');
+    expect(apiBaseUrl, 'http://127.0.0.1:5266');
     expect(isLocalDemo, isFalse);
     final transport = http.Client();
     final mail = http.Client();
