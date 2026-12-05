@@ -17,12 +17,8 @@ void selectFile(web.HTMLInputElement input, String name, Uint8List bytes) {
 }
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   for (final extension in ['png', 'jpg', 'jpeg', 'webp']) {
-    testWidgets('Profile picker preserves $extension filename and bytes', (
-      _,
-    ) async {
+    test('Profile picker preserves $extension filename and bytes', () async {
       final input = web.HTMLInputElement();
       final bytes = Uint8List.fromList([1, 2, 3, 4]);
       final selection = pickProfileImage(picker: input);
@@ -36,7 +32,7 @@ void main() {
     });
   }
 
-  testWidgets('Profile picker accepts the exact 2 MB limit', (_) async {
+  test('Profile picker accepts the exact 2 MB limit', () async {
     final input = web.HTMLInputElement();
     final selection = pickProfileImage(picker: input);
 
@@ -46,7 +42,7 @@ void main() {
     expect(selected?.bytes.length, 2 * 1024 * 1024);
   });
 
-  testWidgets('Profile picker rejects oversized files', (_) async {
+  test('Profile picker rejects oversized files', () async {
     final input = web.HTMLInputElement();
     final selection = pickProfileImage(picker: input);
     final assertion = expectLater(selection, throwsStateError);
@@ -56,7 +52,7 @@ void main() {
     await assertion;
   });
 
-  testWidgets('Profile picker rejects unsupported extensions', (_) async {
+  test('Profile picker rejects unsupported extensions', () async {
     final input = web.HTMLInputElement();
     final selection = pickProfileImage(picker: input);
     final assertion = expectLater(selection, throwsStateError);
@@ -66,7 +62,7 @@ void main() {
     await assertion;
   });
 
-  testWidgets('Profile picker rejects empty files', (_) async {
+  test('Profile picker rejects empty files', () async {
     final input = web.HTMLInputElement();
     final selection = pickProfileImage(picker: input);
     final assertion = expectLater(selection, throwsStateError);
@@ -76,7 +72,7 @@ void main() {
     await assertion;
   });
 
-  testWidgets('Profile picker handles cancellation', (_) async {
+  test('Profile picker handles cancellation', () async {
     final input = web.HTMLInputElement();
     final selection = pickProfileImage(picker: input);
 
@@ -85,7 +81,7 @@ void main() {
     expect(await selection, isNull);
   });
 
-  testWidgets('Profile picker handles an empty selection', (_) async {
+  test('Profile picker handles an empty selection', () async {
     final input = web.HTMLInputElement();
     final selection = pickProfileImage(picker: input);
 
