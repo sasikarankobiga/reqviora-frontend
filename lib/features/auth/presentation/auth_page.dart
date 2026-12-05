@@ -12,6 +12,7 @@ import '../../../core/config/app_config.dart';
 import '../application/auth_providers.dart';
 import '../domain/auth_validation.dart';
 import '../domain/auth_error_message.dart';
+import '../domain/login_challenge.dart';
 import '../../privacy/presentation/policy_pages.dart';
 import '../../../l10n/language_settings.dart';
 import 'auth_visual_shell.dart';
@@ -42,6 +43,9 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   final otpController = TextEditingController();
   final otpFocus = FocusNode();
   Timer? _resendTimer;
+  Timer? _loginThrottle;
+  LoginChallenge? _loginChallenge;
+  int _resendSeconds = 0;
 
   late bool isRegister;
 
@@ -99,6 +103,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     otpController.dispose();
     otpFocus.dispose();
     _resendTimer?.cancel();
+    _loginThrottle?.cancel();
 
     super.dispose();
   }
@@ -109,8 +114,43 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     context.go(isRegister ? '/login' : '/register');
   }
 
+  void _setLoginChallenge(LoginChallenge challenge) {
+    _resendTimer?.cancel();
+    _loginChallenge = challenge;
+    void updateCountdown() {
+      final remaining = challenge.resendAvailableAt.difference(
+        DateTime.now().toUtc(),
+      );
+      _resendSeconds = remaining.isNegative ? 0 : remaining.inSeconds + 1;
+    }
+
+    updateCountdown();
+    if (_resendSeconds == 0) return;
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() {
+        updateCountdown();
+        if (_resendSeconds == 0) timer.cancel();
+      });
+    });
+  }
+
+  void _clearLoginChallenge() {
+    if (!emailOtpRequired && _loginChallenge == null) return;
+    _resendTimer?.cancel();
+    setState(() {
+      emailOtpRequired = false;
+      _loginChallenge = null;
+      _resendSeconds = 0;
+      otpController.clear();
+      errorMessage = null;
+    });
+  }
+
   Future<void> submitForm({bool resend = false}) async {
     if (isLoading || registrationComplete || isLocalDemo) return;
+    if (!isRegister && (_loginThrottle?.isActive ?? false)) return;
+    if (resend && _resendSeconds > 0) return;
 
     _requestingNewCode = resend;
     _hasValidationErrors = !(formKey.currentState?.validate() ?? false);
@@ -163,24 +203,91 @@ class _AuthPageState extends ConsumerState<AuthPage> {
           registrationComplete = true;
           successMessage = registrationNotice;
         });
-      } else {
+      } else if (showAuthenticatorCode) {
         await repository.signIn(
           emailController.text.trim(),
           passwordController.text,
-          otpCode:
-              !resend && (showAuthenticatorCode || emailOtpRequired)
-                  ? otpController.text.trim()
-                  : null,
+          otpCode: otpController.text.trim(),
         );
 
         if (!mounted) return;
-
         context.go(widget.postSignInPath ?? '/projects');
+      } else if (emailOtpRequired && !resend) {
+        final challenge = _loginChallenge;
+        if (challenge == null ||
+            !challenge.expiresAt.isAfter(DateTime.now().toUtc())) {
+          throw const ApiException(
+            401,
+            'The sign-in code expired. Request a new code.',
+          );
+        }
+        await repository.verifyLoginChallenge(
+          emailController.text.trim(),
+          passwordController.text,
+          challenge,
+          otpController.text.trim(),
+        );
+
+        if (!mounted) return;
+        context.go(widget.postSignInPath ?? '/projects');
+      } else {
+        final challenge = await repository.startLoginChallenge(
+          emailController.text.trim(),
+          passwordController.text,
+        );
+        if (!mounted) return;
+        setState(() {
+          emailOtpRequired = true;
+          otpController.clear();
+          _setLoginChallenge(challenge);
+          errorMessage = uiText(
+            context,
+            resend
+                ? 'A new sign-in code was requested.'
+                : 'Check your email for a sign-in code.',
+            resend
+                ? 'புதிய உள்நுழைவுக் குறியீடு கோரப்பட்டது.'
+                : 'உள்நுழைவுக் குறியீட்டிற்கு உங்கள் மின்னஞ்சலைப் பார்க்கவும்.',
+          );
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) otpFocus.requestFocus();
+        });
       }
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
+        if (!isRegister && e is ApiException && e.statusCode == 429) {
+          _loginThrottle?.cancel();
+          final delay = e.retryAfter ?? const Duration(seconds: 60);
+          _loginThrottle = Timer(delay, () {
+            if (mounted) setState(() => _loginThrottle = null);
+          });
+          errorMessage = uiText(
+            context,
+            'Too many sign-in requests. Try again when the controls are enabled.',
+            'அதிகமான உள்நுழைவு கோரிக்கைகள். பொத்தான்கள் செயல்படும்போது மீண்டும் முயலவும்.',
+          );
+          return;
+        }
+        if (!isRegister &&
+            e is ApiException &&
+            e.message == 'admin_mfa_required') {
+          showAuthenticatorCode = true;
+          emailOtpRequired = false;
+          _loginChallenge = null;
+          otpController.clear();
+          errorMessage = uiText(
+            context,
+            'Enter the code from your administrator authenticator app.',
+            'உங்கள் நிர்வாகி அங்கீகாரச் செயலியிலுள்ள குறியீட்டை உள்ளிடவும்.',
+          );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) otpFocus.requestFocus();
+          });
+          return;
+        }
         if (!isRegister &&
             e is ApiException &&
             e.statusCode == 401 &&
@@ -217,7 +324,52 @@ class _AuthPageState extends ConsumerState<AuthPage> {
           }
         }
 
-        errorMessage = authErrorMessage(e);
+        if (emailOtpRequired &&
+            e is ApiException &&
+            e.message == 'The sign-in code expired. Request a new code.') {
+          _resendTimer?.cancel();
+          emailOtpRequired = false;
+          _loginChallenge = null;
+          _resendSeconds = 0;
+          otpController.clear();
+          errorMessage = uiText(
+            context,
+            'The sign-in code expired. Sign in again to request a new code.',
+            'உள்நுழைவுக் குறியீடு காலாவதியானது. புதிய குறியீட்டைக் கோர மீண்டும் உள்நுழையவும்.',
+          );
+        } else if (emailOtpRequired &&
+            e is ApiException &&
+            e.statusCode == 401) {
+          final challenge = _loginChallenge;
+          if (challenge != null) {
+            final remaining = challenge.attemptsRemaining - 1;
+            if (remaining > 0) {
+              _loginChallenge = LoginChallenge(
+                id: challenge.id,
+                expiresAt: challenge.expiresAt,
+                resendAvailableAt: challenge.resendAvailableAt,
+                attemptsRemaining: remaining,
+              );
+            } else {
+              _resendTimer?.cancel();
+              emailOtpRequired = false;
+              _loginChallenge = null;
+              _resendSeconds = 0;
+            }
+          }
+          otpController.clear();
+          errorMessage = uiText(
+            context,
+            emailOtpRequired
+                ? 'The code could not be verified. Check the code or request a new one.'
+                : 'The code is no longer valid. Sign in again to request a new one.',
+            emailOtpRequired
+                ? 'குறியீட்டை உறுதிப்படுத்த முடியவில்லை. சரிபார்க்கவும் அல்லது புதியதைக் கோரவும்.'
+                : 'குறியீடு இனி செல்லுபடியாகாது. புதிய குறியீட்டைக் கோர மீண்டும் உள்நுழையவும்.',
+          );
+        } else {
+          errorMessage = authErrorMessage(e);
+        }
       });
     } finally {
       if (mounted) {
@@ -359,6 +511,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
+              onChanged: isRegister ? null : (_) => _clearLoginChallenge(),
               decoration: InputDecoration(
                 labelText: uiText(
                   context,
@@ -386,6 +539,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               textInputAction:
                   isRegister ? TextInputAction.next : TextInputAction.done,
               onFieldSubmitted: isRegister ? null : (_) => submitForm(),
+              onChanged: isRegister ? null : (_) => _clearLoginChallenge(),
               autofillHints:
                   isRegister
                       ? const [AutofillHints.newPassword]
@@ -548,6 +702,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 focusNode: otpFocus,
                 enabled: !isLoading && !registrationComplete,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => submitForm(),
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
@@ -589,14 +745,18 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               if (emailOtpRequired)
                 TextButton(
                   onPressed:
-                      isLoading || _resendTimer != null
+                      isLoading || _resendSeconds > 0 || _loginThrottle != null
                           ? null
                           : () => submitForm(resend: true),
                   child: Text(
                     uiText(
                       context,
-                      'Request a new code',
-                      'புதிய குறியீட்டைக் கோரவும்',
+                      _resendSeconds > 0
+                          ? 'Request a new code in ${_resendSeconds}s'
+                          : 'Request a new code',
+                      _resendSeconds > 0
+                          ? '$_resendSeconds வினாடிகளில் புதிய குறியீட்டைக் கோரவும்'
+                          : 'புதிய குறியீட்டைக் கோரவும்',
                     ),
                   ),
                 ),
@@ -608,7 +768,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             AuthGradientButton(
               buttonKey: const ValueKey('auth-submit'),
               onPressed:
-                  isLocalDemo || isLoading || registrationComplete
+                  isLocalDemo ||
+                          isLoading ||
+                          registrationComplete ||
+                          _loginThrottle != null
                       ? null
                       : submitForm,
               child: Padding(

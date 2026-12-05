@@ -9,6 +9,7 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../data/repositories/admin_repository.dart';
+import 'admin_mfa_recovery_action.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
   const AdminDashboardPage({super.key});
@@ -417,6 +418,8 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
                     ),
                   ),
                 if (result != null) ...[
+                  if (_section == AdminSection.overview)
+                    AdminMfaRecoveryAction(api: ref.read(apiClientProvider)),
                   if (result.healthStatus != null)
                     Card(
                       child: Padding(

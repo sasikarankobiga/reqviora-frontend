@@ -7,12 +7,14 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
     required TextEditingController controller,
     bool secret = false,
     TextInputType? keyboardType,
+    FocusNode? focusNode,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         key: ValueKey(id),
         controller: controller,
+        focusNode: focusNode,
         enabled: !_busy,
         obscureText: secret,
         autocorrect: false,
@@ -29,7 +31,11 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
   List<Widget> _initialContent() {
     return [
       Text(
-        uiText(context, 'Request administrator MFA enrollment', 'நிர்வாகி MFA பதிவைக் கோரவும்'),
+        uiText(
+          context,
+          'Request administrator MFA enrollment',
+          'நிர்வாகி MFA பதிவைக் கோரவும்',
+        ),
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 12),
@@ -54,7 +60,11 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
       const Divider(),
       const SizedBox(height: 12),
       Text(
-        uiText(context, 'Already received an enrollment credential?', 'பதிவு சான்று ஏற்கெனவே கிடைத்ததா?'),
+        uiText(
+          context,
+          'Already received an enrollment credential?',
+          'பதிவு சான்று ஏற்கெனவே கிடைத்ததா?',
+        ),
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 12),
@@ -67,28 +77,64 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
       FilledButton(
         key: const ValueKey('admin-provision-request'),
         onPressed: _busy ? null : _requestProvision,
-        child: Text(uiText(context, 'Set up authenticator', 'அங்கீகாரச் செயலியை அமைக்கவும்')),
+        child: Text(
+          uiText(
+            context,
+            'Set up authenticator',
+            'அங்கீகாரச் செயலியை அமைக்கவும்',
+          ),
+        ),
       ),
     ];
   }
 
   List<Widget> _provisionContent(AdminMfaProvision provision) {
     return [
-      Text(uiText(context, 'Add the setup key to your authenticator app.', 'அமைப்புச் சாவியை அங்கீகாரச் செயலியில் சேர்க்கவும்.')),
-      const SizedBox(height: 8),
-      Text(uiText(context, 'Account: REQVIORA administrator', 'கணக்கு: REQVIORA நிர்வாகி')),
+      Text(
+        uiText(
+          context,
+          'Scan this private QR code with your authenticator app, or enter the setup key manually.',
+          'இந்தத் தனிப்பட்ட QR குறியீட்டை அங்கீகாரச் செயலியில் ஸ்கேன் செய்யவும் அல்லது அமைப்புச் சாவியை உள்ளிடவும்.',
+        ),
+      ),
       const SizedBox(height: 12),
-      Text(uiText(context, 'Private authenticator setup key', 'தனிப்பட்ட அங்கீகார அமைப்புச் சாவி')),
+      Center(child: AdminMfaQr(provision: provision)),
+      const SizedBox(height: 8),
+      Text(
+        uiText(
+          context,
+          'Account: REQVIORA administrator',
+          'கணக்கு: REQVIORA நிர்வாகி',
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        uiText(
+          context,
+          'Private authenticator setup key',
+          'தனிப்பட்ட அங்கீகார அமைப்புச் சாவி',
+        ),
+      ),
       SelectableText(
         provision.secret,
         key: const ValueKey('admin-enrollment-secret'),
       ),
       const SizedBox(height: 20),
       Text(
-        uiText(context, 'Recovery codes — store securely offline.', 'மீட்புக் குறியீடுகள் — இணையத்திற்கு வெளியே பாதுகாப்பாகச் சேமிக்கவும்.'),
+        uiText(
+          context,
+          'Recovery codes — store securely offline.',
+          'மீட்புக் குறியீடுகள் — இணையத்திற்கு வெளியே பாதுகாப்பாகச் சேமிக்கவும்.',
+        ),
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
-      Text(uiText(context, 'Never share these codes or your setup key.', 'இந்தக் குறியீடுகளையோ அமைப்புச் சாவியையோ பகிர வேண்டாம்.')),
+      Text(
+        uiText(
+          context,
+          'Never share these codes or your setup key.',
+          'இந்தக் குறியீடுகளையோ அமைப்புச் சாவியையோ பகிர வேண்டாம்.',
+        ),
+      ),
       const SizedBox(height: 8),
       SelectableText(
         provision.recoveryCodes.join('\n'),
@@ -105,21 +151,37 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
                   if (!_guard()) return;
                   _confirmSavedCodes(value);
                 },
-        title: Text(uiText(context, 'I have securely saved my recovery codes.', 'மீட்புக் குறியீடுகளைப் பாதுகாப்பாகச் சேமித்துள்ளேன்.')),
+        title: Text(
+          uiText(
+            context,
+            'I have securely saved my recovery codes.',
+            'மீட்புக் குறியீடுகளைப் பாதுகாப்பாகச் சேமித்துள்ளேன்.',
+          ),
+        ),
       ),
       _field(
         id: 'admin-enrollment-code',
-        label: uiText(context, 'Six-digit authenticator code', 'ஆறு இலக்க அங்கீகாரக் குறியீடு'),
+        label: uiText(
+          context,
+          'Six-digit authenticator code',
+          'ஆறு இலக்க அங்கீகாரக் குறியீடு',
+        ),
         controller: _code,
+        focusNode: _codeFocus,
         keyboardType: TextInputType.number,
         secret: true,
       ),
       FilledButton(
         key: const ValueKey('admin-enrollment-verify'),
         onPressed: _busy || !_savedCodes ? null : _verify,
-        child: Text(uiText(context, 'Verify administrator MFA', 'நிர்வாகி MFA சரிபார்க்கவும்')),
+        child: Text(
+          uiText(
+            context,
+            'Verify administrator MFA',
+            'நிர்வாகி MFA சரிபார்க்கவும்',
+          ),
+        ),
       ),
     ];
   }
-
 }

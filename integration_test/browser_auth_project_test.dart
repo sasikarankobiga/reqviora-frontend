@@ -13,13 +13,14 @@ import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 
 import 'browser_audio_picker_checks.dart';
+import 'browser_admin_mfa_checks.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
 const _email = 'browser-smoke@example.test';
 const _password = 'IsolatedBrowserFixture123!';
 
-Future<String> _mail(http.Client client, String subject, {String? previousBody}) async {
+Future<String> _mail(http.Client client, String subject, {String? previousBody, String recipient = _email}) async {
   for (var attempt = 0; attempt < 30; attempt++) {
     final response = await client.get(
       Uri.parse('http://127.0.0.1:8026/api/v1/messages'),
@@ -29,7 +30,7 @@ Future<String> _mail(http.Client client, String subject, {String? previousBody})
       for (final message in messages.whereType<Map>()) {
         final to = message['To'] as List? ?? [];
         if (message['Subject'] != subject ||
-            !to.whereType<Map>().any((entry) => entry['Address'] == _email)) {
+            !to.whereType<Map>().any((entry) => entry['Address'] == recipient)) {
           continue;
         }
         final detail = await client.get(Uri.parse(
@@ -68,6 +69,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  if (const bool.fromEnvironment('REQVIORA_ADMIN_SMOKE')) {
+    registerAdminMfaCheck(_mail, _waitFor, _tap);
+    return;
+  }
   const builderSuite = bool.fromEnvironment('REQVIORA_BUILDER_SMOKE');
   if (!builderSuite) {
     registerStudioRecoveryCheck();
@@ -78,7 +83,7 @@ void main() {
       (tester) async {
     await withBrowserErrorDiagnostics(tester, () async {
     expect(const bool.fromEnvironment('REQVIORA_BROWSER_SMOKE'), isTrue);
-    expect(apiBaseUrl, 'http://127.0.0.1:5264');
+    expect(apiBaseUrl, 'http://127.0.0.1:5266');
     expect(isLocalDemo, isFalse);
 
     final api = ApiClient(http.Client(), browserSessions: false);
@@ -139,7 +144,7 @@ void main() {
       );
       await _waitFor(tester, resend, attempts: 400);
       await _tap(tester, resend);
-      await _waitFor(tester, find.text('Check your email for a sign-in code.'));
+      await _waitFor(tester, find.text('A new sign-in code was requested.'));
       otp = await _mail(mail, 'REQVIORA login verification', previousBody: otp);
       expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
       await tester.ensureVisible(otpField);
@@ -230,6 +235,14 @@ void main() {
     appRouter.go('/administration/privacy');
     await _waitFor(tester, find.text('Administrator MFA authorization is required.'));
     expect(find.text('Approve request'), findsNothing);
+    appRouter.go('/administration');
+    final adminCode = find.byKey(const ValueKey('admin-mfa-code'));
+    await _waitFor(tester, adminCode);
+    await tester.ensureVisible(adminCode);
+    await tester.enterText(adminCode, '123456');
+    await _tap(tester, find.byKey(const ValueKey('admin-load')));
+    await _waitFor(tester, find.text('You are not authorized to access administration.'));
+    expect(find.byKey(const ValueKey('admin-open-mfa-recovery')), findsNothing);
     }
     await AuthRepository(browser).logout();
     await _waitFor(tester, email);
