@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
+import 'studio_panel_translations.dart';
 
 const _tamilSteps = [
   'அடையாளம் மற்றும் பயனர்கள்',
@@ -35,7 +36,7 @@ String studioJourneyProgress(BuildContext context, int step) {
 String studioBuilderLabel(BuildContext context, String label) => uiText(
   context,
   label,
-  _tamilLabels[label] ?? label,
+  _tamilLabels[label] ?? studioPanelTamil[label] ?? label,
 );
 
 const _tamilLabels = {

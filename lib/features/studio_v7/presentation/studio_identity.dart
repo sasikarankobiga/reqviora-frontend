@@ -4,6 +4,7 @@ import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import '../domain/studio_suggestions.dart';
 import 'studio_ui.dart';
+import 'studio_builder_labels.dart';
 
 class StudioIdentityPanel extends StatefulWidget {
   const StudioIdentityPanel({super.key,required this.controller});
@@ -39,7 +40,7 @@ class _StudioIdentityPanelState extends State<StudioIdentityPanel> {
             initialValue:categories.contains(d.category)?d.category:'Other',
             decoration:InputDecoration(labelText:uiText(context, 'Category *', 'வகை *'),
               prefixIcon:const Icon(Icons.category_outlined)),
-            items:[for(final k in categories)DropdownMenuItem(value:k,child:Text(k,overflow:TextOverflow.ellipsis))],
+            items:[for(final k in categories)DropdownMenuItem(value:k,child:Text(studioBuilderLabel(context,k),overflow:TextOverflow.ellipsis))],
             onChanged:editable?(v)=>c.change(()=>d.category=v??d.category):null)),
       ])),
       const SizedBox(height:13),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
+import 'studio_builder_labels.dart';
 
 class StudioThemePanel extends StatefulWidget {
   const StudioThemePanel({super.key,required this.controller});
@@ -16,9 +17,9 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
     Widget drop(String name,String current,List<String> options,void Function(String) change)=>
       DropdownButtonFormField<String>(key:ValueKey('$name-$current'),initialValue:options.contains(current)?current:options.first,
         isExpanded:true,decoration:InputDecoration(labelText:name),
-        items:[for(final o in options)DropdownMenuItem(value:o,child:Text(switch(o){'Regular'=>uiText(context,o,'சாதாரணம்'),'Bold'=>uiText(context,o,'தடிமன்'),'Left'=>uiText(context,o,'இடது'),'Center'=>uiText(context,o,'மையம்'),'Right'=>uiText(context,o,'வலது'),_=>o}))],
+        items:[for(final o in options)DropdownMenuItem(value:o,child:Text(switch(o){'Regular'=>uiText(context,o,'சாதாரணம்'),'Bold'=>uiText(context,o,'தடிமன்'),'Left'=>uiText(context,o,'இடது'),'Center'=>uiText(context,o,'மையம்'),'Right'=>uiText(context,o,'வலது'),_=>studioBuilderLabel(context,o)}))],
         onChanged:(v){if(v!=null)c.change(()=>change(v));});
-    return AbsorbPointer(absorbing: d.approved, child: Column(children:[
+    return AbsorbPointer(absorbing: d.approved || c.saving, child: Column(children:[
       studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         heading(uiText(context, 'Project theme only', 'திட்டத் தோற்றம் மட்டும்'),subtitle:uiText(context, 'This palette changes generated project screens, not the REQVIORA header, sidebar or app theme.', 'இந்த நிறங்கள் திட்டத் திரைகளை மட்டுமே மாற்றும்; REQVIORA தோற்றத்தை மாற்றாது.')),
         const SizedBox(height:13),
@@ -27,7 +28,7 @@ class _StudioThemePanelState extends State<StudioThemePanel> {
         const SizedBox(height:13),
         Wrap(spacing:9,runSpacing:9,children:[for(final item in presetPalettes.entries)
           OutlinedButton(onPressed:()=>c.change((){d.palette=item.key;d.primaryColor=item.value[0];d.accentColor=item.value[1];d.backgroundColor=item.value[2];}),
-          child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:8,backgroundColor:Color(item.value[0])),const SizedBox(width:7),Flexible(child:Text(item.key,softWrap:true))]))]),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:8,backgroundColor:Color(item.value[0])),const SizedBox(width:7),Flexible(child:Text(studioBuilderLabel(context,item.key),softWrap:true))]))]),
         const SizedBox(height:12),
         Wrap(spacing:9,runSpacing:9,children:[SizedBox(width:178,child:ColorEditor(label:uiText(context, 'Primary', 'முதன்மை'),value:d.primaryColor,onChanged:(v)=>c.change(()=>d.primaryColor=v))),
           SizedBox(width:178,child:ColorEditor(label:uiText(context, 'Accent', 'துணை நிறம்'),value:d.accentColor,onChanged:(v)=>c.change(()=>d.accentColor=v))),

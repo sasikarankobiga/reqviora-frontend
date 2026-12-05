@@ -143,7 +143,7 @@ class EditableChip extends StatelessWidget {
           IconButton(
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined, size: 14, color: muted),
-            tooltip: 'Rename',
+            tooltip: uiText(context, 'Rename', 'பெயரை மாற்று'),
           ),
         Flexible(
           child: Padding(
@@ -158,7 +158,7 @@ class EditableChip extends StatelessWidget {
         IconButton(
           onPressed: onRemove,
           icon: const Icon(Icons.close_rounded, size: 15, color: muted),
-          tooltip: 'Remove',
+          tooltip: uiText(context, 'Remove', 'நீக்கு'),
         ),
       ],
     ),

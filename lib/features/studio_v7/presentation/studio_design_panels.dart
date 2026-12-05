@@ -5,11 +5,11 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
     final screen = active;
     return studioCard(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[const Icon(Icons.layers_outlined,color:violet,size:18),const SizedBox(width:8),Expanded(child:Text(uiText(context, 'Layers', 'அடுக்குகள்'),style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13))),
-        IconButton(tooltip:'Add component',onPressed:screen==null || c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
+        IconButton(tooltip:uiText(context,'Add component','கூறைச் சேர்'),onPressed:screen==null || c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add_rounded,size:19))]),
       const Divider(height:12,color:border),
       if(screen==null)const Text('Select a screen first.',style:TextStyle(color:muted,fontSize:12)) else ...[
         DropdownButtonFormField<String>(isExpanded:true,initialValue:screen.id,
-          decoration:const InputDecoration(labelText:'Screen'),items:[for(final item in c.draft.screens)DropdownMenuItem(value:item.id,child:Text(item.name,overflow:TextOverflow.ellipsis))],
+          decoration:InputDecoration(labelText:uiText(context,'Screen','திரை')),items:[for(final item in c.draft.screens)DropdownMenuItem(value:item.id,child:Text(item.name,overflow:TextOverflow.ellipsis))],
           onChanged:(v)=>_refresh((){selected=c.draft.screens.indexWhere((s)=>s.id==v);selectedElement=null;})),
         const SizedBox(height:13),
         Text('${screen.elements.length} ELEMENTS · DRAG TO REORDER',style:const TextStyle(color:muted,fontSize:10,letterSpacing:.7,fontWeight:FontWeight.w700)),
@@ -36,11 +36,11 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
                 ReorderableDragStartListener(enabled:!locked && !c.draft.approved && !c.saving,index:index,child:Padding(padding:const EdgeInsets.all(7),child:Icon(Icons.drag_indicator_rounded,size:17,color:locked?border:muted))),
                 Expanded(child:InkWell(onTap:(){_refresh(()=>selectedElement=name);openComponentEditor();},child:Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:hidden?muted:ink))))),
-                IconButton(iconSize:16,tooltip:hidden?'Show':'Hide',onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['hidden']=!hidden),icon:Icon(hidden?Icons.visibility_off_outlined:Icons.visibility_outlined,color:muted)),
-                IconButton(iconSize:16,tooltip:locked?'Unlock':'Lock',onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['locked']=!locked),icon:Icon(locked?Icons.lock_outline:Icons.lock_open_outlined,color:muted)),
+                IconButton(iconSize:16,tooltip:hidden?uiText(context,'Show','காட்டு'):uiText(context,'Hide','மறை'),onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['hidden']=!hidden),icon:Icon(hidden?Icons.visibility_off_outlined:Icons.visibility_outlined,color:muted)),
+                IconButton(iconSize:16,tooltip:locked?uiText(context,'Unlock','பூட்டை நீக்கு'):uiText(context,'Lock','பூட்டு'),onPressed:c.draft.approved || c.saving ? null : ()=>edit(()=>propertiesOf(screen,name)['locked']=!locked),icon:Icon(locked?Icons.lock_outline:Icons.lock_open_outlined,color:muted)),
               ]));
           }),
-        const SizedBox(height:7),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
+        const SizedBox(height:7),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:Text(uiText(context,'Add component','கூறைச் சேர்'))),
       ],
     ]));
   }
@@ -51,10 +51,10 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
     final name=selectedElement;
     if(name==null || !screen.elements.contains(name)) {
       return studioCard(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        heading('Properties',subtitle:'Select a layer or tap a component on the canvas.'),
+        heading(uiText(context,'Properties','பண்புகள்'),subtitle:uiText(context,'Select a layer or tap a component on the canvas.','ஒரு அடுக்கைத் தேர்ந்தெடுக்கவும் அல்லது வடிவமைப்பில் ஒரு கூறைத் தொடவும்.')),
         const SizedBox(height:12),studioTag('${screen.name} · ${screen.elements.length} layers'),
         const SizedBox(height:15),const Text('Select an element to change style, layout, visibility or click behavior.',style:TextStyle(fontSize:12,color:muted,height:1.5)),
-        const SizedBox(height:16),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:const Text('Add component')),
+        const SizedBox(height:16),OutlinedButton.icon(onPressed:c.draft.approved || c.saving ? null : ()=>addElement(screen),icon:const Icon(Icons.add,size:17),label:Text(uiText(context,'Add component','கூறைச் சேர்'))),
       ]));
     }
     final properties=screen.properties[name] ?? <String,dynamic>{};
@@ -117,7 +117,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         const Divider(height:23,color:border),Text(uiText(context, 'Image source', 'பட மூலம்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
         const SizedBox(height:7),DropdownButtonFormField<int>(key:ValueKey('asset-$name-${c.draft.assets.length}'),
           initialValue:c.draft.assets.isEmpty?null:safeNumber('assetIndex',0,0,(c.draft.assets.length-1).toDouble()).toInt(),
-          decoration:const InputDecoration(labelText:'Choose uploaded image'),
+          decoration:InputDecoration(labelText:uiText(context,'Choose uploaded image','பதிவேற்றிய படத்தைத் தேர்ந்தெடு')),
           items:[for(var i=0;i<c.draft.assets.length;i++) DropdownMenuItem(value:i,child:Text(c.draft.assets[i]['name']??'Asset ${i+1}'))],
           onChanged:locked || c.draft.assets.isEmpty ? null : (v)=>edit(()=>propertiesOf(screen,name)['assetIndex']=v??0)),
         if(c.draft.assets.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Add images in the Brand Assets step · Theme & Brand.',style:TextStyle(color:muted,fontSize:11))),
@@ -126,14 +126,14 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
       const Divider(height:23,color:border),Text(uiText(context, 'Content label', 'உள்ளடக்கப் பெயர்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),
       const SizedBox(height:7),TextFormField(key:ValueKey('label-${screen.id}-$name'),
         initialValue:(properties['label']??name).toString(),maxLines:1,
-        enabled:!locked,decoration:const InputDecoration(hintText:'Displayed text'),
+        enabled:!locked,decoration:InputDecoration(hintText:uiText(context,'Displayed text','காட்டப்படும் உரை')),
         onChanged:(value)=>edit(()=>propertiesOf(screen,name)['label']=value)),
       const SizedBox(height:12),Text(uiText(context, 'Component style', 'கூறு வடிவம்'),style:TextStyle(color:ink,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:8),
       DropdownButtonFormField<String>(key:ValueKey('style-$name-$pack'),initialValue:pack,isExpanded:true,
-        decoration:const InputDecoration(labelText:'Style pack'),items:[for(final p in packNames)DropdownMenuItem(value:p,child:Text(p))],
+        decoration:InputDecoration(labelText:uiText(context,'Style pack','பாணித் தொகுப்பு')),items:[for(final p in packNames)DropdownMenuItem(value:p,child:Text(p))],
         onChanged:locked?null:(v)=>edit(()=>propertiesOf(screen,name)['style']=v??pack)),
       const SizedBox(height:12),OutlinedButton.icon(onPressed:locked?null:()=>renameElement(screen,name),icon:const Icon(Icons.edit_outlined,size:17),label:Text(uiText(context, 'Rename layer', 'அடுக்கின் பெயரை மாற்று'))),
-      const SizedBox(height:7),OutlinedButton.icon(onPressed:locked?null:()=>editNavigation(screen,name),icon:const Icon(Icons.route_outlined,size:17),label:const Text('Tap action / route')),
+      const SizedBox(height:7),OutlinedButton.icon(onPressed:locked?null:()=>editNavigation(screen,name),icon:const Icon(Icons.route_outlined,size:17),label:Text(uiText(context,'Tap action / route','தொடுதல் செயல் / வழி'))),
       const SizedBox(height:7),Wrap(spacing:7,runSpacing:7,children:[
         OutlinedButton.icon(onPressed:locked?null:()=>duplicateElement(screen,name),icon:const Icon(Icons.copy_outlined,size:16),label:Text(uiText(context, 'Duplicate', 'நகலெடு'))),
         OutlinedButton.icon(onPressed:locked?null:()=>removeElement(screen,name),icon:const Icon(Icons.delete_outline,size:16),label:Text(uiText(context, 'Delete', 'நீக்கு'))),

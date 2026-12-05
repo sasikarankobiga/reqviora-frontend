@@ -20,6 +20,7 @@ import 'studio_brand_assets.dart';
 import 'studio_ai_prompt.dart';
 import 'studio_preview_dialog.dart';
 import 'studio_builder_labels.dart';
+import '../../../l10n/language_settings.dart';
 
 part 'studio_builder_kits.dart';
 part 'studio_builder_editing.dart';

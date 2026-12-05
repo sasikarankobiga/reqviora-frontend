@@ -11,8 +11,8 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
     if (d.screens.isNotEmpty) {
       final confirmed = await confirmAction(
         context,
-        'Replace selected screens?',
-        'Applying a template replaces current screens and navigation rules. Create a local snapshot first if you want to keep this version.',
+        studioBuilderLabel(context, 'Replace selected screens?'),
+        studioBuilderLabel(context, 'Applying a template replaces current screens and navigation rules. Create a local snapshot first if you want to keep this version.'),
       );
       if (!confirmed || !mounted) {
         return;
@@ -66,7 +66,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text('$size · Template contents'),
+            title: Text(uiText(ctx, '$size · Template contents', '${studioBuilderLabel(ctx, size)} · வார்ப்புரு உள்ளடக்கம்')),
             content: SizedBox(
               width: 430,
               child: SingleChildScrollView(
@@ -74,7 +74,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(templateDescriptions[size] ?? ''),
+                    Text(studioBuilderLabel(ctx, templateDescriptions[size] ?? '')),
                     const SizedBox(height: 12),
                     for (final name in list.take(count))
                       ListTile(
@@ -93,7 +93,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Close'),
+                child: Text(studioBuilderLabel(ctx, 'Close')),
               ),
               FilledButton(
                 onPressed:
@@ -112,7 +112,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
                           }
                           applyStarterTemplate(c, size);
                         },
-                child: const Text('Apply template'),
+                child: Text(studioBuilderLabel(ctx, 'Apply template')),
               ),
             ],
           ),
@@ -125,9 +125,9 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           heading(
-            'Start from a screen kit',
+            studioBuilderLabel(context, 'Start from a screen kit'),
             subtitle:
-                'Choose a starting size for your selected industry. Every suggested screen and feature remains editable.',
+                studioBuilderLabel(context, 'Choose a starting size for your selected industry. Every suggested screen and feature remains editable.'),
           ),
           const SizedBox(height: 13),
           LayoutBuilder(
@@ -186,7 +186,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        t.$1,
+                                        studioBuilderLabel(context, t.$1),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 12,
@@ -194,7 +194,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
                                         ),
                                       ),
                                       Text(
-                                        t.$2,
+                                        studioBuilderLabel(context, t.$2),
                                         style: const TextStyle(
                                           color: muted,
                                           fontSize: 10,
@@ -204,7 +204,7 @@ extension _StudioBuilderKits on _StudioBuilderPageState {
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'View details',
+                                  tooltip: studioBuilderLabel(context, 'View details'),
                                   icon: const Icon(
                                     Icons.info_outline,
                                     size: 18,

@@ -28,20 +28,20 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text(title),
+            title: Text(studioBuilderLabel(ctx, title)),
             content: SizedBox(
               width: 430,
               child: TextFormField(
                 initialValue: initial,
                 autofocus: true,
                 onChanged: (text) => value = text,
-                decoration: InputDecoration(hintText: hint),
+                decoration: InputDecoration(hintText: studioBuilderLabel(ctx, hint)),
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                child: Text(studioBuilderLabel(ctx, 'Cancel')),
               ),
               FilledButton(
                 onPressed: () {
@@ -50,7 +50,7 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
                     Navigator.pop(ctx, trimmed);
                   }
                 },
-                child: const Text('Save'),
+                child: Text(studioBuilderLabel(ctx, 'Save')),
               ),
             ],
           ),
