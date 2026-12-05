@@ -1,5 +1,66 @@
 # REQVIORA V10 release acceptance checkpoint
 
+## 2026-12-05 master acceptance update
+
+The frontend smoke workflow pins backend `c3bb55c00005a916d6fa35a77d59db226e051931`. The isolated job uses PostgreSQL, Mailpit, Chrome and disposable accounts. The frontend starts with browser cookie and CSRF recovery, separates providers by authentication generation, and uses the existing Studio and canonical Blueprint APIs. The protected demo and production have separate configuration and approval.
+
+The current privacy contract accepts legacy approved holds and the newer waiting, executing, completed, and failed states. A request in review, on hold, or in the waiting period can be cancelled using its revision. Administrator approval displays the returned status. The current backend reports that deletion execution is disabled. There is no frontend execution action.
+
+Administrator AI usage keeps the last applied filters while paging. The request-count regression measures two first-page requests and one request for each subsequent page. This verifies one fewer request per page. Chrome smoke records startup to login, OTP submission to projects and cookie restore to project route. These are single-run measurements on an isolated runner.
+
+The standard frontend workflow gates the analyzer, full automated suite, JavaScript and Wasm builds, and G1 fixtures. The separate isolated workflow exercises browser OTP, locale selection, project creation, profile edits, cookie-based restoration of a project route, ordinary-user denial on the administrator privacy route, deletion request and cancellation, and logout. It also verifies the exact official Blueprint ZIP and reads a generated personal ZIP. The browser uses isolated mail. Payments and live AI are disabled in that workflow.
+
+### Module acceptance matrix
+
+Automated coverage includes unit, widget, contract and isolated HTTP tests. Browser entries below identify the exercised scope. External-provider entries describe prerequisites for the remaining live test.
+
+| Module | Status | Automated or contract evidence | Browser or external acceptance |
+|---|---|---|---|
+| Authentication | Implemented — acceptance pending | Sign-in, verification and session coverage | Isolated Chrome ordinary-user flow. Production HTTPS and account edge cases pending |
+| OTP | Implemented — acceptance pending | Challenge and validation tests | Isolated Chrome six-digit challenge. Expiry and resend browser matrix pending |
+| Administrator MFA | Implemented — acceptance pending | Policy and route tests | Ordinary-user denial covered. MFA administrator journey requires isolated administrator enrollment |
+| Session management | Implemented — acceptance pending | Token, refresh and CSRF regressions | Isolated Chrome memory reset, cookie recovery and logout. Physical restart and concurrent authenticated tabs pending |
+| User dashboard | Implemented — acceptance pending | Search, pagination and empty-state widgets | Isolated Chrome projects view. Full responsive matrix pending |
+| Project management | Implemented — acceptance pending | Role, validation and persistence tests | Isolated creation and entry. Cross-account project mutations pending |
+| Idea & Sources | Implemented — acceptance pending | Source intake and validation tests | Isolated intake entry and document parsing. Full manual, audio and file matrix pending |
+| Voice | Blocked — external dependency | Recorder, audio picker and adapter contracts | Isolated Chrome selection and cancellation. Authorized English and Tamil transcription and microphone permission scenarios pending |
+| Documents | Implemented — acceptance pending | Upload and parse contracts | Real isolated text parsing. Browser PDF and DOCX scenarios pending |
+| OCR | Blocked — external dependency | Consent and adapter tests, backend synthetic gateway smoke | Authorized provider-enabled browser scan pending |
+| Gemini | Blocked — external dependency | Frontend job tests and prior live backend adapter | Provider-enabled generation, editing and persistence in Chrome pending |
+| Durable AI recovery | Implemented — acceptance pending | Timeout, 404, original-key recovery and stale account tests | Real Chrome shared-origin contention. Physical restart and live provider recovery pending |
+| Stitch | Blocked — external dependency | Import, mapping, duplicate and race tests and prior live backend adapter | Provider-enabled generation through editable save and refresh pending |
+| Eight-step Builder | Implemented — acceptance pending | Step validation, edit and persistence widgets | Full single browser journey pending |
+| Interactive Preview | Implemented — acceptance pending | Device, history and interaction widgets | Cross-browser visual and keyboard acceptance pending |
+| Design Workspace | Implemented — acceptance pending | Layout, draft and asset safety tests | Large-project and device-specific browser verification pending |
+| Blueprint | Implemented — acceptance pending | Canonical mapping and validation coverage | Real isolated validation and approval. Full review and revision browser journey pending |
+| Second Brain | Implemented — acceptance pending | Manifest, relationships and editable property checks | Official ZIP inspected. Remaining browser formats pending |
+| Export | Implemented — acceptance pending | Exact revision, repeated bytes and SHA-256 verification | Official ZIP and personal ZIP verified in isolated HTTP. Remaining format and browser journey pending |
+| Sharing | Implemented — acceptance pending | Permissions and session-safety tests | Full multi-user browser journey pending |
+| Invitations | Implemented — acceptance pending | Validation, role and repository tests | Authorized external invitation delivery and acceptance pending |
+| MCP | Blocked — external dependency | Scoped grant and access contracts | Authorized external client and endpoint pending |
+| Payments | Blocked — external dependency | Checkout, authoritative status, reconciliation and refund regressions | PayHere sandbox merchant and callback pending |
+| Subscriptions | Implemented — acceptance pending | Plan and entitlement regressions | Sandbox payment-to-entitlement transition pending |
+| Administrator modules | Implemented — acceptance pending | Privacy, billing, status and admin widgets | Ordinary-user denial. Complete administrator journey needs MFA enrollment and test records |
+| Audit | Implemented — acceptance pending | API and admin views | Administrator-role browser audit journey pending |
+| Privacy | Implemented — acceptance pending | Lifecycle, reauthentication, revision and download checks | Isolated Chrome deletion request and cancellation. Administrator approval exercised through regression fixtures |
+| Consent | Implemented — acceptance pending | Policy-version and history regressions | Browser publication, acceptance and withdrawal matrix pending |
+| Security | Implemented — acceptance pending | Role checks, stale response, route and asset tests | Isolated role denial and logout. Staging security and broader multi-account acceptance pending |
+| Database compatibility | Implemented — acceptance pending | Backend native CI and isolated PostgreSQL migrations and integration | Production migration and rollback rehearsal pending |
+| Reference IDs | Implemented — acceptance pending | Validated server references where available | `GET /api/admin/ai-usage/attempts` exposes UUID correlation fields only. Privacy receipts expose request and user UUIDs without readable reference fields |
+| English localization | Implemented — acceptance pending | Existing widgets and current privacy/admin strings | Locale switch and representative Chrome journey |
+| Tamil localization | Implemented — acceptance pending | Tamil privacy receipt at 320 px and locale regressions | Chrome switching verified. Application-wide language and clipping review pending |
+| Responsive design | Implemented — acceptance pending | Breakpoint regressions and 320 px Tamil privacy test | Full rendered viewport matrix pending |
+| Accessibility | Implemented — acceptance pending | Labeled administration controls and live status announcements | Keyboard, screen reader and contrast audit remains open |
+| Performance | Implemented — acceptance pending | Admin paging request count measured | Isolated timing samples. Large-project and browser memory profiles pending |
+| Browser compatibility | Implemented — acceptance pending | Web build gates and browser adapter tests | Chrome smoke. Broader Edge, Firefox and Safari coverage pending |
+| JavaScript build | Complete and verified | Exact frontend CI release build | Runtime browser smoke runs separately |
+| Wasm build | Complete and verified | Explicit Wasm release build | Full Wasm runtime acceptance pending |
+| Frontend/backend integration | Implemented — acceptance pending | Exact backend pin, contracts and isolated smoke | Full provider-enabled and administrator journeys pending |
+| External provider acceptance | Blocked — external dependency | Prior live Gemini and Stitch backend adapters | Frontend needs provider-enabled isolation. SMTP, voice, OCR, Supabase, PayHere and MCP need authorized service configuration |
+| Release readiness | Implemented — acceptance pending | Builds, tests and representative isolated flows | Staging, deployed rollback, policy and retention approval, and production owner authorization pending |
+
+Local development and a scoped academic demonstration can use the verified isolated flows. Full functional demonstration, staging and production remain gated by the unexecuted browser and live-provider acceptance above. Use approved secret stores and disposable records for external checks. Keep production data, provider credentials and the protected demo outside this workflow.
+
 Updated: 2026-12-04 (Asia/Colombo)
 
 ## Latest cross-repository verification batch
