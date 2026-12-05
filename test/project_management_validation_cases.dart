@@ -5,6 +5,8 @@ void _registerProjectValidationTests() {
     testWidgets('Invalid project name is rejected in $language', (
       tester,
     ) async {
+      _signInProjectOwner();
+      addTearDown(authSession.signOut);
       final repository = _ProjectsRepository();
 
       await tester.pumpWidget(
@@ -37,6 +39,8 @@ void _registerProjectValidationTests() {
     testWidgets('Cancelled project edit preserves original data in $language', (
       tester,
     ) async {
+      _signInProjectOwner();
+      addTearDown(authSession.signOut);
       final repository = _ProjectsRepository();
 
       await tester.pumpWidget(
@@ -80,7 +84,7 @@ void _registerProjectValidationTests() {
 void _registerProjectSessionTests() {
   for (final language in ['en', 'ta']) {
     testWidgets('Stale project edit is rejected in $language', (tester) async {
-      authSession.signIn('first-account');
+      _signInProjectOwner();
       addTearDown(authSession.signOut);
 
       final repository = _ProjectsRepository();

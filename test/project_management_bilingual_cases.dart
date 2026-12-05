@@ -32,6 +32,8 @@ void _registerBilingualDashboardTests() {
     }
 
     testWidgets('Localized project overview in $language', (tester) async {
+      _signInProjectOwner();
+      addTearDown(authSession.signOut);
       await tester.pumpWidget(
         appFor(
           _ProjectsRepository(),
@@ -44,10 +46,33 @@ void _registerBilingualDashboardTests() {
 
       expect(
         find.text(
-          language == 'ta' ? 'வரைவு · திருத்தக்கூடியது' : 'DRAFT · EDITABLE',
+          language == 'ta'
+              ? 'முன்னேற்றம் வடிவமைப்பியில் கண்காணிக்கப்படுகிறது.'
+              : 'Progress is tracked in the Builder.',
         ),
         findsOneWidget,
       );
+
+      expect(find.text('DRAFT · EDITABLE'), findsNothing);
+      expect(find.text('வரைவு · திருத்தக்கூடியது'), findsNothing);
+
+      expect(
+        find.text(language == 'ta' ? 'பதிப்பு 1' : 'Version 1'),
+        findsOneWidget,
+      );
+
+      for (var i = 1; i <= 8; i++) {
+        expect(
+          find.text(language == 'ta' ? 'படி $i' : 'Step $i'),
+          findsWidgets,
+        );
+      }
+
+      final indicators = tester.widgetList<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+
+      expect(indicators.any((indicator) => indicator.value == .125), isFalse);
 
       expect(find.byKey(const ValueKey('edit-project')), findsOneWidget);
 

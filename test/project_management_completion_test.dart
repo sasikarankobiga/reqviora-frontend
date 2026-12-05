@@ -18,6 +18,7 @@ import 'package:reqviora_frontend/features/projects/presentation/projects_page.d
 
 part 'project_management_bilingual_cases.dart';
 part 'project_management_validation_cases.dart';
+part 'project_management_permission_cases.dart';
 
 const projectId = '87d7a096-af02-4ec3-98ae-51f313a02111';
 
@@ -60,6 +61,7 @@ class _ProjectsRepository implements ProjectsRepository {
     category: 'Financial Services',
     targets: const ['web'],
     identity: const {},
+    ownerId: _ownerId,
   );
 
   @override
@@ -121,6 +123,7 @@ void main() {
   _registerProjectValidationTests();
   _registerProjectSessionTests();
   _registerProjectReferenceTests();
+  _registerProjectPermissionTests();
 
   test(
     'project list retains backend category and filters actual results',
@@ -241,6 +244,8 @@ void main() {
   testWidgets('project overview edits through the repository contract', (
     tester,
   ) async {
+    _signInProjectOwner();
+    addTearDown(authSession.signOut);
     final repository = _ProjectsRepository();
     await tester.pumpWidget(
       appFor(repository, '/projects/$projectId/overview'),

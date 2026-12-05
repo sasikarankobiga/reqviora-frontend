@@ -3,6 +3,7 @@ import '../../mcp_integration/presentation/widgets/mcp_grants_button.dart';
 import '../../billing/presentation/billing_button.dart';
 import 'project_invitations_button.dart';
 import 'project_members_access.dart';
+import 'project_metadata_access.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +46,7 @@ class _Contents extends ConsumerWidget {
   final ProjectDraft draft;
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    if (!canEditProjectMetadata(draft)) return;
     final generation = authSession.generation;
     final values = await showDialog<_ProjectEdit>(
       context: context,
@@ -52,7 +54,8 @@ class _Contents extends ConsumerWidget {
     );
     if (values == null ||
         !context.mounted ||
-        generation != authSession.generation) {
+        generation != authSession.generation ||
+        !canEditProjectMetadata(draft)) {
       return;
     }
 
@@ -113,11 +116,10 @@ class _Contents extends ConsumerWidget {
                   'உங்கள் திட்டம் வழிகாட்டப்பட்ட வடிவமைப்பிற்குத் தயாராக உள்ளது.',
                 )
                 : draft.description,
-        action: OutlinedButton.icon(
-          key: const ValueKey('edit-project'),
-          onPressed: () => _edit(context, ref),
-          icon: const Icon(Icons.edit_outlined),
-          label: Text(uiText(context, 'Edit project', 'திட்டத்தைத் திருத்து')),
+        action: buildProjectMetadataEditAction(
+          context,
+          draft,
+          () => _edit(context, ref),
         ),
       ),
       const SizedBox(height: 18),
@@ -126,9 +128,13 @@ class _Contents extends ConsumerWidget {
         runSpacing: 9,
         children: [
           SmallLabel(
-            uiText(context, 'DRAFT · EDITABLE', 'வரைவு · திருத்தக்கூடியது'),
+            uiText(
+              context,
+              'Version ${draft.version}',
+              'பதிப்பு ${draft.version}',
+            ),
+            color: AppColors.blue,
           ),
-          SmallLabel('Version ${draft.version}', color: AppColors.blue),
           ...draft.targets.map(
             (t) => SmallLabel(t.toUpperCase(), color: AppColors.muted),
           ),
@@ -231,8 +237,8 @@ class _Contents extends ConsumerWidget {
               localizedLabel(context, 'Builder journey'),
               subtitle: uiText(
                 context,
-                'Your approved eight-stage workflow.',
-                'உங்கள் அங்கீகரிக்கப்பட்ட எட்டு படி செயல்முறை.',
+                'Your eight-stage design workflow.',
+                'உங்கள் எட்டு படி வடிவமைப்புச் செயல்முறை.',
               ),
               trailing: FilledButton.icon(
                 onPressed:
@@ -242,13 +248,11 @@ class _Contents extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 17),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: const LinearProgressIndicator(
-                value: .125,
-                minHeight: 8,
-                backgroundColor: Color(0xFFEEEAFB),
-                color: AppColors.purple,
+            Text(
+              uiText(
+                context,
+                'Progress is tracked in the Builder.',
+                'முன்னேற்றம் வடிவமைப்பியில் கண்காணிக்கப்படுகிறது.',
               ),
             ),
             const SizedBox(height: 18),
@@ -258,8 +262,8 @@ class _Contents extends ConsumerWidget {
               children: [
                 for (var i = 1; i <= 8; i++)
                   SmallLabel(
-                    'Step $i',
-                    color: i == 1 ? AppColors.purple : AppColors.muted,
+                    uiText(context, 'Step $i', 'படி $i'),
+                    color: AppColors.muted,
                   ),
               ],
             ),
