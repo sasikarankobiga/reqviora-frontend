@@ -23,7 +23,14 @@ extension _IntakePart6 on _StudioIntakePageState {
     ),
     for (final name in List<String>.of(d.sourceNames))
       ListTile(
-        title: Text(name),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name),
+            if (_documentReference(d, name) case final String reference)
+              Text(reference, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
         subtitle: Text(
           d.sourceTexts.containsKey(name)
               ? uiText(context, 'Text available', 'உரை கிடைக்கிறது')
@@ -85,6 +92,7 @@ extension _IntakePart6 on _StudioIntakePageState {
                         d.sourceNames.remove(name);
                         d.sourceTexts.remove(name);
                         d.documentIds.remove(name);
+                        d.documentReferences.remove(name);
                       }),
               icon: const Icon(Icons.delete_outline),
             ),

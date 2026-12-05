@@ -16,181 +16,154 @@ void main() {
   setUp(authSession.signOut);
   tearDown(authSession.signOut);
 
-  testWidgets(
-    'Approved Intake protects typed, voice and document sources',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1440, 1200);
+  testWidgets('Approved Intake protects typed, voice and document sources', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
 
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      authSession.signIn('intake-approved-account');
+    authSession.signIn('intake-approved-account');
 
-      const projectId = 'intake-approved-test';
+    const projectId = 'intake-approved-test';
 
-      final draft = StudioDraft()
-        ..name = 'Library project'
-        ..idea = 'Find library books'
-        ..typedBrief = 'Find library books'
-        ..voiceTranscript = 'Original transcript'
-        ..approved = true;
+    final draft =
+        StudioDraft()
+          ..name = 'Library project'
+          ..idea = 'Find library books'
+          ..typedBrief = 'Find library books'
+          ..voiceTranscript = 'Original transcript'
+          ..approved = true;
 
-      draft.sourceNames.add('sample.txt');
-      draft.sourceTexts['sample.txt'] = 'Original document';
+    const documentId = '11111111-1111-4111-8111-111111111111';
 
-      var mutationRequests = 0;
+    draft.sourceNames.add('sample.txt');
+    draft.documentIds['sample.txt'] = documentId;
+    draft.sourceTexts['sample.txt'] = 'Original document';
 
-      final api = ApiClient(
-        MockClient((request) async {
-          if (request.method != 'GET') {
-            mutationRequests++;
-            return http.Response('{}', 403);
-          }
+    var mutationRequests = 0;
+    var documentListRequests = 0;
 
-          if (request.url.path.endsWith('/drafts/current')) {
-            return http.Response(
-              jsonEncode({
-                'draft': {'studioV7': draft.toJson()},
-                'concurrencyToken': 'approved-test-token',
-              }),
-              200,
-            );
-          }
+    final api = ApiClient(
+      MockClient((request) async {
+        if (request.method != 'GET') {
+          mutationRequests++;
+          return http.Response('{}', 403);
+        }
 
-          if (request.url.path.endsWith('/projects/$projectId')) {
-            return http.Response(
-              jsonEncode({
-                'id': projectId,
-                'name': 'Library project',
-              }),
-              200,
-            );
-          }
+        if (request.url.path.endsWith('/drafts/current')) {
+          return http.Response(
+            jsonEncode({
+              'draft': {'studioV7': draft.toJson()},
+              'concurrencyToken': 'approved-test-token',
+            }),
+            200,
+          );
+        }
 
-          return http.Response('{}', 404);
-        }),
-      );
+        if (request.url.path.endsWith('/projects/$projectId')) {
+          return http.Response(
+            jsonEncode({'id': projectId, 'name': 'Library project'}),
+            200,
+          );
+        }
 
-      addTearDown(api.dispose);
+        if (request.url.path.endsWith('/projects/$projectId/documents')) {
+          documentListRequests++;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(api),
-          ],
-          child: const MaterialApp(
-            home: StudioIntakePage(projectId: projectId),
-          ),
-        ),
-      );
+          return http.Response(
+            jsonEncode([
+              {
+                'id': documentId,
+                'projectId': projectId,
+                'fileName': 'sample.txt',
+                'referenceId': 'DOC-000001',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
 
-      await tester.pumpAndSettle();
+        return http.Response('{}', 404);
+      }),
+    );
 
-      final controller = studioFor(projectId);
+    addTearDown(api.dispose);
 
-      expect(controller.draft.approved, isTrue);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+        child: const MaterialApp(home: StudioIntakePage(projectId: projectId)),
+      ),
+    );
 
-      final brief = find.byKey(
-        const ValueKey('idea-intake-approved-test'),
-      );
+    await tester.pumpAndSettle();
 
-      expect(brief, findsOneWidget);
-      expect(
-        tester.widget<TextFormField>(brief).enabled,
-        isFalse,
-      );
+    final controller = studioFor(projectId);
 
-      final prepare = find.widgetWithText(
-        FilledButton,
-        'Prepare & Continue',
-      );
+    expect(controller.draft.approved, isTrue);
 
-      expect(
-        tester.widget<FilledButton>(prepare).onPressed,
-        isNull,
-      );
+    final brief = find.byKey(const ValueKey('idea-intake-approved-test'));
 
-      await tester.tap(find.text('Voice'));
-      await tester.pumpAndSettle();
+    expect(brief, findsOneWidget);
+    expect(tester.widget<TextFormField>(brief).enabled, isFalse);
 
-      final transcript = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField &&
-            widget.decoration?.labelText ==
-                'Editable transcript',
-      );
+    final prepare = find.widgetWithText(FilledButton, 'Prepare & Continue');
 
-      expect(transcript, findsOneWidget);
-      expect(
-        tester.widget<TextField>(transcript).enabled,
-        isFalse,
-      );
+    expect(tester.widget<FilledButton>(prepare).onPressed, isNull);
 
-      final record = find.widgetWithText(
-        FilledButton,
-        'Record audio',
-      );
+    await tester.tap(find.text('Voice'));
+    await tester.pumpAndSettle();
 
-      final dictate = find.widgetWithText(
-        OutlinedButton,
-        'Dictate',
-      );
+    final transcript = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Editable transcript',
+    );
 
-      expect(
-        tester.widget<FilledButton>(record).onPressed,
-        isNull,
-      );
+    expect(transcript, findsOneWidget);
+    expect(tester.widget<TextField>(transcript).enabled, isFalse);
 
-      expect(
-        tester.widget<OutlinedButton>(dictate).onPressed,
-        isNull,
-      );
+    final record = find.widgetWithText(FilledButton, 'Record audio');
 
-      await tester.tap(find.text('Documents'));
-      await tester.pumpAndSettle();
+    final dictate = find.widgetWithText(OutlinedButton, 'Dictate');
 
-      final upload = find.widgetWithText(
-        OutlinedButton,
-        'Upload document',
-      );
+    expect(tester.widget<FilledButton>(record).onPressed, isNull);
 
-      final edit = find.widgetWithText(
-        TextButton,
-        'View / edit text',
-      );
+    expect(tester.widget<OutlinedButton>(dictate).onPressed, isNull);
 
-      expect(
-        tester.widget<OutlinedButton>(upload).onPressed,
-        isNull,
-      );
+    await tester.tap(find.text('Documents'));
+    await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<TextButton>(edit).onPressed,
-        isNull,
-      );
+    final upload = find.widgetWithText(OutlinedButton, 'Upload document');
 
-      final remove = find.descendant(
-        of: find.widgetWithText(ListTile, 'sample.txt'),
-        matching: find.byType(IconButton),
-      );
+    final edit = find.widgetWithText(TextButton, 'View / edit text');
 
-      expect(remove, findsOneWidget);
-      expect(
-        tester.widget<IconButton>(remove).onPressed,
-        isNull,
-      );
+    expect(tester.widget<OutlinedButton>(upload).onPressed, isNull);
 
-      expect(controller.draft.typedBrief, 'Find library books');
-      expect(controller.draft.voiceTranscript, 'Original transcript');
-      expect(controller.draft.sourceNames, ['sample.txt']);
-      expect(
-        controller.draft.sourceTexts['sample.txt'],
-        'Original document',
-      );
+    expect(tester.widget<TextButton>(edit).onPressed, isNull);
 
-      expect(mutationRequests, 0);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    final remove = find.descendant(
+      of: find.widgetWithText(ListTile, 'sample.txt'),
+      matching: find.byType(IconButton),
+    );
+
+    expect(remove, findsOneWidget);
+    expect(tester.widget<IconButton>(remove).onPressed, isNull);
+
+    expect(controller.draft.typedBrief, 'Find library books');
+    expect(controller.draft.voiceTranscript, 'Original transcript');
+    expect(controller.draft.sourceNames, ['sample.txt']);
+    expect(controller.draft.sourceTexts['sample.txt'], 'Original document');
+
+    expect(find.text('DOC-000001'), findsOneWidget);
+    expect(documentListRequests, 1);
+    expect(controller.draft.documentReferences, isEmpty);
+    expect(controller.draft.documentIds['sample.txt'], documentId);
+    expect(mutationRequests, 0);
+    expect(tester.takeException(), isNull);
+  });
 }
