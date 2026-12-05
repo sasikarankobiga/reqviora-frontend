@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import 'studio_live_preview.dart';
 
@@ -30,6 +31,8 @@ class _StudioPreviewDialogState extends State<_StudioPreviewDialog> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final step = widget.step.clamp(1, 8);
+    String t(String en, String ta) => uiText(context, en, ta);
 
     final width =
         maximized
@@ -56,13 +59,15 @@ class _StudioPreviewDialogState extends State<_StudioPreviewDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Live preview · Step ${widget.step.clamp(1, 8)} of 8',
+                      t('Live preview · Step $step of 8', 'நேரடி முன்னோட்டம் · படி $step / 8'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
                   IconButton(
                     key: const ValueKey('studio-preview-maximize'),
-                    tooltip: maximized ? 'Restore preview' : 'Maximize preview',
+                    tooltip: maximized
+                        ? t('Restore preview', 'முன்னோட்ட அளவை மீட்டமை')
+                        : t('Maximize preview', 'முன்னோட்டத்தைப் பெரிதாக்கு'),
                     onPressed: () {
                       setState(() => maximized = !maximized);
                     },
@@ -71,7 +76,7 @@ class _StudioPreviewDialogState extends State<_StudioPreviewDialog> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close preview',
+                    tooltip: t('Close preview', 'முன்னோட்டத்தை மூடு'),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
