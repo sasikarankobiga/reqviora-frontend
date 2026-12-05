@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../features/projects/application/projects_providers.dart';
+import '../features/administration/data/repositories/admin_mfa_repository.dart';
+import '../features/administration/presentation/pages/admin_mfa_enrollment_page.dart';
 
 import '../features/background_jobs/presentation/pages/ai_job_page.dart';
 import '../features/projects/presentation/projects_page.dart';
@@ -51,6 +55,8 @@ import '../features/studio_v7/presentation/studio_settings.dart';
 import '../features/studio_v7/presentation/studio_project_setup.dart';
 import '../features/studio_v7/presentation/studio_admin_preview.dart';
 part 'reqviora_router.dart';
+part 'reqviora_admin_routes.dart';
+part 'reqviora_auth_routes.dart';
 
 String? safeLocalDestination(String? candidate) {
   if (candidate == null ||

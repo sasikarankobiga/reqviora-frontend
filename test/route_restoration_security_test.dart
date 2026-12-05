@@ -31,6 +31,7 @@ void main() {
     expect(safeLocalDestination('javascript:alert(1)'), isNull);
     expect(safeLocalDestination('/login?from=/account'), isNull);
     expect(safeLocalDestination('/register'), isNull);
+    expect(safeLocalDestination('/admin-mfa?token=secret'), isNull);
     expect(safeLocalDestination('/forgot-password'), isNull);
     expect(safeLocalDestination('/reset-password?token=secret'), isNull);
     expect(safeLocalDestination('/verify-email?token=secret'), isNull);

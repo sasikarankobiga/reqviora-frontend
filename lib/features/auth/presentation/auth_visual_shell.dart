@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/config/app_config.dart';
+import '../../../l10n/language_settings.dart';
 
 /// Shared brand frame for account forms. The artwork is cropped from the
 /// design references supplied for this project; forms remain real Flutter UI.
@@ -56,7 +59,21 @@ class AuthVisualShell extends StatelessWidget {
                         ),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 520),
-                          child: content,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              content,
+                              if (kind == AuthVisualKind.login && !isLocalDemo)
+                                TextButton(
+                                  key: const ValueKey('admin-mfa-enrollment-link'),
+                                  onPressed: () => context.go('/admin-mfa'),
+                                  child: Text(uiText(context,
+                                    'Set up administrator MFA',
+                                    'நிர்வாகி பலகாரணி அங்கீகாரத்தை அமைக்கவும்')),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
