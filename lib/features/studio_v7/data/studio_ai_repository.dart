@@ -80,10 +80,31 @@ class StudioAiRepository {
     ensureSession();
     if (!_guid.hasMatch(id)) throw ArgumentError('Invalid AI job ID.');
     final path = '/api/ai/jobs/$id';
-    final raw =
-        cancel ? await api.post('$path/cancel', {}) : await api.get(path);
+    final raw = cancel
+        ? await api.post('$path/cancel', {})
+        : await api.get(path);
     ensureSession();
     return _job(raw, id);
+  }
+
+  Future<StudioBuilderJob?> recoverBuilderReceipt(String key) async {
+    ensureSession();
+    if (!_guid.hasMatch(key)) {
+      throw ArgumentError('Invalid builder request ID.');
+    }
+    final path = Uri(
+      path: '/api/ai/jobs/builder-assist/receipt',
+      queryParameters: {'projectId': projectId},
+    );
+    try {
+      final raw = await api.get(path.toString(), idempotencyKey: key);
+      ensureSession();
+      return _job(raw, null);
+    } on ApiException catch (error) {
+      if (error.statusCode != 404) rethrow;
+      ensureSession();
+      return null;
+    }
   }
 
   StudioBuilderJob _job(dynamic raw, String? expectedId) {

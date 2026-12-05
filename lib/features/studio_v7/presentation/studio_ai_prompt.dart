@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
+import '../../../l10n/language_settings.dart';
 import '../data/studio_job_recovery.dart';
 import '../../projects/application/projects_providers.dart';
 import '../data/studio_ai_repository.dart';
@@ -31,7 +32,6 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
   String? status;
   String? jobId;
   String? requestKey;
-  String? requestContext;
 
   late StudioJobRecovery _recovery;
   int _generation = authSession.generation;
@@ -61,19 +61,16 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
     );
     jobId = _recovery.read();
     requestKey = _recovery.readPendingKey();
-    requestContext = null;
     _completedJobId = null;
     busy = false;
     cancelling = false;
     consent = false;
-    status =
-        jobId == null
-            ? null
-            : 'Previous AI job found. Resume to retrieve its status and suggestions.';
+    status = jobId == null ? null : 'Previous AI job found. Resume to retrieve its status and suggestions.';
   }
 
-  bool get _unresolvedSubmission =>
-      jobId == null && requestKey != null && requestContext == null;
+  bool get _unresolvedSubmission => jobId == null && requestKey != null;
+
+  String _receiptText(String en, String ta) => uiText(context, en, ta);
 
   bool _current(StudioController controller, int generation) =>
       mounted &&
@@ -100,11 +97,9 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
       if (!_current(controller, generation)) return;
       if (ok) _completedJobId = null;
       setState(
-        () =>
-            status =
-                ok
-                    ? 'Reviewed suggestions saved.'
-                    : 'Save failed; review draft status.',
+        () => status = ok
+            ? 'Reviewed suggestions saved.'
+            : 'Save failed; review draft status.',
       );
     } finally {
       if (_current(controller, generation)) setState(() => busy = false);
@@ -128,14 +123,12 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
       }
       if (!_current(c, generation) || jobId != id) return;
       setState(() {
-        status =
-            job.state == 'cancelled'
-                ? 'Job cancelled.'
-                : 'Cancellation requested; check job status.';
+        status = job.state == 'cancelled'
+            ? 'Job cancelled.'
+            : 'Cancellation requested; check job status.';
         if (job.state == 'cancelled') {
           jobId = null;
           requestKey = null;
-          requestContext = null;
         }
       });
     } catch (e) {
