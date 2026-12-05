@@ -1,5 +1,13 @@
 # REQVIORA V10 release acceptance checkpoint
 
+## 2026-12-05 isolated workflow separation
+
+The cross-account real HTTP suite passed in workflow [47489652707](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47489652707). Its subsequent Chrome run failed waiting for the OTP input. The available browser error does not identify the server response. The workflow now runs HTTP and Chrome acceptance on separate fresh hosted runners, each with its own PostgreSQL, Mailpit and backend process. This removes shared test state and possible rate-budget interference without changing authentication, provider settings, the backend pin or rate limits. Both jobs remain required for workflow success; fail-fast is disabled to preserve independent evidence. The revised workflow needs a new green run.
+
+## 2026-12-05 cross-account HTTP acceptance extension
+
+The isolated Flutter repository smoke now registers and email-verifies a second synthetic ordinary account, completes its real OTP login, and verifies that the first account's project and privacy request are absent from its lists. It requires 403 or 404 for direct access to the first account's project, document metadata/download, approved revision, official ZIP, and personal privacy receipt/download. The second account must remain authenticated after these denials. Mail selection is scoped to the intended recipient. This extends actual HTTP acceptance, not the multi-user rendered-browser matrix; the new test requires its own successful isolated workflow before it can be marked passed.
+
 ## 2026-12-05 master acceptance update
 
 The frontend smoke workflow pins backend `c3bb55c00005a916d6fa35a77d59db226e051931`. The isolated job uses PostgreSQL, Mailpit, Chrome and disposable accounts. The frontend starts with browser cookie and CSRF recovery, separates providers by authentication generation, and uses the existing Studio and canonical Blueprint APIs. The protected demo and production have separate configuration and approval.

@@ -19,7 +19,7 @@ import 'package:reqviora_frontend/features/privacy/data/privacy_repository.dart'
 
 const enabled = bool.fromEnvironment('REQVIORA_ISOLATED_SMOKE');
 
-Future<String> mailBody(http.Client client, String subject) async {
+Future<String> mailBody(http.Client client, String subject, String recipient) async {
   for (var attempt = 0; attempt < 30; attempt++) {
     final response = await client.get(
       Uri.parse('http://127.0.0.1:8025/api/v1/messages'),
@@ -27,7 +27,10 @@ Future<String> mailBody(http.Client client, String subject) async {
     if (response.statusCode == 200) {
       final body = jsonDecode(response.body) as Map;
       for (final message in (body['messages'] as List? ?? [])) {
-        if (message is Map && message['Subject'] == subject) {
+        if (message is Map && message['Subject'] == subject &&
+            (message['To'] as List? ?? []).whereType<Map>().any(
+              (entry) => entry['Address'] == recipient,
+            )) {
           final detail = await client.get(
             Uri.parse('http://127.0.0.1:8025/api/v1/message/${message['ID']}'),
           );
@@ -65,7 +68,7 @@ void main() {
     expect(registered.emailVerified, isFalse);
     expect(registered.verificationEmailSent, isTrue);
     final verification = Uri.parse(
-      (await mailBody(mail, 'Verify your REQVIORA email')).trim(),
+      (await mailBody(mail, 'Verify your REQVIORA email', email)).trim(),
     ).queryParameters['token'];
     if (verification == null || verification.isEmpty) {
       throw StateError('Verification link missing token.');
@@ -76,7 +79,7 @@ void main() {
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
     expect(authSession.authenticated, isFalse);
-    final otp = (await mailBody(mail, 'REQVIORA login verification')).trim();
+    final otp = (await mailBody(mail, 'REQVIORA login verification', email)).trim();
     if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
       throw StateError('SMTP fixture did not return a six-digit login code.');
     }
@@ -196,5 +199,44 @@ void main() {
       projects.list(),
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
+
+    // A second verified ordinary account must never receive the first account's
+    // private project, uploaded document, approved export or privacy archive.
+    // Use real authenticated API requests, not mock responses or forged claims.
+    const secondEmail = 'isolated-other@example.test';
+    final second = await auth.registerAccount(secondEmail, password, 'CI Other');
+    expect(second.verificationEmailSent, isTrue);
+    final secondToken = Uri.parse(
+      (await mailBody(mail, 'Verify your REQVIORA email', secondEmail)).trim(),
+    ).queryParameters['token'];
+    expect(secondToken, isNotNull);
+    await auth.confirmEmailVerification(secondToken!);
+    await expectLater(
+      auth.signIn(secondEmail, password),
+      throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
+    );
+    final secondOtp = (await mailBody(
+      mail, 'REQVIORA login verification', secondEmail,
+    )).trim();
+    expect(RegExp(r'^\d{6}$').hasMatch(secondOtp), isTrue);
+    await auth.signIn(secondEmail, password, otpCode: secondOtp);
+    expect((await auth.getProfile())['email'], secondEmail);
+
+    final denied = throwsA(isA<ApiException>().having(
+      (e) => e.statusCode, 'status', isIn([403, 404]),
+    ));
+    expect((await projects.list()).any((item) => item.id == project.id), isFalse);
+    expect((await privacy.list()).any((item) => item.id == personal.id), isFalse);
+    await expectLater(api.get(projectPath), denied);
+    await expectLater(api.get('$projectPath/documents/$fileId'), denied);
+    await expectLater(api.getBytes('$projectPath/documents/$fileId/download'), denied);
+    await expectLater(approvals.getRevision(project.id, revisionId), denied);
+    await expectLater(approvals.downloadExport(project.id, exportId), denied);
+    await expectLater(privacy.get(personal.id), denied);
+    await expectLater(privacy.download(personal.id), denied);
+    // Confirm the denials did not merely log the second account out.
+    expect((await auth.getProfile())['email'], secondEmail);
+    await auth.logout();
+    expect(authSession.authenticated, isFalse);
   }, skip: !enabled, timeout: const Timeout(Duration(minutes: 5)));
 }
