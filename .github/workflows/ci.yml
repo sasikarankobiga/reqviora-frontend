@@ -36,17 +36,19 @@ jobs:
       - name: Build Web
         run: flutter build web --release --no-pub --no-web-resources-cdn --output=build/release-check-js --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
 
-      - name: Launch JavaScript release in Chrome and Firefox
+      - name: Launch JavaScript release in Chrome, Firefox and Edge
         run: |
           python3 scripts/ci/release_browser_smoke.py chrome js build/release-check-js
           python3 scripts/ci/release_browser_smoke.py firefox js build/release-check-js
+          python3 scripts/ci/release_browser_smoke.py msedge js build/release-check-js
 
       - name: Build Wasm Web
         run: flutter build web --wasm --release --no-pub --no-web-resources-cdn --output=build/release-check-wasm --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
 
-      - name: Launch Wasm in Chrome and verify the Firefox fallback
+      - name: Launch Wasm in Chrome and Edge and verify the Firefox fallback
         run: |
           python3 scripts/ci/release_browser_smoke.py chrome wasm build/release-check-wasm
+          python3 scripts/ci/release_browser_smoke.py msedge wasm build/release-check-wasm
           python3 scripts/ci/release_browser_smoke.py firefox js build/release-check-wasm
 
       - name: G1 contract fixture checks
