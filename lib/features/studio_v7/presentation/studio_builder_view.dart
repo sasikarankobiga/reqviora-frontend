@@ -67,24 +67,24 @@ extension _StudioBuilderView on _StudioBuilderPageState {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  studioTag('STEP $step OF 8'),
+                  studioTag(studioStepProgress(context, step)),
                   Text(
-                    '${((step / 8) * 100).round()}% journey',
+                    studioJourneyProgress(context, step),
                     style: const TextStyle(color: muted, fontSize: 12),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('studio-step-preview'),
                     onPressed: () => showStudioPreview(context, c, step),
                     icon: const Icon(Icons.visibility_outlined, size: 17),
-                    label: const Text('Live preview'),
+                    label: Text(studioBuilderLabel(context, 'Live preview')),
                   ),
                 ],
               ),
               const SizedBox(height: 13),
               heading(
-                'Step $step — ${studioSteps[step - 1]}',
+                studioStepHeading(context, step),
                 subtitle:
-                    const [
+                    studioBuilderLabel(context, const [
                       'Define audience, identity, scope and project requirements.',
                       'Screens → features → summary.',
                       'Choose project-only colours, light or dark mode and typography.',
@@ -93,14 +93,14 @@ extension _StudioBuilderView on _StudioBuilderPageState {
                       'Connect screens and configure component behaviors.',
                       'Edit complete mockups, layers, properties and action routes.',
                       'Review each section, validate and export project references.',
-                    ][step - 1],
+                    ][step - 1]),
               ),
               if (step != 2 && step < 7 && c.canUseServerAi)
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     icon: const Icon(Icons.auto_awesome, size: 17),
-                    label: const Text('Gemini suggestions'),
+                    label: Text(studioBuilderLabel(context, 'Gemini suggestions')),
                     onPressed:
                         () => showDialog<void>(
                           context: context,
@@ -120,9 +120,9 @@ extension _StudioBuilderView on _StudioBuilderPageState {
                   ),
                 ),
               if (c.draft.approved)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text('Approved revision — read-only.'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(studioBuilderLabel(context, 'Approved revision — read-only.')),
                 ),
               const SizedBox(height: 22),
               if (step >= 3 &&

@@ -19,6 +19,7 @@ import 'studio_theme_panel.dart';
 import 'studio_brand_assets.dart';
 import 'studio_ai_prompt.dart';
 import 'studio_preview_dialog.dart';
+import 'studio_builder_labels.dart';
 
 part 'studio_builder_kits.dart';
 part 'studio_builder_editing.dart';
@@ -157,7 +158,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage> {
   }
 
   void message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(studioBuilderLabel(context, text))));
   }
 
   Widget navigation(
@@ -188,7 +189,7 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage> {
                     }
                   },
           icon: const Icon(Icons.arrow_back_rounded, size: 18),
-          label: const Text('Back'),
+          label: Text(studioBuilderLabel(context, 'Back')),
         ),
         OutlinedButton.icon(
           onPressed:
@@ -210,14 +211,16 @@ class _StudioBuilderPageState extends ConsumerState<StudioBuilderPage> {
                     }
                   },
           icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-          label: const Text('Save draft'),
+          label: Text(studioBuilderLabel(context, 'Save draft')),
         ),
         if (!hideNext)
           FilledButton.icon(
             onPressed: nextBusy || c.saving ? null : () => next(c),
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
             label: Text(
-              nextBusy ? 'Saving...' : nextTitle ?? 'Save & continue',
+              studioBuilderLabel(context,
+                nextBusy ? 'Saving...' : nextTitle ?? 'Save & continue',
+              ),
             ),
           ),
       ],
