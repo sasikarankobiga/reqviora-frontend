@@ -10,6 +10,11 @@ permissions:
 
 jobs:
   isolated-http:
+    name: Isolated acceptance (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [http, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -77,6 +82,7 @@ jobs:
           echo 'Isolated services did not start.'
           exit 1
       - name: Run actual Flutter repository HTTP integration
+        if: matrix.suite == 'http'
         shell: bash
         run: |
           flutter pub get
@@ -91,6 +97,7 @@ jobs:
           exit "$status"
 
       - name: Run Chrome authentication, project, privacy, recovery and audio smoke
+        if: matrix.suite == 'browser'
         shell: bash
         run: |
           python3 scripts/ci/mailbox_bridge.py > "$RUNNER_TEMP/reqviora-mailbox-bridge.log" 2>&1 &
