@@ -16,6 +16,7 @@ import '../domain/login_challenge.dart';
 import '../../privacy/presentation/policy_pages.dart';
 import '../../../l10n/language_settings.dart';
 import 'auth_visual_shell.dart';
+import 'auth_localized_errors.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
   const AuthPage({
@@ -445,7 +446,13 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               OutlinedButton.icon(
                 onPressed: () => context.go('/projects'),
                 icon: const Icon(Icons.dashboard_outlined),
-                label: const Text('Open demo workspace'),
+                label: Text(
+                  uiText(
+                    context,
+                    'Open demo workspace',
+                    'மாதிரி பணியிடத்தைத் திறக்கவும்',
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -518,7 +525,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                   'Email address',
                   'மின்னஞ்சல் முகவரி',
                 ),
-                hintText: 'Enter your email address',
+                hintText: uiText(
+                  context,
+                  'Enter your email address',
+                  'உங்கள் மின்னஞ்சல் முகவரியை உள்ளிடவும்',
+                ),
                 prefixIcon: const Icon(Icons.mail_outline_rounded),
               ),
               validator:
@@ -547,7 +558,17 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               decoration: InputDecoration(
                 labelText: uiText(context, 'Password', 'கடவுச்சொல்'),
                 hintText:
-                    isRegister ? 'Create a password' : 'Enter your password',
+                    isRegister
+                        ? uiText(
+                          context,
+                          'Create a password',
+                          'கடவுச்சொல்லை உருவாக்கவும்',
+                        )
+                        : uiText(
+                          context,
+                          'Enter your password',
+                          'உங்கள் கடவுச்சொல்லை உள்ளிடவும்',
+                        ),
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   tooltip:
@@ -601,7 +622,11 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     'Confirm Password',
                     'கடவுச்சொல்லை உறுதிப்படுத்தவும்',
                   ),
-                  hintText: 'Confirm your password',
+                  hintText: uiText(
+                    context,
+                    'Confirm your password',
+                    'உங்கள் கடவுச்சொல்லை உறுதிப்படுத்தவும்',
+                  ),
                   prefixIcon: const Icon(Icons.lock_reset_outlined),
                   suffixIcon: IconButton(
                     tooltip:
@@ -818,7 +843,13 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 child: OutlinedButton.icon(
                   onPressed: null,
                   icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
-                  label: const Text('Continue with Google · Unavailable'),
+                  label: Text(
+                    uiText(
+                      context,
+                      'Continue with Google · Unavailable',
+                      'Google மூலம் தொடரவும் · கிடைக்கவில்லை',
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -871,7 +902,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             if (errorMessage != null) ...[
               const SizedBox(height: 12),
 
-              Semantics(liveRegion: true, child: InlineError(errorMessage!)),
+              Semantics(
+                liveRegion: true,
+                child: InlineError(localizedAuthError(context, errorMessage!)),
+              ),
 
               if (isRegister && !registrationComplete) ...[
                 const SizedBox(height: 8),
