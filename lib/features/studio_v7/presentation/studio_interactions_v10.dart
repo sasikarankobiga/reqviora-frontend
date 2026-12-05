@@ -66,8 +66,8 @@ class StudioInteractionsV10 extends StatelessWidget{
                         icon: const Icon(Icons.delete_outline)),
                     ])
                   : PopupMenuButton<String>(
-                tooltip: studioBuilderLabel(context, 'Edit') + ' / ' +
-                    studioBuilderLabel(context, 'Remove'),
+                tooltip: '${studioBuilderLabel(context, 'Edit')} / '
+                    '${studioBuilderLabel(context, 'Remove')}',
                 enabled: !d.approved && !controller.saving,
                 onSelected: (action) {
                   if (d.approved || controller.saving ||
