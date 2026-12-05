@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [http, browser]
+        suite: [http, browser, builder]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -96,8 +96,8 @@ jobs:
           fi
           exit "$status"
 
-      - name: Run Chrome authentication, project, privacy, recovery and audio smoke
-        if: matrix.suite == 'browser'
+      - name: Run Chrome browser acceptance
+        if: matrix.suite == 'browser' || matrix.suite == 'builder'
         shell: bash
         run: |
           python3 scripts/ci/mailbox_bridge.py > "$RUNNER_TEMP/reqviora-mailbox-bridge.log" 2>&1 &
@@ -108,4 +108,4 @@ jobs:
           curl -fsS -D - -o /dev/null -H 'Origin: http://127.0.0.1:3000' http://127.0.0.1:8026/api/v1/messages | grep -i '^Access-Control-Allow-Origin: http://127.0.0.1:3000'
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3000 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3000 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false

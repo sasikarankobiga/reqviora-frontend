@@ -13,6 +13,7 @@ import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 
 import 'browser_audio_picker_checks.dart';
+import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
 const _email = 'browser-smoke@example.test';
@@ -63,8 +64,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  registerStudioRecoveryCheck();
-  registerAudioPickerChecks();
+  const builderSuite = bool.fromEnvironment('REQVIORA_BUILDER_SMOKE');
+  if (!builderSuite) {
+    registerStudioRecoveryCheck();
+    registerAudioPickerChecks();
+  }
 
   testWidgets('Chrome UI: mandatory OTP login and project creation',
       (tester) async {
@@ -166,6 +170,18 @@ void main() {
     await _waitForRoute(tester, deepLink);
     debugPrint('Browser smoke cookie restore to project route: ${restore.elapsedMilliseconds} ms');
 
+    if (builderSuite) {
+      await exerciseBuilderJourney(tester, transport, id);
+      final reviewRoute = '/projects/$id/studio/8';
+      authSession.signOut();
+      appRouter.go(reviewRoute);
+      await _waitFor(tester, email);
+      await browser.restoreBrowserSession();
+      expect(authSession.browserUserId, user);
+      await _waitForRoute(tester, reviewRoute);
+      await _waitFor(tester, find.text('Review Summary'));
+      await verifyBuilderReadback(transport, id);
+    } else {
     appRouter.go('/privacy');
     await _tap(tester, find.text('Request account deletion'));
     final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
@@ -184,11 +200,12 @@ void main() {
     appRouter.go('/administration/privacy');
     await _waitFor(tester, find.text('Administrator MFA authorization is required.'));
     expect(find.text('Approve request'), findsNothing);
+    }
     await AuthRepository(browser).logout();
     await _waitFor(tester, email);
     await browser.restoreBrowserSession();
     expect(authSession.authenticated, isFalse);
-  }, timeout: const Timeout(Duration(minutes: 6)));
+  }, timeout: const Timeout(Duration(minutes: 9)));
 }
 
 Future<void> _waitForRoute(WidgetTester tester, String path) async {
