@@ -11,6 +11,7 @@ extension _AuthPageVerification on _AuthPageState {
         controller: confirmPasswordController,
         enabled: !isLoading && !registrationComplete,
         obscureText: !showConfirmPassword,
+        autofillHints: const [AutofillHints.newPassword],
         textInputAction: TextInputAction.done,
         onFieldSubmitted: (_) => submitForm(),
         decoration: InputDecoration(
@@ -95,6 +96,13 @@ extension _AuthPageVerification on _AuthPageState {
                         otpController.clear();
                       }
                     });
+                    if (showAuthenticatorCode) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && showAuthenticatorCode) {
+                          otpFocus.requestFocus();
+                        }
+                      });
+                    }
                   },
           icon: const Icon(Icons.security_outlined),
           label: Text(
@@ -198,10 +206,17 @@ extension _AuthPageVerification on _AuthPageState {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child:
             isLoading
-                ? const SizedBox(
+                ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: uiText(
+                      context,
+                      'Authentication in progress',
+                      'அங்கீகாரம் நடைபெறுகிறது',
+                    ),
+                  ),
                 )
                 : Text(
                   isRegister

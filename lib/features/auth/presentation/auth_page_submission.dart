@@ -31,6 +31,7 @@ extension _AuthPageSubmission on _AuthPageState {
 
         if (!mounted) return;
 
+        TextInput.finishAutofillContext();
         passwordController.clear();
         confirmPasswordController.clear();
         final registrationNotice =
@@ -52,6 +53,7 @@ extension _AuthPageSubmission on _AuthPageState {
         );
 
         if (!mounted) return;
+        TextInput.finishAutofillContext();
         context.go(widget.postSignInPath ?? '/projects');
       } else if (emailOtpRequired && !resend) {
         final challenge = _loginChallenge;
@@ -70,6 +72,7 @@ extension _AuthPageSubmission on _AuthPageState {
         );
 
         if (!mounted) return;
+        TextInput.finishAutofillContext();
         context.go(widget.postSignInPath ?? '/projects');
       } else {
         final challenge = await repository.startLoginChallenge(
