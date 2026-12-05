@@ -263,7 +263,16 @@ void main() {
     await tap(tester, 'admin-recovery-submit');
     expect(requests, 0);
     expect(find.text('சரியான நிர்வாகி மின்னஞ்சல் முகவரியை உள்ளிடவும்.'), findsOneWidget);
-    await prepare(tester);
+    final confirm = field('admin-recovery-confirm');
+    expect(tester.widget<CheckboxListTile>(confirm).value, isTrue);
+    await tester.ensureVisible(field('admin-recovery-email'));
+    await tester.enterText(field('admin-recovery-email'), 'admin@example.com');
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(confirm).value, isFalse);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tap(tester, 'admin-recovery-confirm');
+    expect(tester.widget<CheckboxListTile>(confirm).value, isTrue);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
     await tap(tester, 'admin-recovery-submit');
     expect(requests, 1);
     expect(find.text('தகுதி இருந்தால் பாதுகாப்பான மீட்பு வழிமுறைகள் அனுப்பப்படும்.'), findsOneWidget);
