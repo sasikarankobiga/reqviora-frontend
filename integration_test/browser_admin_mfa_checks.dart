@@ -159,7 +159,7 @@ void registerAdminMfaCheck(
     await tap(tester, field('admin-load'));
     final recovery = field('admin-open-mfa-recovery');
     await wait(tester, recovery);
-    expect(find.text('Audit events'), findsOneWidget);
+    expect(find.text('Audit Events'), findsOneWidget);
     await tap(tester, recovery);
     await wait(tester, field('admin-recovery-email'));
     final submitRecovery = tester.widget<FilledButton>(
