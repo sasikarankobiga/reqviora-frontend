@@ -7,6 +7,7 @@ import 'l10n/language_settings.dart';
 import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/network/session_http_client.dart';
+import 'core/auth/session_tab_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,10 +21,11 @@ Future<void> main() async {
       requestTimeout: const Duration(seconds: 5),
     );
     try {
-      await api.restoreBrowserSession();
+      await restoreWithSessionTabSync(api.restoreBrowserSession);
     } finally {
       api.dispose();
     }
   }
+
   runApp(const SessionProviderScope(child: ReqvioraApp()));
 }
