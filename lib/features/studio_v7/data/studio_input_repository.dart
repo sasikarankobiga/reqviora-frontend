@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/business_reference.dart';
 import '../../voice_processing/data/datasources/recorded_audio.dart';
 import '../../workspace/domain/source_picker.dart';
 
@@ -8,6 +9,14 @@ class StudioInputRepository {
   final ApiClient api;
 
   Future<String> uploadDocument(String projectId, SourceFile file) async {
+    final receipt = await uploadDocumentReceipt(projectId, file);
+    return receipt.id;
+  }
+
+  Future<({String id, String? referenceId})> uploadDocumentReceipt(
+    String projectId,
+    SourceFile file,
+  ) async {
     final receipt = await api.uploadSource(projectId, 0, file.name, file.bytes);
     final id = receipt['id'];
     if (receipt['projectId'] != projectId ||
@@ -17,7 +26,44 @@ class StudioInputRepository {
         ).hasMatch(id)) {
       throw const FormatException('Invalid document upload receipt.');
     }
-    return id;
+    return (
+      id: id,
+      referenceId: readBusinessReference(receipt['referenceId'], 'DOC'),
+    );
+  }
+
+  Future<Map<String, String>> listDocumentReferences(String projectId) async {
+    final result = await api.get('/api/projects/$projectId/documents');
+
+    if (result is! List) {
+      throw const FormatException('Invalid document list response.');
+    }
+
+    final references = <String, String>{};
+    final seen = <String>{};
+    final uuid = RegExp(
+      r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
+    );
+
+    for (final item in result) {
+      if (item is! Map || item['projectId'] != projectId) {
+        throw const FormatException('Invalid document project identity.');
+      }
+
+      final id = item['id'];
+
+      if (id is! String || !uuid.hasMatch(id) || !seen.add(id.toLowerCase())) {
+        throw const FormatException('Invalid document identity.');
+      }
+
+      final reference = readBusinessReference(item['referenceId'], 'DOC');
+
+      if (reference != null) {
+        references[id.toLowerCase()] = reference;
+      }
+    }
+
+    return references;
   }
 
   Future<String> parseDocument(

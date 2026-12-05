@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: c3bb55c00005a916d6fa35a77d59db226e051931
+          ref: ee3d82c403f21cfe1a9f85cbe93c0109db7790c1
           path: .backend
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -109,3 +109,6 @@ jobs:
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
           flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3000 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264 --dart-define=REQVIORA_LOCAL_DEMO=false
+          if [ "${{ matrix.suite }}" = "browser" ]; then
+            python3 -m json.tool build/integration_response_data.json
+          fi

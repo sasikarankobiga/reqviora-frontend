@@ -6,6 +6,7 @@ import '../../../../l10n/language_settings.dart';
 import '../../../ai_usage/data/ai_usage_repository.dart';
 import '../../../ai_usage/domain/ai_usage_models.dart';
 import '../../../projects/application/projects_providers.dart';
+import 'admin_ai_usage_labels.dart';
 
 class AdminAiUsagePage extends ConsumerStatefulWidget {
   const AdminAiUsagePage({super.key});
@@ -65,14 +66,8 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
           () =>
               _error =
                   e is ApiException && e.statusCode == 403
-                      ? _t(
-                        'Administrator MFA authorization is required.',
-                        'நிர்வாகி பலகூறு அங்கீகாரம் தேவை.',
-                      )
-                      : _t(
-                        'AI usage could not be loaded.',
-                        'AI பயன்பாட்டு விவரங்களை ஏற்ற முடியவில்லை.',
-                      ),
+                      ? 'Administrator MFA authorization is required.'
+                      : 'AI usage could not be loaded.',
         );
       }
     } finally {
@@ -98,7 +93,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(_t('Administrator AI usage', 'நிர்வாகி AI பயன்பாடு')),
+      title: Text(_t('Administrator AI usage', 'நிர்வாக AI பயன்பாடு')),
     ),
     body: ListView(
       padding: const EdgeInsets.all(20),
@@ -145,8 +140,8 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
         const SizedBox(height: 12),
         Text(
           _t(
-            'This view counts provider attempts. Token totals require reported usage.',
-            'இந்தப் பார்வை வழங்குநர் முயற்சிகளைக் கணக்கிடுகிறது. தெரிவிக்கப்பட்ட பயன்பாடு இருந்தால் மட்டுமே மொத்தம் காட்டப்படும்.',
+            'Attempt accounting is shown separately from AI job lifecycle monitoring. Unknown provider token usage is never treated as zero.',
+            'AI பணிகளின் நிலைக் கண்காணிப்பிலிருந்து முயற்சிக் கணக்கீடு தனியாகக் காட்டப்படுகிறது. தெரியாத token பயன்பாடு பூச்சியமாகக் கருதப்படுவதில்லை.',
           ),
         ),
         if (_busy)
@@ -163,7 +158,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
           Semantics(
             liveRegion: true,
             child: Text(
-              _error!,
+              localizedPageError(context, _error!),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

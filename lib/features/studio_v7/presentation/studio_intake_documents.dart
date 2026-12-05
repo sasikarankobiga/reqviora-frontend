@@ -51,7 +51,7 @@ extension _IntakePart1 on _StudioIntakePageState {
           return;
         }
         final repository = StudioInputRepository(ref.read(apiClientProvider));
-        final id = await repository.uploadDocument(widget.projectId, file);
+        final receipt = await repository.uploadDocumentReceipt(widget.projectId, file);
         if (!mounted ||
             !currentOperation() ||
             !identical(c.draft, originalDraft) ||
@@ -60,7 +60,13 @@ extension _IntakePart1 on _StudioIntakePageState {
           return;
         }
         c.change(() {
-          c.draft.documentIds[file.name] = id;
+          c.draft.documentIds[file.name] = receipt.id;
+          final reference = receipt.referenceId;
+          if (reference != null) {
+            c.draft.documentReferences[file.name] = reference;
+          } else {
+            c.draft.documentReferences.remove(file.name);
+          }
           c.draft.sourceNames.add(file.name);
         });
         await parseDocument(c, file.name);

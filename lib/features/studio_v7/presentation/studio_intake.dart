@@ -9,6 +9,7 @@ import '../../projects/application/projects_providers.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/network/api_client.dart';
 import '../../voice_processing/data/datasources/recorded_audio.dart';
 import '../../voice_processing/data/datasources/browser_voice_recorder_stub.dart'
     if (dart.library.js_interop) '../../voice_processing/data/datasources/browser_voice_recorder.dart';
@@ -41,6 +42,59 @@ class StudioIntakePage extends ConsumerStatefulWidget {
 class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   String mode = 'Type', language = 'en-US';
   String? notice;
+
+  Map<String, String> _serverDocumentReferences = const {};
+  int? _documentReferenceGeneration;
+  String? _documentReferenceProject;
+
+  Future<void> _loadDocumentReferences(StudioController c) async {
+    if (!mounted ||
+        isLocalDemo ||
+        !authSession.authenticated ||
+        c.draft.documentIds.isEmpty) {
+      return;
+    }
+
+    final generation = authSession.generation;
+    final projectId = widget.projectId;
+
+    try {
+      final references = await StudioInputRepository(
+        ref.read(apiClientProvider),
+      ).listDocumentReferences(projectId);
+
+      if (!mounted ||
+          authSession.generation != generation ||
+          widget.projectId != projectId) {
+        return;
+      }
+
+      _refreshIntake(() {
+        _serverDocumentReferences = references;
+        _documentReferenceGeneration = generation;
+        _documentReferenceProject = projectId;
+      });
+    } on ApiException {
+      // Optional display metadata must not block the intake workflow.
+    } on FormatException {
+      // Never display references from an invalid server response.
+    }
+  }
+
+  String? _documentReference(StudioDraft draft, String name) {
+    final id = draft.documentIds[name];
+
+    if (id == null) return null;
+
+    if (_documentReferenceGeneration == authSession.generation &&
+        _documentReferenceProject == widget.projectId) {
+      final reference = _serverDocumentReferences[id.toLowerCase()];
+      if (reference != null) return reference;
+    }
+
+    return draft.documentReferences[name];
+  }
+
   bool busy = false,
       recording = false,
       dictating = false,
@@ -56,7 +110,9 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
     Future.microtask(() async {
       final c = studioFor(widget.projectId);
       await c.load(ref.read(apiClientProvider));
-      if (mounted) voice.text = c.draft.voiceTranscript;
+      if (!mounted) return;
+      voice.text = c.draft.voiceTranscript;
+      await _loadDocumentReferences(c);
     });
   }
 
