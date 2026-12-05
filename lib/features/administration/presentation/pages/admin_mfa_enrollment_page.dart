@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/auth/auth_session.dart';
+import '../../../../l10n/language_settings.dart';
 import '../../data/repositories/admin_mfa_repository.dart';
 part 'admin_mfa_enrollment_fields.dart';
 /// Dedicated signed-out enrollment UI for administrator MFA.
@@ -174,12 +175,28 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
   void _confirmSavedCodes(bool? value) {
     setState(() => _savedCodes = value ?? false);
   }
+  String _enrollmentNotice(String message) {
+    const translations = <String, String>{
+      'If eligible, enrollment instructions will be sent securely.':
+          'தகுதி இருந்தால் பதிவு வழிமுறைகள் பாதுகாப்பாக அனுப்பப்படும்.',
+      'Unable to request enrollment. Check your details and retry.':
+          'பதிவைக் கோர முடியவில்லை. விவரங்களைச் சரிபார்த்து மீண்டும் முயலவும்.',
+      'Unable to provision MFA. Check your enrollment credential.':
+          'MFA அமைக்க முடியவில்லை. பதிவு சான்றைச் சரிபார்க்கவும்.',
+      'Administrator MFA verification completed.':
+          'நிர்வாகி MFA சரிபார்ப்பு முடிந்தது.',
+      'Verification failed. Check the authenticator code and retry.':
+          'சரிபார்ப்பு தோல்வியடைந்தது. அங்கீகாரக் குறியீட்டைச் சரிபார்த்து மீண்டும் முயலவும்.',
+    };
+    return uiText(context, message, translations[message] ?? message);
+  }
+
   @override
   Widget build(BuildContext context) {
     final blocked = _blocked || !_validSession;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Administrator MFA setup'),
+        title: Text(uiText(context, 'Administrator MFA setup', 'நிர்வாகி MFA அமைப்பு')),
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
@@ -190,27 +207,36 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
               padding: const EdgeInsets.all(24),
               children: [
                 if (blocked)
-                  const Text('The session changed. Return to sign in.')
+                  Text(uiText(context, 'The session changed. Return to sign in.', 'அமர்வு மாறிவிட்டது. உள்நுழைவுக்குத் திரும்பவும்.'))
                 else ...[
-                  if (_busy) const LinearProgressIndicator(),
+                  if (_busy)
+                    LinearProgressIndicator(
+                      semanticsLabel: uiText(context, 'MFA request in progress', 'MFA கோரிக்கை நடைபெறுகிறது'),
+                    ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        _error!,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                        _enrollmentNotice(_error!),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
+                        ),
                         ),
                       ),
                     ),
                   if (_message != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(_message!),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(_enrollmentNotice(_message!)),
+                      ),
                     ),
                   if (_verified)
-                    const Text(
-                      'Sign in again using your administrator credentials.',
+                    Text(
+                      uiText(context, 'Sign in again using your administrator credentials.', 'நிர்வாகி சான்றுகளைப் பயன்படுத்தி மீண்டும் உள்நுழையவும்.'),
                     )
                   else if (_provision != null)
                     ..._provisionContent(_provision!)
@@ -221,7 +247,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
                 OutlinedButton(
                   key: const ValueKey('admin-enrollment-return'),
                   onPressed: _busy && !blocked ? null : _returnToSignIn,
-                  child: const Text('Return to sign in'),
+                  child: Text(uiText(context, 'Return to sign in', 'உள்நுழைவுக்குத் திரும்பவும்')),
                 ),
               ],
             ),

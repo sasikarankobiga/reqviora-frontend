@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -34,6 +35,8 @@ void main() {
     WidgetTester tester,
     Future<http.Response> Function(http.Request) handler, {
     VoidCallback? onReturn,
+    String initialCredential = '',
+    Locale locale = const Locale('en'),
   }) async {
     final api = ApiClient(MockClient(handler));
 
@@ -41,8 +44,12 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('en'), Locale('ta')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: AdminMfaEnrollmentPage(
           repository: AdminMfaRepository(api),
+          initialCredential: initialCredential,
           onReturnToSignIn: onReturn ?? () {},
         ),
       ),
@@ -240,6 +247,33 @@ void main() {
       findsOneWidget,
     );
 
+    await closePage(tester);
+  });
+
+  testWidgets('Tamil deep-link enrollment preserves credential and clears it on failure', (
+    tester,
+  ) async {
+    var requests = 0;
+    await openPage(tester, (request) async {
+      requests++;
+      expect(request.url.path, '/api/security/admin-mfa/provision');
+      expect(jsonDecode(request.body), {'token': token});
+      return http.Response('{"title":"PRIVATE_INTERNAL_RESPONSE"}', 400);
+    }, initialCredential: token, locale: const Locale('ta'));
+
+    expect(find.text('நிர்வாகி MFA அமைப்பு'), findsOneWidget);
+    final credential = field('admin-enrollment-token');
+    await tester.ensureVisible(credential);
+    final input = tester.widget<TextField>(credential);
+    expect(input.controller!.text, token);
+    expect(input.obscureText, isTrue);
+    expect(requests, 0);
+    await tap(tester, 'admin-provision-request');
+    expect(requests, 1);
+    expect(find.text('MFA அமைக்க முடியவில்லை. பதிவு சான்றைச் சரிபார்க்கவும்.'), findsOneWidget);
+    expect(input.controller!.text, isEmpty);
+    expect(find.textContaining('PRIVATE_INTERNAL_RESPONSE'), findsNothing);
+    expect(tester.takeException(), isNull);
     await closePage(tester);
   });
 }

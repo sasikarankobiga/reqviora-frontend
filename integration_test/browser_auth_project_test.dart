@@ -19,7 +19,7 @@ import 'studio_recovery_coordination.dart';
 const _email = 'browser-smoke@example.test';
 const _password = 'IsolatedBrowserFixture123!';
 
-Future<String> _mail(http.Client client, String subject) async {
+Future<String> _mail(http.Client client, String subject, {String? previousBody}) async {
   for (var attempt = 0; attempt < 30; attempt++) {
     final response = await client.get(
       Uri.parse('http://127.0.0.1:8026/api/v1/messages'),
@@ -37,7 +37,11 @@ Future<String> _mail(http.Client client, String subject) async {
         ));
         if (detail.statusCode == 200) {
           final value = (jsonDecode(detail.body) as Map)['Text'];
-          if (value is String && value.trim().isNotEmpty) return value.trim();
+          if (value is String &&
+              value.trim().isNotEmpty &&
+              value.trim() != previousBody) {
+            return value.trim();
+          }
         }
       }
     }
@@ -46,8 +50,8 @@ Future<String> _mail(http.Client client, String subject) async {
   throw StateError('Expected isolated SMTP message was not delivered.');
 }
 
-Future<void> _waitFor(WidgetTester tester, Finder finder) async {
-  for (var attempt = 0; attempt < 150; attempt++) {
+Future<void> _waitFor(WidgetTester tester, Finder finder, {int attempts = 150}) async {
+  for (var attempt = 0; attempt < attempts; attempt++) {
     await tester.pump(const Duration(milliseconds: 200));
     if (finder.evaluate().isNotEmpty) return;
     await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -102,7 +106,7 @@ void main() {
     final password = find.byKey(const ValueKey('auth-password'));
     final submit = find.byKey(const ValueKey('auth-submit'));
     await _waitFor(tester, email);
-    debugPrint('Browser smoke startup to rendered login: ${startup.elapsedMilliseconds} ms');
+    final startupMs = startup.elapsedMilliseconds;
     await tester.ensureVisible(email);
     await tester.enterText(email, _email);
     await tester.ensureVisible(password);
@@ -112,16 +116,41 @@ void main() {
     final otpField = find.byKey(const ValueKey('auth-otp'));
     await _waitFor(tester, otpField);
     expect(authSession.authenticated, isFalse);
-    final otp = await _mail(mail, 'REQVIORA login verification');
+    var otp = await _mail(mail, 'REQVIORA login verification');
     expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
     await tester.ensureVisible(otpField);
+    if (!builderSuite) {
+      // A different, well-formed code must not open an authenticated session.
+      // Use the isolated mailbox value only to ensure the test code differs.
+      final wrongCode = otp == '000000' ? '000001' : '000000';
+      await tester.enterText(otpField, wrongCode);
+      await _tap(tester, submit);
+      await _waitFor(tester, find.byWidgetPredicate((widget) =>
+        widget is Text &&
+        (widget.data == 'The code could not be verified. Check the code or request a new one.' ||
+         widget.data == 'Sign in was unsuccessful. Please check your credentials and account status.'),
+      ));
+      expect(authSession.authenticated, isFalse);
+      expect(authSession.token, isNull);
+      expect(find.text('Create New Project'), findsNothing);
+      final resend = find.byWidgetPredicate(
+        (widget) => widget is TextButton && widget.onPressed != null &&
+            widget.child is Text && (widget.child as Text).data == 'Request a new code',
+      );
+      await _waitFor(tester, resend, attempts: 400);
+      await _tap(tester, resend);
+      await _waitFor(tester, find.text('Check your email for a sign-in code.'));
+      otp = await _mail(mail, 'REQVIORA login verification', previousBody: otp);
+      expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
+      await tester.ensureVisible(otpField);
+    }
     await tester.enterText(otpField, otp);
     final dashboard = Stopwatch()..start();
     await _tap(tester, submit);
 
     final create = find.text('Create New Project');
     await _waitFor(tester, create);
-    debugPrint('Browser smoke OTP submission to rendered projects: ${dashboard.elapsedMilliseconds} ms');
+    final dashboardMs = dashboard.elapsedMilliseconds;
     expect(authSession.authenticated, isTrue);
     await _tap(tester, find.byKey(const ValueKey('app-language-switcher')));
     await _tap(tester, find.text('தமிழ்'));
@@ -169,7 +198,7 @@ void main() {
     await browser.restoreBrowserSession();
     expect(authSession.browserUserId, user);
     await _waitForRoute(tester, deepLink);
-    debugPrint('Browser smoke cookie restore to project route: ${restore.elapsedMilliseconds} ms');
+    final restoreMs = restore.elapsedMilliseconds;
 
     if (builderSuite) {
       await exerciseBuilderJourney(tester, transport, id);
@@ -206,6 +235,11 @@ void main() {
     await _waitFor(tester, email);
     await browser.restoreBrowserSession();
     expect(authSession.authenticated, isFalse);
+    IntegrationTestWidgetsFlutterBinding.instance.reportData = {
+      'startupToLoginMs': startupMs,
+      'otpToProjectsMs': dashboardMs,
+      'cookieRestoreToProjectRouteMs': restoreMs,
+    };
     });
   }, timeout: const Timeout(Duration(minutes: 9)));
 }

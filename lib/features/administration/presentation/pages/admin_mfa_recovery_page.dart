@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/auth/auth_session.dart';
+import '../../../../l10n/language_settings.dart';
 import '../../data/repositories/admin_mfa_repository.dart';
 
 /// Supervisor-initiated administrator MFA recovery.
@@ -135,12 +136,24 @@ class _AdminMfaRecoveryPageState extends State<AdminMfaRecoveryPage> {
     }
   }
 
+  String _recoveryNotice(String message) {
+    const translations = <String, String>{
+      'Enter a valid administrator email address.':
+          'சரியான நிர்வாகி மின்னஞ்சல் முகவரியை உள்ளிடவும்.',
+      'If eligible, secure recovery instructions will be sent.':
+          'தகுதி இருந்தால் பாதுகாப்பான மீட்பு வழிமுறைகள் அனுப்பப்படும்.',
+      'Unable to request recovery. Check your authorization and retry.':
+          'மீட்பைக் கோர முடியவில்லை. உங்கள் அனுமதியைச் சரிபார்த்து மீண்டும் முயலவும்.',
+    };
+    return uiText(context, message, translations[message] ?? message);
+  }
+
   @override
   Widget build(BuildContext context) {
     final denied = _blocked || !_authorized;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Administrator MFA recovery')),
+      appBar: AppBar(title: Text(uiText(context, 'Administrator MFA recovery', 'நிர்வாகி MFA மீட்பு'))),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -151,41 +164,47 @@ class _AdminMfaRecoveryPageState extends State<AdminMfaRecoveryPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (denied)
-                    const Text(
-                      'Recovery permission is required.',
-                      key: ValueKey('admin-recovery-denied'),
+                    Text(
+                      uiText(context, 'Recovery permission is required.', 'மீட்பு அனுமதி தேவை.'),
+                      key: const ValueKey('admin-recovery-denied'),
                     )
                   else ...[
                     const Icon(Icons.admin_panel_settings_outlined, size: 48),
                     const SizedBox(height: 16),
                     Text(
-                      'Request secure MFA recovery',
+                      uiText(context, 'Request secure MFA recovery', 'பாதுகாப்பான MFA மீட்பைக் கோரவும்'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Request recovery only for an authorized '
-                      'administrator who has lost authenticator access.',
-                    ),
+                    Text(uiText(context, 'Request recovery only for an authorized administrator who has lost authenticator access.', 'அங்கீகாரச் செயலியை அணுக முடியாத அங்கீகரிக்கப்பட்ட நிர்வாகிக்கு மட்டும் மீட்பைக் கோரவும்.')),
                     const SizedBox(height: 20),
-                    if (_busy) const LinearProgressIndicator(),
+                    if (_busy)
+                      LinearProgressIndicator(
+                        semanticsLabel: uiText(context, 'Recovery request in progress', 'மீட்புக் கோரிக்கை நடைபெறுகிறது'),
+                      ),
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _error!,
-                          key: const ValueKey('admin-recovery-error'),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _recoveryNotice(_error!),
+                            key: const ValueKey('admin-recovery-error'),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
                       ),
                     if (_message != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _message!,
-                          key: const ValueKey('admin-recovery-success'),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _recoveryNotice(_message!),
+                            key: const ValueKey('admin-recovery-success'),
+                          ),
                         ),
                       ),
                     TextField(
@@ -195,9 +214,9 @@ class _AdminMfaRecoveryPageState extends State<AdminMfaRecoveryPage> {
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
                       enableSuggestions: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Target administrator email',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: uiText(context, 'Target administrator email', 'மீட்பு தேவைப்படும் நிர்வாகியின் மின்னஞ்சல்'),
+                        border: const OutlineInputBorder(),
                       ),
                       onChanged: (_) {
                         if (!_guard()) return;
@@ -224,21 +243,18 @@ class _AdminMfaRecoveryPageState extends State<AdminMfaRecoveryPage> {
                                   _confirmed = value ?? false;
                                 });
                               },
-                      title: const Text(
-                        'I confirm this recovery request is authorized.',
+                      title: Text(
+                        uiText(context, 'I confirm this recovery request is authorized.', 'இந்த மீட்புக் கோரிக்கை அங்கீகரிக்கப்பட்டது என்பதை உறுதிப்படுத்துகிறேன்.'),
                       ),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
                       key: const ValueKey('admin-recovery-submit'),
                       onPressed: _busy || !_confirmed ? null : _submit,
-                      child: const Text('Request MFA recovery'),
+                      child: Text(uiText(context, 'Request MFA recovery', 'MFA மீட்பைக் கோரவும்')),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Recovery does not bypass administrator MFA. '
-                      'The recipient must complete secure enrollment.',
-                    ),
+                    Text(uiText(context, 'Recovery does not bypass administrator MFA. The recipient must complete secure enrollment.', 'மீட்பு நிர்வாகி MFA பாதுகாப்பைத் தவிர்க்காது. பெறுநர் பாதுகாப்பான பதிவை முடிக்க வேண்டும்.')),
                   ],
                 ],
               ),

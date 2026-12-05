@@ -10,13 +10,15 @@ The isolated Flutter repository smoke now registers and email-verifies a second 
 
 ## 2026-12-05 master acceptance update
 
-The frontend smoke workflow pins backend `c3bb55c00005a916d6fa35a77d59db226e051931`. The isolated job uses PostgreSQL, Mailpit, Chrome and disposable accounts. The frontend starts with browser cookie and CSRF recovery, separates providers by authentication generation, and uses the existing Studio and canonical Blueprint APIs. The protected demo and production have separate configuration and approval.
+The frontend smoke workflow pins backend `ee3d82c403f21cfe1a9f85cbe93c0109db7790c1`. The isolated job uses PostgreSQL, Mailpit, Chrome and disposable accounts. The frontend starts with browser cookie and CSRF recovery, separates providers by authentication generation, and uses the existing Studio and canonical Blueprint APIs. The protected demo and production have separate configuration and approval.
 
 The current privacy contract accepts legacy approved holds and the newer waiting, executing, completed, and failed states. A request in review, on hold, or in the waiting period can be cancelled using its revision. Administrator approval displays the returned status. The current backend reports that deletion execution is disabled. There is no frontend execution action.
 
 Administrator AI usage keeps the last applied filters while paging. The request-count regression measures two first-page requests and one request for each subsequent page. This verifies one fewer request per page. Chrome smoke records startup to login, OTP submission to projects and cookie restore to project route. These are single-run measurements on an isolated runner.
 
 The standard frontend workflow gates the analyzer, full automated suite, JavaScript and Wasm builds, and G1 fixtures. The separate isolated workflow exercises browser OTP, locale selection, project creation, profile edits, cookie-based restoration of a project route, ordinary-user denial on the administrator privacy route, deletion request and cancellation, and logout. It also verifies the exact official Blueprint ZIP and reads a generated personal ZIP. The browser uses isolated mail. Payments and live AI are disabled in that workflow.
+
+The expanded isolated workflow also checks wrong-code rejection in Chrome, cross-account access denial over HTTP, and one- and two-screen builder journeys in independent jobs. The builder jobs check persisted draft readback and restoration of the review route. The ordinary browser job emits three elapsed-time samples from Flutter's structured integration report. The samples measure one run on its CI runner and provide a baseline for repeat measurements.
 
 ### Module acceptance matrix
 

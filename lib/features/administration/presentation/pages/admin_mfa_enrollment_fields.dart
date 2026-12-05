@@ -28,67 +28,67 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
 
   List<Widget> _initialContent() {
     return [
-      const Text(
-        'Request administrator MFA enrollment',
-        style: TextStyle(fontWeight: FontWeight.bold),
+      Text(
+        uiText(context, 'Request administrator MFA enrollment', 'நிர்வாகி MFA பதிவைக் கோரவும்'),
+        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 12),
       _field(
         id: 'admin-enrollment-email',
-        label: 'Administrator email',
+        label: uiText(context, 'Administrator email', 'நிர்வாகி மின்னஞ்சல்'),
         controller: _email,
         keyboardType: TextInputType.emailAddress,
       ),
       _field(
         id: 'admin-enrollment-password',
-        label: 'Password',
+        label: uiText(context, 'Password', 'கடவுச்சொல்'),
         controller: _password,
         secret: true,
       ),
       FilledButton(
         key: const ValueKey('admin-bootstrap-request'),
         onPressed: _busy ? null : _requestBootstrap,
-        child: const Text('Request enrollment'),
+        child: Text(uiText(context, 'Request enrollment', 'பதிவைக் கோரவும்')),
       ),
       const SizedBox(height: 24),
       const Divider(),
       const SizedBox(height: 12),
-      const Text(
-        'Already received an enrollment credential?',
-        style: TextStyle(fontWeight: FontWeight.bold),
+      Text(
+        uiText(context, 'Already received an enrollment credential?', 'பதிவு சான்று ஏற்கெனவே கிடைத்ததா?'),
+        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 12),
       _field(
         id: 'admin-enrollment-token',
-        label: 'Enrollment credential',
+        label: uiText(context, 'Enrollment credential', 'பதிவு சான்று'),
         controller: _token,
         secret: true,
       ),
       FilledButton(
         key: const ValueKey('admin-provision-request'),
         onPressed: _busy ? null : _requestProvision,
-        child: const Text('Set up authenticator'),
+        child: Text(uiText(context, 'Set up authenticator', 'அங்கீகாரச் செயலியை அமைக்கவும்')),
       ),
     ];
   }
 
   List<Widget> _provisionContent(AdminMfaProvision provision) {
     return [
-      const Text('Add the setup key to your authenticator app.'),
+      Text(uiText(context, 'Add the setup key to your authenticator app.', 'அமைப்புச் சாவியை அங்கீகாரச் செயலியில் சேர்க்கவும்.')),
       const SizedBox(height: 8),
-      const Text('Account: REQVIORA administrator'),
+      Text(uiText(context, 'Account: REQVIORA administrator', 'கணக்கு: REQVIORA நிர்வாகி')),
       const SizedBox(height: 12),
-      const Text('Private authenticator setup key'),
+      Text(uiText(context, 'Private authenticator setup key', 'தனிப்பட்ட அங்கீகார அமைப்புச் சாவி')),
       SelectableText(
         provision.secret,
         key: const ValueKey('admin-enrollment-secret'),
       ),
       const SizedBox(height: 20),
-      const Text(
-        'Recovery codes — store securely offline.',
-        style: TextStyle(fontWeight: FontWeight.bold),
+      Text(
+        uiText(context, 'Recovery codes — store securely offline.', 'மீட்புக் குறியீடுகள் — இணையத்திற்கு வெளியே பாதுகாப்பாகச் சேமிக்கவும்.'),
+        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
-      const Text('Never share these codes or your setup key.'),
+      Text(uiText(context, 'Never share these codes or your setup key.', 'இந்தக் குறியீடுகளையோ அமைப்புச் சாவியையோ பகிர வேண்டாம்.')),
       const SizedBox(height: 8),
       SelectableText(
         provision.recoveryCodes.join('\n'),
@@ -105,11 +105,11 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
                   if (!_guard()) return;
                   _confirmSavedCodes(value);
                 },
-        title: const Text('I have securely saved my recovery codes.'),
+        title: Text(uiText(context, 'I have securely saved my recovery codes.', 'மீட்புக் குறியீடுகளைப் பாதுகாப்பாகச் சேமித்துள்ளேன்.')),
       ),
       _field(
         id: 'admin-enrollment-code',
-        label: 'Six-digit authenticator code',
+        label: uiText(context, 'Six-digit authenticator code', 'ஆறு இலக்க அங்கீகாரக் குறியீடு'),
         controller: _code,
         keyboardType: TextInputType.number,
         secret: true,
@@ -117,7 +117,7 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
       FilledButton(
         key: const ValueKey('admin-enrollment-verify'),
         onPressed: _busy || !_savedCodes ? null : _verify,
-        child: const Text('Verify administrator MFA'),
+        child: Text(uiText(context, 'Verify administrator MFA', 'நிர்வாகி MFA சரிபார்க்கவும்')),
       ),
     ];
   }

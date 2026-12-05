@@ -16,6 +16,7 @@ import 'studio_ui.dart';
 import '../../privacy/presentation/external_ai_policy_dialog.dart';
 
 part 'studio_ai_prompt_view.dart';
+part 'studio_ai_status_localization.dart';
 part 'studio_ai_submission.dart';
 
 /// Structured server suggestions are never silently applied.

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -30,10 +31,9 @@ const screen = {
 
 void main() {
   for (final deviceRace in [false, true]) {
+    for (final tamil in [false, true]) {
     testWidgets(
-      deviceRace
-          ? 'Stitch locks device changes during preview and invalidates preview on device change'
-          : 'Changed draft blocks import from stale Stitch preview',
+      '${deviceRace ? 'Stitch locks device changes during preview and invalidates preview on device change' : 'Changed draft blocks import from stale Stitch preview'} (${tamil ? 'ta' : 'en'})',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(1440, 1400);
@@ -100,6 +100,9 @@ void main() {
           ProviderScope(
             overrides: [apiClientProvider.overrideWithValue(api)],
             child: MaterialApp(
+              locale: Locale(tamil ? 'ta' : 'en'),
+              supportedLocales: const [Locale('en'), Locale('ta')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: Scaffold(body: StudioStitchDialog(controller: controller)),
             ),
           ),
@@ -126,21 +129,21 @@ void main() {
 
         expect(operations, ['retrieve', 'import-preview']);
         expect(
-          find.text('Editable semantic preview received.'),
+          find.text(tamil ? 'திருத்தக்கூடிய முன்னோட்டம் பெறப்பட்டது.' : 'Editable semantic preview received.'),
           findsOneWidget,
         );
 
-        final import = find.text('Import and save editable screen');
+        final import = find.text(tamil ? 'திருத்தக்கூடிய திரையை இறக்குமதி செய்து சேமி' : 'Import and save editable screen');
         expect(import, findsOneWidget);
         if (deviceRace) {
           final dropdown = find.byType(DropdownButton<String>);
           await tester.ensureVisible(dropdown);
           await tester.tap(dropdown);
           await tester.pumpAndSettle();
-          await tester.tap(find.text('TABLET').last);
+          await tester.tap(find.text(tamil ? 'டேப்லெட்' : 'TABLET').last);
           await tester.pumpAndSettle();
           expect(import, findsNothing);
-          expect(find.textContaining('Preview device changed'), findsOneWidget);
+          expect(find.textContaining(tamil ? 'முன்னோட்டச் சாதனம் மாறியுள்ளது' : 'Preview device changed'), findsOneWidget);
           expect(operations, ['retrieve', 'import-preview']);
           return;
         }
@@ -157,7 +160,7 @@ void main() {
 
         expect(operations, ['retrieve', 'import-preview']);
         expect(
-          find.textContaining('Retrieve the design preview again'),
+          find.textContaining(tamil ? 'வடிவமைப்பு முன்னோட்டத்தை மீண்டும் பெறவும்' : 'Retrieve the design preview again'),
           findsOneWidget,
         );
         expect(import, findsNothing);
@@ -168,5 +171,6 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
+    }
   }
 }
