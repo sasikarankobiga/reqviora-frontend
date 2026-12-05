@@ -9,6 +9,7 @@ import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 import '../../../l10n/language_settings.dart';
 import 'studio_stepper_v9.dart';
+import 'studio_builder_labels.dart';
 import 'studio_project_setup.dart';
 import '../../auth/presentation/authenticated_identity.dart';
 
@@ -25,9 +26,20 @@ class StudioShell extends ConsumerWidget {
     return AnimatedBuilder(animation: controller, builder: (context, _) => LayoutBuilder(builder: (context, box) {
       final desktop = box.maxWidth >= 1000;
       final headerWidth = box.maxWidth - (desktop ? 252 : 0);
+      String label(String value) => studioBuilderLabel(context, value);
+      final compactHeader = headerWidth < 600;
+      final canLogout = authSession.authenticated || (isLocalDemo && frontendIdentity.signedIn);
+      Future<void> logout() async {
+        if (!isLocalDemo) {
+          try { await ref.read(authRepositoryProvider).logout(); }
+          catch (_) { authSession.signOut(); }
+        }
+        if (isLocalDemo) frontendIdentity.signOut();
+        if (context.mounted) context.go('/login');
+      }
       final navigation = _StudioNavigation(projectId: projectId, active: step, controller: controller);
       final content = Column(children: [
-        Container(height: 64, padding: const EdgeInsets.symmetric(horizontal: 26), decoration: const BoxDecoration(color:Colors.white,border:Border(bottom:BorderSide(color:border))), child: Row(children: [
+        Container(height: 64, padding: EdgeInsets.symmetric(horizontal: compactHeader ? 12 : 26), decoration: const BoxDecoration(color:Colors.white,border:Border(bottom:BorderSide(color:border))), child: Row(children: [
           if (desktop) const Icon(Icons.menu_rounded, color: ink, size: 22),
           if (desktop) const SizedBox(width: 14),
           Expanded(child: Text(uiText(context, 'Builder / Project Studio', 'வடிவமைப்பு / திட்ட மையம்'), maxLines: 1,
@@ -36,40 +48,38 @@ class StudioShell extends ConsumerWidget {
               fontWeight: FontWeight.w800))),
           if(headerWidth>=1250) SizedBox(width: 320, height: 40,
             child: TextField(onSubmitted: (_) => context.go('/projects'),
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 19),
-                hintText: 'Search projects, templates, or docs...',
-                contentPadding: EdgeInsets.symmetric(vertical: 7),
-                suffixIcon: Padding(padding: EdgeInsets.all(10),
+              decoration: InputDecoration(prefixIcon: const Icon(Icons.search, size: 19),
+                hintText: label('Search projects, templates, or docs...'),
+                contentPadding: const EdgeInsets.symmetric(vertical: 7),
+                suffixIcon: const Padding(padding: EdgeInsets.all(10),
                   child: Text('Ctrl + K', style: TextStyle(fontSize: 10,
                     color: muted))),
               )),
           ),
-          if(headerWidth>=950) IconButton(tooltip:'Notifications',
+          if(headerWidth>=950) IconButton(tooltip:label('Notifications'),
             onPressed: () => showDialog<void>(context:context, builder:(d) =>
-              AlertDialog(title:const Text('Notifications'),
-                content:const Text('No new notifications on this device.'),
+              AlertDialog(title:Text(label('Notifications')),
+                content:Text(label('No new notifications on this device.')),
                 actions:[TextButton(onPressed:() => Navigator.pop(d),
-                  child:const Text('Close'))])),
+                  child:Text(label('Close')))])),
             icon:const Icon(Icons.notifications_none_rounded)),
-          if(headerWidth>=950) IconButton(tooltip:'Help & Docs',
+          if(headerWidth>=950) IconButton(tooltip:label('Help & Docs'),
             onPressed: () => context.go('/policies'),
             icon:const Icon(Icons.help_outline_rounded)),
           if(controller.saving) const SizedBox(width: 16,height:16,child:CircularProgressIndicator(strokeWidth:2)),
           if(headerWidth>=740)const SizedBox(width: 8),
-          if(headerWidth>=740)studioTag(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes',tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
-          const SizedBox(width: 14),
-          IconButton(tooltip:'Project settings',onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
+          if(headerWidth>=740)studioTag(label(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes'),tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
+          SizedBox(width: compactHeader ? 4 : 14),
+          IconButton(tooltip:label('Project settings'),onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
           if (desktop) const LanguageSwitcher(),
           const AuthenticatedAvatar(radius: 16),
           const SizedBox(width: 8),
-          TextButton.icon(onPressed:(authSession.authenticated || (isLocalDemo && frontendIdentity.signedIn))?()async{
-            if(!isLocalDemo){
-              try{await ref.read(authRepositoryProvider).logout();}
-              catch(_){authSession.signOut();}
-            }
-            if(isLocalDemo)frontendIdentity.signOut();
-            if(context.mounted)context.go('/login');
-          }:null,icon:const Icon(Icons.logout,size:17),label:const Text('Logout')),
+          if (compactHeader)
+            IconButton(tooltip: label('Logout'), onPressed: canLogout ? logout : null,
+              icon: const Icon(Icons.logout, size: 20))
+          else
+            TextButton.icon(onPressed: canLogout ? logout : null,
+              icon: const Icon(Icons.logout, size: 17), label: Text(label('Logout'))),
         ])),
         if(step>=1 && step<=8) StudioStepperV9(
           projectId:projectId,step:step,draft:controller.draft),
@@ -102,6 +112,7 @@ class _StudioNavigation extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    String label(String value) => studioBuilderLabel(context, value);
     Widget item(IconData icon, String title, String url, bool selected,
         {String? subtitle}) => Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -110,9 +121,9 @@ class _StudioNavigation extends ConsumerWidget {
         child: ListTile(
           visualDensity: VisualDensity.compact,
           leading: Icon(icon, color: Colors.white, size: 20),
-          title: Text(title, style: const TextStyle(color: Colors.white,
+          title: Text(label(title), style: const TextStyle(color: Colors.white,
             fontWeight: FontWeight.w700, fontSize: 13)),
-          subtitle: subtitle == null ? null : Text(subtitle,
+          subtitle: subtitle == null ? null : Text(label(subtitle),
             style: const TextStyle(color: Color(0xFFD8C9F6), fontSize: 10)),
           trailing: selected ? const Icon(Icons.chevron_right_rounded,
             size: 17, color: Colors.white) : null,
@@ -178,7 +189,7 @@ class _StudioNavigation extends ConsumerWidget {
           subtitle: '8 guided steps'),
         if (active >= 1 && active <= 8)
           for (var i = 1; i <= studioSteps.length; i++)
-            item(Icons.chevron_right, '$i. ${studioSteps[i-1]}',
+            item(Icons.chevron_right, '$i. ${studioStepLabel(context, i)}',
               '/projects/$projectId/studio/$i', active == i),
         const SizedBox(height: 11),
         const Divider(color: Color(0xFF69538E)),
@@ -197,8 +208,8 @@ class _StudioNavigation extends ConsumerWidget {
               child: Image.asset('assets/illustrations/reqviora-idea-bulb.webp',
                 fit:BoxFit.cover))),
             const SizedBox(height: 13),
-            const Text('Turn your idea into a complete UI/UX blueprint',
-              style: TextStyle(color: Colors.white,
+            Text(label('Turn your idea into a complete UI/UX blueprint'),
+              style: const TextStyle(color: Colors.white,
                 fontSize: 13, fontWeight: FontWeight.w800, height: 1.35)),
             const SizedBox(height: 14),
             SizedBox(width: double.infinity,
@@ -206,7 +217,7 @@ class _StudioNavigation extends ConsumerWidget {
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE7D9FF),
                   foregroundColor: const Color(0xFF5030AA)),
                 onPressed: () => openStudioProjectDialog(context,ref),
-                icon: const Icon(Icons.add), label: const Text('Create Project'))),
+                icon: const Icon(Icons.add), label: Text(label('Create Project')))),
           ])),
       ]),
     );

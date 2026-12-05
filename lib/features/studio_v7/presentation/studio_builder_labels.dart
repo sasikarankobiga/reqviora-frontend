@@ -39,6 +39,26 @@ String studioBuilderLabel(BuildContext context, String label) => uiText(
 );
 
 const _tamilLabels = {
+  'My Projects': 'எனது திட்டங்கள்',
+  'Templates': 'வார்ப்புருக்கள்',
+  'Input Studio': 'உள்ளீட்டுப் பணியிடம்',
+  'Builder / Project Studio': 'வடிவமைப்பு / திட்ட மையம்',
+  '8 guided steps': '8 வழிகாட்டப்பட்ட படிகள்',
+  'Settings': 'அமைப்புகள்',
+  'Project settings': 'திட்ட அமைப்புகள்',
+  'Create Project': 'திட்டத்தை உருவாக்கு',
+  'Turn your idea into a complete UI/UX blueprint':
+      'உங்கள் யோசனையை முழுமையான UI/UX வரைபடமாக மாற்றுங்கள்',
+  'Search projects, templates, or docs...':
+      'திட்டங்கள், வார்ப்புருக்கள் அல்லது ஆவணங்களைத் தேடுங்கள்...',
+  'Notifications': 'அறிவிப்புகள்',
+  'No new notifications on this device.': 'இந்தச் சாதனத்தில் புதிய அறிவிப்புகள் இல்லை.',
+  'Close': 'மூடு',
+  'Help & Docs': 'உதவி மற்றும் ஆவணங்கள்',
+  'Saved on this device': 'இந்தச் சாதனத்தில் சேமிக்கப்பட்டது',
+  'Saved on server': 'சேவையகத்தில் சேமிக்கப்பட்டது',
+  'Unsaved changes': 'சேமிக்கப்படாத மாற்றங்கள்',
+  'Logout': 'வெளியேறு',
   'Back': 'பின்னால்',
   'Save draft': 'வரைவைச் சேமி',
   'Save & continue': 'சேமித்துத் தொடரவும்',
