@@ -6,9 +6,12 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from time import perf_counter
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
+
+
+STUDIO_LINK = "/projects/00000000-0000-4000-8000-000000000001/studio/8"
 
 
 class ReleaseHandler(SimpleHTTPRequestHandler):
@@ -22,7 +25,7 @@ class ReleaseHandler(SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if urlparse(self.path).path == "/login":
+        if urlparse(self.path).path in {"/login", STUDIO_LINK}:
             self.path = "/index.html"
         try:
             super().do_GET()
@@ -33,6 +36,23 @@ class ReleaseHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+
+
+def verify_signed_out_studio_link(page, origin):
+    response = page.goto(origin + STUDIO_LINK, wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("Host did not serve the Studio deep link")
+
+    def redirected_to_login(url):
+        parts = urlparse(url)
+        return (
+            parts.path == "/login"
+            and parse_qs(parts.query).get("from") == [STUDIO_LINK]
+        )
+
+    page.wait_for_url(redirected_to_login, timeout=45000)
+    page.wait_for_function("window.reqvioraPainted === true", timeout=45000)
+    print("Signed-out Studio link redirects to login and preserves the route", flush=True)
 
 
 def verify_build(browser, directory, entrypoint):
@@ -55,7 +75,8 @@ def verify_build(browser, directory, entrypoint):
                     """window.addEventListener('flutter-first-frame',
                        () => { window.reqvioraPainted = true; }, {once: true});"""
                 )
-                url = f"http://127.0.0.1:{server.server_port}/login"
+                origin = f"http://127.0.0.1:{server.server_port}"
+                url = origin + "/login"
                 for width in (320, 1440):
                     page.set_viewport_size({"width": width, "height": 800})
                     started = perf_counter()
@@ -75,6 +96,7 @@ def verify_build(browser, directory, entrypoint):
                     page.wait_for_url(url)
                     elapsed_ms = (perf_counter() - started) * 1000
                     print(f"{entrypoint} at {width}px: {elapsed_ms:.0f} ms to first frame", flush=True)
+                verify_signed_out_studio_link(page, origin)
             finally:
                 context.close()
         finally:
