@@ -115,6 +115,22 @@ void main() {
     final otp = await _mail(mail, 'REQVIORA login verification');
     expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
     await tester.ensureVisible(otpField);
+    if (!builderSuite) {
+      // A different, well-formed code must not open an authenticated session.
+      // Use the isolated mailbox value only to ensure the test code differs.
+      final wrongCode = otp == '000000' ? '000001' : '000000';
+      await tester.enterText(otpField, wrongCode);
+      await _tap(tester, submit);
+      await _waitFor(tester, find.byWidgetPredicate((widget) =>
+        widget is Text &&
+        (widget.data == 'The code could not be verified. Check the code or request a new one.' ||
+         widget.data == 'Sign in was unsuccessful. Please check your credentials and account status.'),
+      ));
+      expect(authSession.authenticated, isFalse);
+      expect(authSession.token, isNull);
+      expect(find.text('Create New Project'), findsNothing);
+      await tester.ensureVisible(otpField);
+    }
     await tester.enterText(otpField, otp);
     final dashboard = Stopwatch()..start();
     await _tap(tester, submit);
