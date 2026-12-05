@@ -39,6 +39,30 @@ String studioBuilderLabel(BuildContext context, String label) => uiText(
 );
 
 const _tamilLabels = {
+  'Logo & Assets': 'சின்னம் மற்றும் படங்கள்',
+  'Project-only PNG, JPG or WEBP images up to 500 KB.':
+      'திட்டத்திற்கான PNG, JPG அல்லது WEBP படங்கள் (500 KB வரை).',
+  'Layers': 'அடுக்குகள்',
+  'Spark': 'ஒளிப்பொறி',
+  'Globe': 'உலகம்',
+  'Network': 'வலையமைப்பு',
+  'Heart': 'இதயம்',
+  'Book': 'புத்தகம்',
+  'Check': 'சரிக்குறி',
+  'Bolt': 'மின்னல்',
+  'Upload / replace': 'பதிவேற்று / மாற்று',
+  'Remove': 'நீக்கு',
+  'Illustration / icon style': 'விளக்கப்படம் / குறியீட்டுப் பாணி',
+  'Add image': 'படத்தைச் சேர்',
+  'Image': 'படம்',
+  'Replace image': 'படத்தை மாற்று',
+  'Remove image': 'படத்தை நீக்கு',
+  'Name asset': 'படத்திற்குப் பெயரிடு',
+  'No images uploaded yet. Uploads are saved per project.':
+      'படங்கள் இன்னும் பதிவேற்றப்படவில்லை. படங்கள் ஒவ்வொரு திட்டத்திற்கும் தனியாகச் சேமிக்கப்படும்.',
+  'Image could not be loaded.': 'படத்தை ஏற்ற முடியவில்லை.',
+  'Image could not be loaded. Choose a supported image up to 500 KB.':
+      'படத்தை ஏற்ற முடியவில்லை. 500 KB வரையிலான ஆதரிக்கப்படும் படத்தைத் தேர்ந்தெடுக்கவும்.',
   'My Projects': 'எனது திட்டங்கள்',
   'Templates': 'வார்ப்புருக்கள்',
   'Input Studio': 'உள்ளீட்டுப் பணியிடம்',

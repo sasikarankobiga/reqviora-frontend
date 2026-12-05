@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../domain/studio_state.dart';
+import '../../../l10n/language_settings.dart';
 
 part 'studio_preview_phone.dart';
 part 'studio_preview_frame.dart';
@@ -135,7 +136,7 @@ Future<String?> editText(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(uiText(ctx, 'Cancel', 'ரத்து செய்')),
             ),
             FilledButton(
               onPressed: () {
@@ -144,7 +145,7 @@ Future<String?> editText(
                   Navigator.pop(ctx, trimmed);
                 }
               },
-              child: const Text('Save'),
+              child: Text(uiText(ctx, 'Save', 'சேமி')),
             ),
           ],
         ),
@@ -165,11 +166,11 @@ Future<bool> confirmAction(
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+                child: Text(uiText(ctx, 'Cancel', 'ரத்து செய்')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Confirm'),
+                child: Text(uiText(ctx, 'Confirm', 'உறுதிப்படுத்து')),
               ),
             ],
           ),
