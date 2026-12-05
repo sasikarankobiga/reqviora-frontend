@@ -129,7 +129,11 @@ void registerAdminMfaCheck(
     await tap(tester, field('admin-enrollment-verify'));
     await wait(tester, find.textContaining('Verification failed.'));
     expect(authSession.authenticated, isFalse);
-    await enter('admin-enrollment-code', _totp(setupKey, _period()));
+    await tester.pumpAndSettle();
+    final validCode = _totp(setupKey, _period());
+    await enter('admin-enrollment-code', validCode);
+    final codeInput = tester.widget<TextField>(field('admin-enrollment-code'));
+    expect(codeInput.controller?.text == validCode, isTrue);
     await tap(tester, field('admin-enrollment-verify'));
     await wait(tester, find.text('Administrator MFA verification completed.'));
     expect(qr, findsNothing);
