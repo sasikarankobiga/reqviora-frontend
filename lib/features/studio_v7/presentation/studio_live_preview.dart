@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 import 'studio_behavior_preview.dart';
@@ -95,6 +96,7 @@ class _StudioLivePreviewState extends State<StudioLivePreview> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.controller,
     builder: (context, _) {
+      String t(String en, String ta) => uiText(context, en, ta);
       final d = widget.controller.draft;
       final selected =
           d.screens.any((screen) => screen.id == previewScreenId)
@@ -163,9 +165,10 @@ class _StudioLivePreviewState extends State<StudioLivePreview> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(t(
                       'Preview uses your current project draft. Interactions are simulated.',
-                    ),
+                      'முன்னோட்டம் தற்போதைய திட்ட வரைவைப் பயன்படுத்துகிறது. ஊடாடல்கள் உருவகப்படுத்தப்படுகின்றன.',
+                    )),
                     DropdownButton<String>(
                       key: const ValueKey('studio-preview-device'),
                       isExpanded: true,
@@ -175,17 +178,27 @@ class _StudioLivePreviewState extends State<StudioLivePreview> {
                               : 'Mobile',
                       items: [
                         for (final option in StudioLivePreview.devices)
-                          DropdownMenuItem(value: option, child: Text(option)),
+                          DropdownMenuItem(
+                            value: option,
+                            child: Text(t(option, switch (option) {
+                              'Mobile' => 'கையடக்கச் சாதனம்',
+                              'Tablet' => 'டேப்லெட்',
+                              'Web' => 'இணையம்',
+                              'Desktop' => 'கணினி',
+                              _ => option,
+                            })),
+                          ),
                       ],
                       onChanged:
                           (value) => setState(() => previewDevice = value),
                     ),
                     if (d.screens.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(t(
                           'No screens selected yet. Choose screens in Step 2.',
-                        ),
+                          'திரைகள் இன்னும் தேர்ந்தெடுக்கப்படவில்லை. படி 2 இல் திரைகளைத் தேர்ந்தெடுக்கவும்.',
+                        )),
                       )
                     else
                       DropdownButton<String>(
@@ -219,13 +232,13 @@ class _StudioLivePreviewState extends State<StudioLivePreview> {
                                   ? () => _backPreview(d)
                                   : null,
                           icon: const Icon(Icons.arrow_back),
-                          label: const Text('Back'),
+                          label: Text(t('Back', 'பின்னால்')),
                         ),
                         TextButton.icon(
                           key: const ValueKey('studio-preview-reset'),
                           onPressed: _resetPreview,
                           icon: const Icon(Icons.restart_alt),
-                          label: const Text('Reset preview'),
+                          label: Text(t('Reset preview', 'முன்னோட்டத்தை மீட்டமை')),
                         ),
                       ],
                     ),

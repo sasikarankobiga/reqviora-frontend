@@ -55,8 +55,11 @@ Future<PrivacyReauthentication?> showPrivacySecretDialog(
                   TextField(
                     onChanged: (text) => confirmation = text,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Type DELETE MY ACCOUNT',
+                    decoration: InputDecoration(
+                      labelText: t(
+                        'Type DELETE MY ACCOUNT',
+                        'DELETE MY ACCOUNT என உள்ளிடவும்',
+                      ),
                     ),
                   ),
                 ],
@@ -188,6 +191,56 @@ class PrivacyReceiptCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class PrivacyHistoryPager extends StatelessWidget {
+  const PrivacyHistoryPager({
+    super.key,
+    required this.offset,
+    required this.count,
+    required this.pageSize,
+    required this.busy,
+    required this.onPage,
+  });
+
+  final int offset, count, pageSize;
+  final bool busy;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ta) => uiText(context, en, ta);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          onPressed: offset == 0 || busy
+              ? null
+              : () => onPage((offset - pageSize).clamp(0, 1 << 30)),
+          tooltip: t('Previous page', 'முந்தைய பக்கம்'),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Flexible(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              count == 0
+                  ? t('No results', 'முடிவுகள் இல்லை')
+                  : '${offset + 1}–${offset + count}',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: count < pageSize || busy
+              ? null
+              : () => onPage(offset + pageSize),
+          tooltip: t('Next page', 'அடுத்த பக்கம்'),
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
     );
   }
 }
