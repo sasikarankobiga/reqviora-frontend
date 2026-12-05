@@ -11,6 +11,9 @@ import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 
+import 'browser_audio_picker_checks.dart';
+import 'studio_recovery_coordination.dart';
+
 const _email = 'browser-smoke@example.test';
 const _password = 'IsolatedBrowserFixture123!';
 
@@ -59,6 +62,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  registerStudioRecoveryCheck();
+  registerAudioPickerChecks();
 
   testWidgets('Chrome UI: mandatory OTP login and project creation',
       (tester) async {

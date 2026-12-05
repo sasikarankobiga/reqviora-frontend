@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -36,6 +38,7 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
   late StudioJobRecovery _recovery;
   int _generation = authSession.generation;
   String? _completedJobId;
+  StreamSubscription<void>? _recoveryChanges;
 
   @override
   void initState() {
@@ -53,6 +56,7 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
   }
 
   void _restoreReceipt() {
+    unawaited(_recoveryChanges?.cancel());
     _generation = authSession.generation;
     _recovery = StudioJobRecovery(
       authSession.browserUserId,
@@ -65,7 +69,30 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
     busy = false;
     cancelling = false;
     consent = false;
-    status = jobId == null ? null : 'Previous AI job found. Resume to retrieve its status and suggestions.';
+    status =
+        jobId == null
+            ? null
+            : 'Previous AI job found. Resume to retrieve its status and suggestions.';
+    final controller = widget.controller;
+    final generation = _generation;
+    _recoveryChanges = _recovery.changes.listen((_) {
+      if (!_current(controller, generation) ||
+          busy ||
+          cancelling ||
+          _completedJobId != null) {
+        return;
+      }
+      setState(() {
+        jobId = _recovery.read();
+        requestKey = _recovery.readPendingKey();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_recoveryChanges?.cancel());
+    super.dispose();
   }
 
   bool get _unresolvedSubmission => jobId == null && requestKey != null;
@@ -97,9 +124,11 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
       if (!_current(controller, generation)) return;
       if (ok) _completedJobId = null;
       setState(
-        () => status = ok
-            ? 'Reviewed suggestions saved.'
-            : 'Save failed; review draft status.',
+        () =>
+            status =
+                ok
+                    ? 'Reviewed suggestions saved.'
+                    : 'Save failed; review draft status.',
       );
     } finally {
       if (_current(controller, generation)) setState(() => busy = false);
@@ -123,9 +152,10 @@ class _StudioAiPromptState extends ConsumerState<StudioAiPrompt> {
       }
       if (!_current(c, generation) || jobId != id) return;
       setState(() {
-        status = job.state == 'cancelled'
-            ? 'Job cancelled.'
-            : 'Cancellation requested; check job status.';
+        status =
+            job.state == 'cancelled'
+                ? 'Job cancelled.'
+                : 'Cancellation requested; check job status.';
         if (job.state == 'cancelled') {
           jobId = null;
           requestKey = null;

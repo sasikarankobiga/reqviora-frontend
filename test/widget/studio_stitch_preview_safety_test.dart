@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -28,107 +29,144 @@ const screen = {
 };
 
 void main() {
-  testWidgets('Changed draft blocks import from stale Stitch preview', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1440, 1400);
+  for (final deviceRace in [false, true]) {
+    testWidgets(
+      deviceRace
+          ? 'Stitch locks device changes during preview and invalidates preview on device change'
+          : 'Changed draft blocks import from stale Stitch preview',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(1440, 1400);
 
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-    authSession.signIn('test-session');
-    addTearDown(authSession.signOut);
+        authSession.signIn('test-session');
+        addTearDown(authSession.signOut);
 
-    final draft = StudioDraft()..name = 'Library';
+        final draft = StudioDraft()..name = 'Library';
 
-    draft.stitchDesigns.add(Map<String, String>.from(design));
+        draft.stitchDesigns.add(Map<String, String>.from(design));
 
-    final operations = <String>[];
+        final operations = <String>[];
+        final previewRelease = Completer<void>();
 
-    final api = ApiClient(
-      MockClient((request) async {
-        final path = request.url.path;
+        final api = ApiClient(
+          MockClient((request) async {
+            final path = request.url.path;
 
-        Object payload;
+            Object payload;
 
-        if (request.method == 'GET') {
-          if (path.endsWith('/drafts/current')) {
-            payload = {
-              'draft': {'studioV7': draft.toJson()},
-              'concurrencyToken': 'revision',
-            };
-          } else {
-            payload = {'id': project, 'name': 'Library'};
-          }
-        } else {
-          final operation = request.url.pathSegments.last;
+            if (request.method == 'GET') {
+              if (path.endsWith('/drafts/current')) {
+                payload = {
+                  'draft': {'studioV7': draft.toJson()},
+                  'concurrencyToken': 'revision',
+                };
+              } else {
+                payload = {'id': project, 'name': 'Library'};
+              }
+            } else {
+              final operation = request.url.pathSegments.last;
 
-          operations.add(operation);
+              operations.add(operation);
+              if (deviceRace && operation == 'import-preview') {
+                await previewRelease.future;
+              }
 
-          expect(jsonDecode(request.body), {'designRef': 'opaque-reference'});
+              expect(jsonDecode(request.body), {
+                'designRef': 'opaque-reference',
+              });
 
-          payload = switch (operation) {
-            'retrieve' => design,
-            'import-preview' => screen,
-            _ => throw StateError('Unexpected operation: $operation'),
-          };
+              payload = switch (operation) {
+                'retrieve' => design,
+                'import-preview' => screen,
+                _ => throw StateError('Unexpected operation: $operation'),
+              };
+            }
+
+            return http.Response(jsonEncode(payload), 200);
+          }),
+        );
+
+        addTearDown(api.dispose);
+
+        final controller = StudioController(project);
+        addTearDown(controller.dispose);
+
+        await controller.load(api);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(api)],
+            child: MaterialApp(
+              home: Scaffold(body: StudioStitchDialog(controller: controller)),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        final reference = find.widgetWithText(ListTile, 'Library Dashboard');
+
+        await tester.ensureVisible(reference);
+        await tester.tap(reference);
+        if (deviceRace) {
+          await tester.pump();
+          final dropdown = find.byType(DropdownButton<String>);
+          expect(
+            tester.widget<DropdownButton<String>>(dropdown).onChanged,
+            isNull,
+          );
+          await tester.tap(reference, warnIfMissed: false);
+          expect(operations, ['retrieve', 'import-preview']);
+          previewRelease.complete();
+        }
+        await tester.pumpAndSettle();
+
+        expect(operations, ['retrieve', 'import-preview']);
+        expect(
+          find.text('Editable semantic preview received.'),
+          findsOneWidget,
+        );
+
+        final import = find.text('Import and save editable screen');
+        expect(import, findsOneWidget);
+        if (deviceRace) {
+          final dropdown = find.byType(DropdownButton<String>);
+          await tester.ensureVisible(dropdown);
+          await tester.tap(dropdown);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('TABLET').last);
+          await tester.pumpAndSettle();
+          expect(import, findsNothing);
+          expect(find.textContaining('Preview device changed'), findsOneWidget);
+          expect(operations, ['retrieve', 'import-preview']);
+          return;
         }
 
-        return http.Response(jsonEncode(payload), 200);
-      }),
+        controller.change(() {
+          controller.draft.name = 'Updated Library';
+        });
+
+        final before = jsonEncode(controller.draft.toJson());
+
+        await tester.ensureVisible(import);
+        await tester.tap(import);
+        await tester.pumpAndSettle();
+
+        expect(operations, ['retrieve', 'import-preview']);
+        expect(
+          find.textContaining('Retrieve the design preview again'),
+          findsOneWidget,
+        );
+        expect(import, findsNothing);
+        expect(jsonEncode(controller.draft.toJson()), before);
+        expect(controller.draft.name, 'Updated Library');
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
     );
-
-    addTearDown(api.dispose);
-
-    final controller = StudioController(project);
-    addTearDown(controller.dispose);
-
-    await controller.load(api);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [apiClientProvider.overrideWithValue(api)],
-        child: MaterialApp(
-          home: Scaffold(body: StudioStitchDialog(controller: controller)),
-        ),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    final reference = find.widgetWithText(ListTile, 'Library Dashboard');
-
-    await tester.ensureVisible(reference);
-    await tester.tap(reference);
-    await tester.pumpAndSettle();
-
-    expect(operations, ['retrieve', 'import-preview']);
-    expect(find.text('Editable semantic preview received.'), findsOneWidget);
-
-    final import = find.text('Import and save editable screen');
-    expect(import, findsOneWidget);
-
-    controller.change(() {
-      controller.draft.name = 'Updated Library';
-    });
-
-    final before = jsonEncode(controller.draft.toJson());
-
-    await tester.ensureVisible(import);
-    await tester.tap(import);
-    await tester.pumpAndSettle();
-
-    expect(operations, ['retrieve', 'import-preview']);
-    expect(
-      find.textContaining('Retrieve the design preview again'),
-      findsOneWidget,
-    );
-    expect(import, findsNothing);
-    expect(jsonEncode(controller.draft.toJson()), before);
-    expect(controller.draft.name, 'Updated Library');
-    expect(tester.takeException(), isNull);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }
 }
