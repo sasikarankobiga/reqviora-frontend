@@ -5,6 +5,10 @@ final appRouter = GoRouter(
   refreshListenable: Listenable.merge([authSession, frontendIdentity]),
 
   redirect: (_, state) {
+    if (state.matchedLocation == '/admin-mfa') {
+      if (isLocalDemo) return frontendIdentity.signedIn ? '/projects' : '/login';
+      return authSession.authenticated ? '/projects' : null;
+    }
     if (isLocalDemo) {
       final path = state.matchedLocation;
       final publicPage =
@@ -245,59 +249,7 @@ final appRouter = GoRouter(
           ProjectPreviewPage(projectId: state.pathParameters['id']!),
     ),
 
-    GoRoute(
-      path: '/login',
-      builder: (_, state) => isLocalDemo
-          ? const FrontendAuthPage(mode: 'login')
-          : AuthPage(
-              showRegistrationSuccess:
-                  state.uri.queryParameters['registered'] == '1',
-              postSignInPath: safeLocalDestination(
-                state.uri.queryParameters['from'],
-              ),
-            ),
-    ),
-
-    GoRoute(
-      path: '/register',
-      builder: (_, _) => isLocalDemo
-          ? const FrontendAuthPage(mode: 'register')
-          : const AuthPage(register: true),
-    ),
-
-    GoRoute(
-      path: '/forgot-password',
-      builder: (_, _) => isLocalDemo
-          ? const FrontendAuthPage(mode: 'forgot')
-          : const AccountSecurityPage(action: AccountAction.forgotPassword),
-    ),
-
-    GoRoute(
-      path: '/reset-password',
-      builder: (_, state) => isLocalDemo
-          ? const FrontendAuthPage(mode: 'reset')
-          : AccountSecurityPage(
-              action: AccountAction.resetPassword,
-              token: state.uri.queryParameters['token'] ?? '',
-            ),
-    ),
-
-    GoRoute(
-      path: '/verify-email',
-      builder: (_, state) => isLocalDemo
-          ? const FrontendAuthPage(mode: 'verify')
-          : AccountSecurityPage(
-              action: AccountAction.verifyEmail,
-              token: verificationTokenFromUri(state.uri),
-            ),
-    ),
-
-    GoRoute(
-      path: '/account',
-      builder: (_, _) => isLocalDemo
-          ? const FrontendProfilePage()
-          : const AccountProfilePage(),
-    ),
+    ..._authenticationRoutes(),
 
     GoRoute(
       path: '/ai-jobs',
@@ -305,60 +257,8 @@ final appRouter = GoRouter(
       builder: (_, _) => const AiJobPage(),
     ),
 
-    GoRoute(
-      path: '/administration',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminDashboardPage(),
-    ),
-
-    GoRoute(
-      path: '/administration/validation-health',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const ValidationHealthPage(),
-    ),
-
-    GoRoute(
-      path: '/administration/ai-queue',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AiQueueMonitoringPage(),
-    ),
-    GoRoute(
-      path: '/administration/settings-incidents',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminSettingsIncidentsPage(),
-    ),
-
-    GoRoute(
-      path: '/administration/profile-sessions',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminProfileSessionsPage(),
-    ),
-
-    GoRoute(
-      path: '/administration/billing',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminBillingPage(),
-    ),
-    GoRoute(
-      path: '/administration/privacy',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminPrivacyPage(),
-    ),
-    GoRoute(
-      path: '/administration/ai-usage',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminAiUsagePage(),
-    ),
-    GoRoute(
-      path: '/administration/reconciliation',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminReconciliationPage(),
-    ),
-    GoRoute(
-      path: '/administration/storage-review',
-      redirect: (_, _) => isLocalDemo ? '/projects' : null,
-      builder: (_, _) => const AdminStorageReviewPage(),
-    ),
+    ..._administrationRoutes(),
+    _adminMfaEnrollmentRoute(),
 
     GoRoute(
       path: '/confirm-email-change',

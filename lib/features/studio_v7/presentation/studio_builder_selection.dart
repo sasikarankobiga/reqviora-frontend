@@ -14,10 +14,13 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               heading(
-                'Choose screens',
+                studioBuilderLabel(context, 'Choose screens'),
                 subtitle:
-                    'Suggested for ${d.category}. Rename, add or remove anything — these are suggestions, not fixed requirements.',
-                trailing: studioTag('${d.screens.length} selected'),
+                    uiText(context,
+                      'Suggested for ${d.category}. Rename, add or remove anything — these are suggestions, not fixed requirements.',
+                      '${studioBuilderLabel(context, d.category)} துறைக்கான பரிந்துரைகள். பெயரை மாற்றலாம், சேர்க்கலாம் அல்லது நீக்கலாம்; இவை கட்டாயத் தேவைகள் அல்ல.',
+                    ),
+                trailing: studioTag(uiText(context, '${d.screens.length} selected', '${d.screens.length} தேர்ந்தெடுக்கப்பட்டவை')),
               ),
               const SizedBox(height: 18),
               Wrap(
@@ -72,9 +75,9 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
               ),
               const SizedBox(height: 22),
               heading(
-                'Selected screens',
+                studioBuilderLabel(context, 'Selected screens'),
                 subtitle:
-                    'Tap edit to rename or remove. Order is the initial screen flow.',
+                    studioBuilderLabel(context, 'Tap edit to rename or remove. Order is the initial screen flow.'),
                 trailing: OutlinedButton.icon(
                   onPressed:
                       !_canEdit(c)
@@ -105,14 +108,14 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
                             }
                           },
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add screen'),
+                  label: Text(studioBuilderLabel(context, 'Add screen')),
                 ),
               ),
               const SizedBox(height: 15),
               if (d.screens.isEmpty)
-                const Text(
-                  'Select at least one screen.',
-                  style: TextStyle(color: muted),
+                Text(
+                  studioBuilderLabel(context, 'Select at least one screen.'),
+                  style: const TextStyle(color: muted),
                 ),
               for (final s in d.screens)
                 Padding(
@@ -142,13 +145,13 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
                         ),
                         Flexible(
                           child: Text(
-                            '${s.features.length} features',
+                            uiText(context, '${s.features.length} features', '${s.features.length} அம்சங்கள்'),
                             style: const TextStyle(color: muted, fontSize: 11),
                             softWrap: true,
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Rename',
+                          tooltip: studioBuilderLabel(context, 'Rename'),
                           onPressed:
                               !_canEdit(c)
                                   ? null
@@ -179,7 +182,7 @@ extension _StudioBuilderSelection on _StudioBuilderPageState {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Remove',
+                          tooltip: studioBuilderLabel(context, 'Remove'),
                           onPressed:
                               !_canEdit(c)
                                   ? null

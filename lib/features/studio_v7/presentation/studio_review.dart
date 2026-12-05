@@ -13,6 +13,7 @@ import '../data/studio_blueprint_repository.dart';
 import '../data/studio_export.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
+import 'studio_builder_labels.dart';
 import 'studio_review_overview.dart';
 import 'studio_mapping_dialog.dart';
 
@@ -76,9 +77,9 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           const SizedBox(height:9),const Text('This download is an editable local draft export. Official approved exports require server validation, approval and permission checks.',style:TextStyle(color:muted,fontSize:11,height:1.5)),
         ])),const SizedBox(height:16),
         studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          heading(uiText(context, 'Local version history', 'உள்ளூர் பதிப்பு வரலாறு'),subtitle:'Create and restore editable snapshots in this browser.'),
+          heading(uiText(context, 'Local version history', 'உள்ளூர் பதிப்பு வரலாறு'),subtitle:studioBuilderLabel(context,'Create and restore editable snapshots in this browser.')),
           const SizedBox(height:12),OutlinedButton.icon(onPressed:d.approved?null:()=>c.snapshot(),icon:const Icon(Icons.add_circle_outline,size:17),label:Text(uiText(context, 'Save snapshot', 'நிலைப்பதிவைச் சேமி'))),
-          const SizedBox(height:10),if(d.revisions.isEmpty)const Text('No snapshots yet.',style:TextStyle(color:muted,fontSize:12)),
+          const SizedBox(height:10),if(d.revisions.isEmpty)Text(studioBuilderLabel(context,'No snapshots yet.'),style:const TextStyle(color:muted,fontSize:12)),
           for(int i=d.revisions.length-1;i>=0;i--)Padding(padding:const EdgeInsets.only(bottom:7),child:Row(children:[
             const Icon(Icons.history,size:17,color:muted),const SizedBox(width:8),
             Expanded(child:Text('${d.revisions[i]['label']??'Draft snapshot'}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
@@ -108,21 +109,21 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
             },child:Text(uiText(context, 'Restore', 'மீட்டெடு'))),
           ])),
         ])),const SizedBox(height:14),
-        studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(uiText(context, 'Official approval & revision', 'அதிகாரப்பூர்வ அங்கீகாரமும் பதிப்பும்'),subtitle:'Server-authorized owner approval only.'),const SizedBox(height:12),
+        studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(uiText(context, 'Official approval & revision', 'அதிகாரப்பூர்வ அங்கீகாரமும் பதிப்பும்'),subtitle:studioBuilderLabel(context,'Server-authorized owner approval only.')),const SizedBox(height:12),
           const Row(children:[Icon(Icons.lock_outline,color:muted,size:18),SizedBox(width:9),Expanded(child:Text('Available only after a passing backend validation run on the exact revision. No fake approval is offered here.',style:TextStyle(fontSize:12,color:muted)))]),
           if (!isLocalDemo) ...[
             const SizedBox(height: 12),
             const Text('Official approval uses the project’s canonical Blueprint. Map the saved Studio features to server-confirmed requirements before validation. Structural mapping does not preserve every theme or asset detail. Review the canonical Blueprint before approval.'),
-            if (d.approved) const Text('Server reports an approved revision. Studio editing is locked.'),
+            if (d.approved) Text(studioBuilderLabel(context,'Server reports an approved revision. Studio editing is locked.')),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(
                 onPressed: c.saving || projecting || mapping ? null : previewProjection,
-                child: Text(projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint'),
+                child: Text(studioBuilderLabel(context,projecting ? 'Loading projection…' : 'Preview saved Studio Blueprint')),
               ),
               FilledButton(
                 onPressed: !c.canUseServerAi || c.saving || mapping || projecting ? null : mapBlueprint,
-                child: Text(mapping ? 'Mapping…' : 'Map confirmed requirements'),
+                child: Text(studioBuilderLabel(context,mapping ? 'Mapping…' : 'Map confirmed requirements')),
               ),
               OutlinedButton(
                 onPressed: c.saving || mapping || projecting ? null : () => openServerBuilder(7),
@@ -141,8 +142,8 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       if (d.approved) studioTag(uiText(context, 'Approved revision · read-only', 'அங்கீகரிக்கப்பட்ட பதிப்பு · வாசிக்க மட்டும்'), icon: Icons.lock_outline),
       StudioReviewOverview(draft:d),
       const SizedBox(height:14),
-      studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${labels[i]}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),
-      const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${labels[section]}',subtitle:uiText(context, 'Review this section before moving to the next.', 'அடுத்த பகுதிக்குச் செல்லும் முன் இதை மதிப்பாய்வு செய்யவும்.')),const Divider(height:28,color:border),body,
+      studioCard(padding:const EdgeInsets.all(15),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(int i=0;i<6;i++) Padding(padding:const EdgeInsets.only(right:9),child:ChoiceChip(label:Text('${i+1}. ${studioBuilderLabel(context,labels[i])}'),selected:section==i,onSelected:(_)=>setState(()=>section=i)))]))),
+      const SizedBox(height:14),studioCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('${section+1} / 6   ${studioBuilderLabel(context,labels[section])}',subtitle:uiText(context, 'Review this section before moving to the next.', 'அடுத்த பகுதிக்குச் செல்லும் முன் இதை மதிப்பாய்வு செய்யவும்.')),const Divider(height:28,color:border),body,
         if(message!=null)Padding(padding:const EdgeInsets.only(top:13),child:Text(message!,style:const TextStyle(color:muted,fontSize:12))),
         const SizedBox(height:23),Wrap(spacing:10,runSpacing:10,children:[OutlinedButton(onPressed:section==0?null:back,child:Text(uiText(context, 'Previous', 'முந்தையது'))),if(section<5)FilledButton.icon(onPressed:next,icon:const Icon(Icons.arrow_forward_rounded),label:Text(uiText(context, 'Next review', 'அடுத்த மதிப்பாய்வு')))else studioTag(uiText(context, 'Last review section', 'இறுதி மதிப்பாய்வுப் பகுதி'))]),
       ])),

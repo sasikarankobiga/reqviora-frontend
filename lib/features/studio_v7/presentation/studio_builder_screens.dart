@@ -7,7 +7,7 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
 
     if (d.screens.isEmpty) {
       return studioCard(
-        child: const Text('No screens selected. Go back to choose screens.'),
+        child: Text(studioBuilderLabel(context, 'No screens selected. Go back to choose screens.')),
       );
     }
     if (substep == 2) {
@@ -16,15 +16,20 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             heading(
-              'Screens & Features Summary',
-              subtitle: 'Review your selected screens and confirmed features.',
+              studioBuilderLabel(context, 'Screens & Features Summary'),
+              subtitle: studioBuilderLabel(context, 'Review your selected screens and confirmed features.'),
             ),
             const SizedBox(height: 10),
             ...d.screens.map(
-              (s) => ListTile(
-                title: Text(s.name),
-                subtitle: Text(s.features.join(', ')),
-                onTap: () => c.change(() => d.selectedScreenId = s.id),
+              (s) => Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  title: Text(s.name),
+                  subtitle: Text(s.features.join(', ')),
+                  onTap: _canEdit(c)
+                      ? () => update(c, () => d.selectedScreenId = s.id)
+                      : null,
+                ),
               ),
             ),
           ],
@@ -39,9 +44,9 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           heading(
-            '${s.name} · features',
+            uiText(context, '${s.name} · features', '${s.name} · அம்சங்கள்'),
             subtitle:
-                'Only the items you confirm will be included in the screen design.',
+                studioBuilderLabel(context, 'Only the items you confirm will be included in the screen design.'),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -75,7 +80,7 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
           ),
           const SizedBox(height: 18),
           heading(
-            'Confirmed features',
+            studioBuilderLabel(context, 'Confirmed features'),
             trailing: OutlinedButton.icon(
               onPressed:
                   !_canEdit(c)
@@ -98,14 +103,14 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
                         }
                       },
               icon: const Icon(Icons.add, size: 17),
-              label: const Text('Add feature'),
+              label: Text(studioBuilderLabel(context, 'Add feature')),
             ),
           ),
           const SizedBox(height: 14),
           if (s.features.isEmpty)
-            const Text(
-              'Add at least one feature.',
-              style: TextStyle(color: Colors.redAccent),
+            Text(
+              studioBuilderLabel(context, 'Add at least one feature.'),
+              style: const TextStyle(color: Colors.redAccent),
             ),
           Wrap(
             spacing: 8,
@@ -154,8 +159,8 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           heading(
-            'Screens',
-            subtitle: 'Pick a screen to customize its features.',
+            studioBuilderLabel(context, 'Screens'),
+            subtitle: studioBuilderLabel(context, 'Pick a screen to customize its features.'),
           ),
           const SizedBox(height: 12),
           for (int i = 0; i < d.screens.length; i++)

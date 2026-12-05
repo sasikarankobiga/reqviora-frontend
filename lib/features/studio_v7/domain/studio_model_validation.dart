@@ -93,6 +93,17 @@ extension _StudioModelValidation on StudioDraft {
           '${screen.name}: Interaction source is missing: ${rule.source}.',
         );
       }
+      // Empty legacy targets mean the source component itself.
+      if (screen != null &&
+          (rule.action == 'Show / hide' ||
+              rule.action == 'Enable / disable') &&
+          rule.target.isNotEmpty &&
+          !screen.elements.contains(rule.target) &&
+          !screen.features.contains(rule.target)) {
+        issues.add(
+          '${screen.name}: Behavior target is missing: ${rule.target}.',
+        );
+      }
     }
 
     return issues.toList();

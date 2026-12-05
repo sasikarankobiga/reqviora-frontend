@@ -28,20 +28,20 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text(title),
+            title: Text(studioBuilderLabel(ctx, title)),
             content: SizedBox(
               width: 430,
               child: TextFormField(
                 initialValue: initial,
                 autofocus: true,
                 onChanged: (text) => value = text,
-                decoration: InputDecoration(hintText: hint),
+                decoration: InputDecoration(hintText: studioBuilderLabel(ctx, hint)),
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                child: Text(studioBuilderLabel(ctx, 'Cancel')),
               ),
               FilledButton(
                 onPressed: () {
@@ -50,7 +50,7 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
                     Navigator.pop(ctx, trimmed);
                   }
                 },
-                child: const Text('Save'),
+                child: Text(studioBuilderLabel(ctx, 'Save')),
               ),
             ],
           ),
@@ -113,7 +113,12 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
     screen.properties.remove(feature);
 
     draft.rules.removeWhere(
-      (rule) => rule.screenId == screen.id && rule.source == feature,
+      (rule) =>
+          rule.screenId == screen.id &&
+          (rule.source == feature ||
+              ((rule.action == 'Show / hide' ||
+                  rule.action == 'Enable / disable') &&
+                rule.target == feature)),
     );
 
     screen.generated = false;
@@ -156,8 +161,12 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
     }
 
     for (final rule in draft.rules) {
-      if (rule.screenId == screen.id && rule.source == oldName) {
-        rule.source = newName;
+      if (rule.screenId != screen.id) continue;
+      if (rule.source == oldName) rule.source = newName;
+      if ((rule.action == 'Show / hide' ||
+              rule.action == 'Enable / disable') &&
+          rule.target == oldName) {
+        rule.target = newName;
       }
     }
 

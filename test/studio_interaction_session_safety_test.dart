@@ -106,6 +106,44 @@ void main() {
     );
   }
 
+  testWidgets('Narrow behavior rows use accessible Material menu', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    authSession.signIn('compact-interaction-account');
+    final c = StudioController('compact-interactions');
+    addTearDown(c.dispose);
+    c.draft.screens.add(StudioScreen(
+      id: 'home', name: 'Home', features: ['Confirm booking'],
+    ));
+    c.draft.selectedScreenId = 'home';
+    c.draft.rules.add(StudioRule(
+      screenId: 'home', source: 'Confirm booking',
+      action: 'Popup', message: 'Booking preview',
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(
+        child: AnimatedBuilder(animation: c, builder: (_, _) =>
+            StudioInteractionsV10(controller: c)),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const ValueKey('studio-behavior-home-Confirm booking'));
+    expect(tile, findsOneWidget);
+    expect(tester.widget<ListTile>(tile).trailing, isA<PopupMenuButton<String>>());
+    final element = tester.element(tile);
+    expect(element.findAncestorWidgetOfExactType<Material>(), isNotNull);
+    final menu = find.descendant(of: tile, matching: find.byType(PopupMenuButton<String>));
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(c.draft.rules, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Invalid legacy interaction action is normalized on save',
     (tester) async {
