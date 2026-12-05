@@ -6,7 +6,7 @@ extension _StitchView on _StudioStitchDialogState {
     return PopScope(
       canPop: !busy,
       child: AlertDialog(
-        title: const Text('Google Stitch · design generation'),
+        title: Text(uiText(context, 'Google Stitch · design generation', 'Google Stitch · வடிவமைப்பு உருவாக்கம்')),
         content: SizedBox(
           width: 600,
           child: SingleChildScrollView(
@@ -14,8 +14,8 @@ extension _StitchView on _StudioStitchDialogState {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Generate from confirmed requirements, selected screens and project styling. Imported screens are editable approximations; provider HTML and scripts are never executed.',
+                Text(
+                  uiText(context, 'Generate from confirmed requirements, selected screens and project styling. Imported screens are editable approximations; provider HTML and scripts are never executed.', 'உறுதிப்படுத்திய தேவைகள், தேர்ந்தெடுத்த திரைகள் மற்றும் திட்டத் தோற்றத்திலிருந்து வடிவமைப்பை உருவாக்குங்கள். இறக்குமதி செய்யப்பட்ட திரைகளைத் திருத்தலாம்; வழங்குநரின் HTML அல்லது ஸ்கிரிப்ட்கள் இயக்கப்படுவதில்லை.'),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -23,14 +23,14 @@ extension _StitchView on _StudioStitchDialogState {
                   enabled: !busy,
                   maxLines: 3,
                   maxLength: 3000,
-                  decoration: const InputDecoration(
-                    labelText: 'Design instructions',
-                    hintText: 'Which selected screen should Stitch design?',
+                  decoration: InputDecoration(
+                    labelText: uiText(context, 'Design instructions', 'வடிவமைப்பு வழிமுறைகள்'),
+                    hintText: uiText(context, 'Which selected screen should Stitch design?', 'தேர்ந்தெடுத்த எந்தத் திரையை Stitch வடிவமைக்க வேண்டும்?'),
                   ),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: device,
-                  decoration: const InputDecoration(labelText: 'Target device'),
+                  decoration: InputDecoration(labelText: uiText(context, 'Target device', 'இலக்குச் சாதனம்')),
                   items: [
                     for (final item in [
                       'MOBILE',
@@ -38,15 +38,20 @@ extension _StitchView on _StudioStitchDialogState {
                       'TABLET',
                       'AGNOSTIC',
                     ])
-                      DropdownMenuItem(value: item, child: Text(item)),
+                      DropdownMenuItem(value: item, child: Text(switch (item) {
+                        'MOBILE' => uiText(context, 'MOBILE', 'கையடக்கச் சாதனம்'),
+                        'DESKTOP' => uiText(context, 'DESKTOP', 'கணினி'),
+                        'TABLET' => uiText(context, 'TABLET', 'டேப்லெட்'),
+                        _ => uiText(context, 'AGNOSTIC', 'எந்தச் சாதனமும்'),
+                      })),
                   ],
                   onChanged: busy ? null : _changeDevice,
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: consent,
-                  title: const Text(
-                    'I consent to sending confirmed requirements and project design context to Stitch.',
+                  title: Text(
+                    uiText(context, 'I consent to sending confirmed requirements and project design context to Stitch.', 'உறுதிப்படுத்திய தேவைகளையும் திட்ட வடிவமைப்புத் தகவல்களையும் Stitch-க்கு அனுப்ப ஒப்புக்கொள்கிறேன்.'),
                   ),
                   onChanged:
                       busy
@@ -64,7 +69,7 @@ extension _StitchView on _StudioStitchDialogState {
                               ? null
                               : () => _generate(),
                       icon: const Icon(Icons.auto_awesome),
-                      label: const Text('Generate screens'),
+                      label: Text(uiText(context, 'Generate screens', 'திரைகளை உருவாக்கு')),
                     ),
                     if (hasSavedSelection)
                       OutlinedButton(
@@ -72,7 +77,7 @@ extension _StitchView on _StudioStitchDialogState {
                             busy || !consent || !c.canUseServerAi
                                 ? null
                                 : () => _generate(design: selected),
-                        child: const Text('Generate variant'),
+                        child: Text(uiText(context, 'Generate variant', 'மாற்று வடிவமைப்பை உருவாக்கு')),
                       ),
                   ],
                 ),
@@ -84,15 +89,18 @@ extension _StitchView on _StudioStitchDialogState {
                 if (notice != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(notice!, style: const TextStyle(color: muted)),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(notice!, style: const TextStyle(color: muted)),
+                    ),
                   ),
                 for (final item in d.stitchDesigns)
                   ListTile(
-                    title: Text(item['name'] ?? 'Stitch design'),
+                    title: Text(item['name'] ?? uiText(context, 'Stitch design', 'Stitch வடிவமைப்பு')),
                     subtitle: Text(
                       selected?.ref == item['designRef']
-                          ? 'Selected'
-                          : 'Saved provider reference',
+                          ? uiText(context, 'Selected', 'தேர்ந்தெடுக்கப்பட்டது')
+                          : uiText(context, 'Saved provider reference', 'சேமிக்கப்பட்ட வழங்குநர் குறிப்பு'),
                     ),
                     trailing: const Icon(Icons.preview_outlined),
                     enabled: !busy,
@@ -100,7 +108,7 @@ extension _StitchView on _StudioStitchDialogState {
                   ),
                 if (hasCurrentPreview) ...[
                   const Divider(),
-                  Text('Editable preview · ${preview!.name}'),
+                  Text('${uiText(context, 'Editable preview', 'திருத்தக்கூடிய முன்னோட்டம்')} · ${preview!.name}'),
                   Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -117,8 +125,8 @@ extension _StitchView on _StudioStitchDialogState {
                       ),
                     ),
                   ),
-                  const Text(
-                    'Import appends the screen without replacing existing edits. Assign its features and interactions in the builder.',
+                  Text(
+                    uiText(context, 'Import appends the screen without replacing existing edits. Assign its features and interactions in the builder.', 'இறக்குமதி ஏற்கெனவே செய்த திருத்தங்களை மாற்றாமல் திரையைச் சேர்க்கும். அதன் அம்சங்களையும் ஊடாடல்களையும் வடிவமைப்பியில் அமைக்கவும்.'),
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
@@ -127,7 +135,7 @@ extension _StitchView on _StudioStitchDialogState {
                             ? null
                             : _import,
                     icon: const Icon(Icons.download_outlined),
-                    label: const Text('Import and save editable screen'),
+                    label: Text(uiText(context, 'Import and save editable screen', 'திருத்தக்கூடிய திரையை இறக்குமதி செய்து சேமி')),
                   ),
                 ],
               ],
@@ -137,7 +145,7 @@ extension _StitchView on _StudioStitchDialogState {
         actions: [
           TextButton(
             onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(uiText(context, 'Close', 'மூடு')),
           ),
         ],
       ),

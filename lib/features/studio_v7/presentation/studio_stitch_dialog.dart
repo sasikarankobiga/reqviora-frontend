@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../l10n/language_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../projects/application/projects_providers.dart';
