@@ -192,6 +192,7 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
       title: Text(_t('Privacy Center', 'தனியுரிமை மையம்')),
       leading: IconButton(
         onPressed: () => context.go('/account'),
+        tooltip: _t('Back to account', 'கணக்கிற்குத் திரும்பு'),
         icon: const Icon(Icons.arrow_back),
       ),
       actions: const [LanguageSwitcher()],
@@ -246,9 +247,12 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ),
           const SizedBox(height: 22),
@@ -271,26 +275,12 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
               onDownload: () => _download(item),
               onCancel: () => _cancel(item),
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                onPressed:
-                    _offset == 0 || _busy
-                        ? null
-                        : () =>
-                            _load(offset: (_offset - _limit).clamp(0, 1 << 30)),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Text('${_offset + 1}–${_offset + _items.length}'),
-              IconButton(
-                onPressed:
-                    _items.length < _limit || _busy
-                        ? null
-                        : () => _load(offset: _offset + _limit),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
+          PrivacyHistoryPager(
+            offset: _offset,
+            count: _items.length,
+            pageSize: _limit,
+            busy: _busy,
+            onPage: (offset) => _load(offset: offset),
           ),
         ],
       ),
