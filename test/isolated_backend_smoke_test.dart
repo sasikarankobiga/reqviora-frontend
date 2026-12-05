@@ -218,9 +218,7 @@ void main() {
     final secondOtp = (await mailBody(
       mail, 'REQVIORA login verification', secondEmail,
     )).trim();
-    expect(RegExp(r'^\d{6}
-}
-).hasMatch(secondOtp), isTrue);
+    expect(RegExp(r'^\d{6}$').hasMatch(secondOtp), isTrue);
     await auth.signIn(secondEmail, password, otpCode: secondOtp);
     expect((await auth.getProfile())['email'], secondEmail);
 
