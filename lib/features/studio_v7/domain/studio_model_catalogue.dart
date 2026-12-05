@@ -12,45 +12,240 @@ const studioSteps = <String>[
 ];
 
 const categories = <String>[
-  'Education', 'E-commerce', 'Healthcare', 'Food & Beverage',
-  'Finance', 'Travel & Tourism', 'Productivity', 'Social & Community',
-  'Business / SaaS', 'Events', 'Other',
+  'Education',
+  'E-commerce',
+  'Healthcare',
+  'Food & Beverage',
+  'Finance',
+  'Travel & Tourism',
+  'Productivity',
+  'Social & Community',
+  'Business / SaaS',
+  'Events',
+  'Other',
 ];
 
 const suggestions = <String, List<String>>{
-  'Education': ['Welcome', 'Sign in', 'Student dashboard', 'Courses', 'Course details', 'Assignments', 'Progress', 'Profile'],
-  'E-commerce': ['Home', 'Sign in', 'Product catalog', 'Product details', 'Cart', 'Checkout', 'Orders', 'Profile'],
-  'Healthcare': ['Welcome', 'Sign in', 'Dashboard', 'Find a doctor', 'Doctor details', 'Appointments', 'Medical records', 'Profile'],
-  'Food & Beverage': ['Home', 'Sign in', 'Menu', 'Item details', 'Basket', 'Checkout', 'Track order', 'Profile'],
-  'Finance': ['Welcome', 'Sign in', 'Overview', 'Transactions', 'Transfer', 'Cards', 'Reports', 'Profile'],
-  'Travel & Tourism': ['Explore', 'Sign in', 'Destinations', 'Trip details', 'Itinerary', 'Bookings', 'Saved places', 'Profile'],
-  'Productivity': ['Today', 'Sign in', 'Dashboard', 'Projects', 'Task details', 'Calendar', 'Activity', 'Profile'],
-  'Social & Community': ['Feed', 'Sign in', 'Discover', 'Post details', 'Messages', 'Notifications', 'Community', 'Profile'],
-  'Business / SaaS': ['Dashboard', 'Sign in', 'Workspace', 'Projects', 'Analytics', 'Team', 'Billing', 'Settings'],
-  'Events': ['Discover', 'Sign in', 'Event list', 'Event details', 'Tickets', 'My bookings', 'Schedule', 'Profile'],
-  'Other': ['Welcome', 'Sign in', 'Dashboard', 'Explore', 'Details', 'Activity', 'Settings'],
+  'Education': [
+    'Welcome',
+    'Sign in',
+    'Student dashboard',
+    'Courses',
+    'Course details',
+    'Assignments',
+    'Progress',
+    'Profile',
+  ],
+  'E-commerce': [
+    'Home',
+    'Sign in',
+    'Product catalog',
+    'Product details',
+    'Cart',
+    'Checkout',
+    'Orders',
+    'Profile',
+  ],
+  'Healthcare': [
+    'Welcome',
+    'Sign in',
+    'Dashboard',
+    'Find a doctor',
+    'Doctor details',
+    'Appointments',
+    'Medical records',
+    'Profile',
+  ],
+  'Food & Beverage': [
+    'Home',
+    'Sign in',
+    'Menu',
+    'Item details',
+    'Basket',
+    'Checkout',
+    'Track order',
+    'Profile',
+  ],
+  'Finance': [
+    'Welcome',
+    'Sign in',
+    'Overview',
+    'Transactions',
+    'Transfer',
+    'Cards',
+    'Reports',
+    'Profile',
+  ],
+  'Travel & Tourism': [
+    'Explore',
+    'Sign in',
+    'Destinations',
+    'Trip details',
+    'Itinerary',
+    'Bookings',
+    'Saved places',
+    'Profile',
+  ],
+  'Productivity': [
+    'Today',
+    'Sign in',
+    'Dashboard',
+    'Projects',
+    'Task details',
+    'Calendar',
+    'Activity',
+    'Profile',
+  ],
+  'Social & Community': [
+    'Feed',
+    'Sign in',
+    'Discover',
+    'Post details',
+    'Messages',
+    'Notifications',
+    'Community',
+    'Profile',
+  ],
+  'Business / SaaS': [
+    'Dashboard',
+    'Sign in',
+    'Workspace',
+    'Projects',
+    'Analytics',
+    'Team',
+    'Billing',
+    'Settings',
+  ],
+  'Events': [
+    'Discover',
+    'Sign in',
+    'Event list',
+    'Event details',
+    'Tickets',
+    'My bookings',
+    'Schedule',
+    'Profile',
+  ],
+  'Other': [
+    'Welcome',
+    'Sign in',
+    'Dashboard',
+    'Explore',
+    'Details',
+    'Activity',
+    'Settings',
+  ],
 };
 
 List<String> suggestFeatures(String category, String screen) {
   final label = screen.toLowerCase();
-  if (label.contains('sign in') || label.contains('login')) return ['Email field', 'Password field', 'Sign in button', 'Forgot password link', 'Validation messages'];
-  if (label.contains('checkout')) return ['Order summary', 'Address form', 'Payment method selection', 'Confirm button', 'Error state'];
-  if (label.contains('profile') || label.contains('settings')) return ['Profile details', 'Edit action', 'Preferences', 'Save changes', 'Success message'];
-  if (label.contains('dashboard') || label.contains('overview')) return ['Header', 'Summary cards', 'Quick actions', 'Recent activity', 'Empty state'];
-  if (label.contains('details')) return ['Hero image', 'Title & description', 'Information cards', 'Primary action', 'Related items'];
-  if (label.contains('catalog') || label.contains('list') || label.contains('menu') || label.contains('explore')) return ['Search bar', 'Filter chips', 'Category tabs', 'Item cards', 'Empty results state'];
-  if (label.contains('cart') || label.contains('basket')) return ['Cart items', 'Quantity controls', 'Price summary', 'Remove action', 'Continue button'];
-  return ['Header', 'Search bar', 'Content cards', 'Primary button', 'Empty state'];
+  if (label.contains('sign in') || label.contains('login')) {
+    return [
+      'Email field',
+      'Password field',
+      'Sign in button',
+      'Forgot password link',
+      'Validation messages',
+    ];
+  }
+  if (label.contains('checkout')) {
+    return [
+      'Order summary',
+      'Address form',
+      'Payment method selection',
+      'Confirm button',
+      'Error state',
+    ];
+  }
+  if (label.contains('profile') || label.contains('settings')) {
+    return [
+      'Profile details',
+      'Edit action',
+      'Preferences',
+      'Save changes',
+      'Success message',
+    ];
+  }
+  if (label.contains('dashboard') || label.contains('overview')) {
+    return [
+      'Header',
+      'Summary cards',
+      'Quick actions',
+      'Recent activity',
+      'Empty state',
+    ];
+  }
+  if (label.contains('details')) {
+    return [
+      'Hero image',
+      'Title & description',
+      'Information cards',
+      'Primary action',
+      'Related items',
+    ];
+  }
+  if (label.contains('catalog') ||
+      label.contains('list') ||
+      label.contains('menu') ||
+      label.contains('explore')) {
+    return [
+      'Search bar',
+      'Filter chips',
+      'Category tabs',
+      'Item cards',
+      'Empty results state',
+    ];
+  }
+  if (label.contains('cart') || label.contains('basket')) {
+    return [
+      'Cart items',
+      'Quantity controls',
+      'Price summary',
+      'Remove action',
+      'Continue button',
+    ];
+  }
+  return [
+    'Header',
+    'Search bar',
+    'Content cards',
+    'Primary button',
+    'Empty state',
+  ];
 }
 
 const packNames = <String>[
-  'Aurora', 'Minimal', 'Glass', 'Neo Brutal', 'Soft', 'Editorial',
-  'Corporate', 'Pastel', 'Midnight', 'Outline', 'Gradient', 'Bento',
+  'Aurora',
+  'Minimal',
+  'Glass',
+  'Neo Brutal',
+  'Soft',
+  'Editorial',
+  'Corporate',
+  'Pastel',
+  'Midnight',
+  'Outline',
+  'Gradient',
+  'Bento',
 ];
 
 const componentKinds = <String>[
-  'Button', 'Card', 'Image', 'Input', 'Search', 'Dropdown', 'Tabs', 'Navigation',
-  'Modal', 'Checkbox', 'Toggle', 'Chip', 'Table', 'Chart', 'Avatar', 'Toast',
+  'Button',
+  'Card',
+  'Image',
+  'Input',
+  'Search',
+  'Dropdown',
+  'Tabs',
+  'Navigation',
+  'Modal',
+  'Checkbox',
+  'Toggle',
+  'Chip',
+  'Table',
+  'Chart',
+  'Avatar',
+  'Toast',
 ];
 
 const presetPalettes = <String, List<int>>{

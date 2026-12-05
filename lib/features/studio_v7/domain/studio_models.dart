@@ -1,9 +1,10 @@
 import '../../../core/business_reference.dart';
 
-/// REQVIORA V8 - owner-editable project design specification.
-/// UI-only design target. Backend projects are deliberately not created here.
+part 'studio_model_validation.dart';
 part 'studio_model_catalogue.dart';
 
+/// REQVIORA V8 - owner-editable project design specification.
+/// UI-only design target. Backend projects are deliberately not created here.
 class StudioScreen {
   StudioScreen({required this.id, required this.name, List<String>? features, List<String>? elements, Map<String, Map<String, dynamic>>? properties, this.generated = false})
       : features = features ?? <String>[],
@@ -258,25 +259,7 @@ class StudioDraft {
     return m;
   }
 
-  List<String> validate() {
-    final issues = <String>[];
-    if (name.trim().length < 2) issues.add('Project name must contain at least two characters.');
-    if (idea.trim().isEmpty) issues.add('Input Studio description is missing.');
-    if (audiences.isEmpty && audience.trim().isEmpty) issues.add('Define the target audience.');
-    if (screens.isEmpty) issues.add('Select at least one screen.');
-    if (screens.any((s) => s.features.isEmpty)) issues.add('Every screen needs at least one confirmed feature.');
-    if (screens.any((s) => s.elements.isEmpty)) issues.add('Every screen needs at least one UI component.');
-    if (screens.length > 1 && rules.isEmpty) issues.add('Define at least one interaction between screens.');
-    final ids = screens.map((e) => e.id).toSet();
-    final routeKeys=<String>{};
-    for (final r in rules) {
-      if(!routeKeys.add('${r.screenId}|${r.source}|${r.action=='Navigate'?'route':'behavior'}'))issues.add('Duplicate or conflicting action for ${r.source}.');
-      if (!ids.contains(r.screenId)) issues.add('Interaction has a missing source screen.');
-      if (r.action == 'Navigate' && !ids.contains(r.target)) issues.add('Navigation target is missing for ${r.source}.');
-      if (r.action == 'Popup' && r.message.trim().isEmpty) issues.add('Popup text is missing for ${r.source}.');
-    }
-    return issues.toSet().toList();
-  }
+  List<String> validate() => _validateStructure();
 
   String get status => approved ? 'Approved local design snapshot' : 'Editable draft';
 }
