@@ -21,10 +21,15 @@ extension _StudioBuilderScreens on _StudioBuilderPageState {
             ),
             const SizedBox(height: 10),
             ...d.screens.map(
-              (s) => ListTile(
-                title: Text(s.name),
-                subtitle: Text(s.features.join(', ')),
-                onTap: () => c.change(() => d.selectedScreenId = s.id),
+              (s) => Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  title: Text(s.name),
+                  subtitle: Text(s.features.join(', ')),
+                  onTap: _canEdit(c)
+                      ? () => update(c, () => d.selectedScreenId = s.id)
+                      : null,
+                ),
               ),
             ),
           ],

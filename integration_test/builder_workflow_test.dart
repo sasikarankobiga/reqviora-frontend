@@ -146,9 +146,8 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(response['approvedRevisionId'], isNull);
 }
 
-/** Preserve the framework's existing handler and fail on every captured error.
- *  The web integration driver otherwise reports only a count of exceptions.
- */
+/// Preserve the framework's existing handler and fail on every captured error.
+/// The web integration driver otherwise reports only a count of exceptions.
 Future<void> withBrowserErrorDiagnostics(
   WidgetTester tester,
   Future<void> Function() action,
