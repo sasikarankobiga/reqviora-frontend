@@ -1,5 +1,9 @@
 # REQVIORA V10 release acceptance checkpoint
 
+## 2026-12-05 cross-account HTTP acceptance extension
+
+The isolated Flutter repository smoke now registers and email-verifies a second synthetic ordinary account, completes its real OTP login, and verifies that the first account's project and privacy request are absent from its lists. It requires 403 or 404 for direct access to the first account's project, document metadata/download, approved revision, official ZIP, and personal privacy receipt/download. The second account must remain authenticated after these denials. Mail selection is scoped to the intended recipient. This extends actual HTTP acceptance, not the multi-user rendered-browser matrix; the new test requires its own successful isolated workflow before it can be marked passed.
+
 ## 2026-12-05 master acceptance update
 
 The frontend smoke workflow pins backend `c3bb55c00005a916d6fa35a77d59db226e051931`. The isolated job uses PostgreSQL, Mailpit, Chrome and disposable accounts. The frontend starts with browser cookie and CSRF recovery, separates providers by authentication generation, and uses the existing Studio and canonical Blueprint APIs. The protected demo and production have separate configuration and approval.
