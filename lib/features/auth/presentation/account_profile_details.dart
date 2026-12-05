@@ -27,6 +27,11 @@ extension _AccountProfileDetails on _AccountProfilePageState {
                                               : ClipOval(
                                                 child: Image.memory(
                                                   bytes,
+                                                  semanticLabel: uiText(
+                                                    context,
+                                                    'Profile image',
+                                                    'சுயவிவரப் படம்',
+                                                  ),
                                                   width: 76,
                                                   height: 76,
                                                   fit: BoxFit.cover,
@@ -38,7 +43,13 @@ extension _AccountProfileDetails on _AccountProfilePageState {
                                               ),
                                   error: (_, _) => Text(profile.initials),
                                   loading:
-                                      () => const CircularProgressIndicator(),
+                                      () => CircularProgressIndicator(
+                                        semanticsLabel: uiText(
+                                          context,
+                                          'Loading profile image',
+                                          'சுயவிவரப் படம் ஏற்றப்படுகிறது',
+                                        ),
+                                      ),
                                 ),
                   ),
                 ),
@@ -81,7 +92,14 @@ extension _AccountProfileDetails on _AccountProfilePageState {
         error:
             (error, _) =>
                 Text(localizedProfileError(context, authErrorMessage(error))),
-        loading: () => const LinearProgressIndicator(),
+        loading:
+            () => LinearProgressIndicator(
+              semanticsLabel: uiText(
+                context,
+                'Loading account profile',
+                'கணக்கு சுயவிவரம் ஏற்றப்படுகிறது',
+              ),
+            ),
       ),
     ];
   }

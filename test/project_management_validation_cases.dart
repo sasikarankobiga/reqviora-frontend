@@ -109,3 +109,58 @@ void _registerProjectSessionTests() {
     });
   }
 }
+
+class _ReferenceProjectsRepository extends _ProjectsRepository {
+  @override
+  Future<List<ProjectSummary>> list() async => [
+    ProjectSummary.fromJson({...project(), 'referenceId': 'PRJ-000001'}),
+  ];
+}
+
+void _registerProjectReferenceTests() {
+  for (final language in ['en', 'ta']) {
+    testWidgets('Project reference and date are localized in $language', (
+      tester,
+    ) async {
+      final repository = _ReferenceProjectsRepository();
+      final item = (await repository.list()).single;
+      expect(item.referenceId, 'PRJ-000001');
+
+      await tester.pumpWidget(
+        appFor(repository, '/projects', language: language),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          language == 'ta'
+              ? 'திட்டக் குறிப்பு: PRJ-000001'
+              : 'Project reference: PRJ-000001',
+        ),
+        findsOneWidget,
+      );
+
+      expect(
+        find.textContaining(
+          language == 'ta' ? 'புதுப்பிக்கப்பட்டது ' : 'Updated ',
+        ),
+        findsOneWidget,
+      );
+
+      final search = find.byKey(const ValueKey('project-search'));
+
+      final field = tester.widget<TextField>(search);
+
+      expect(
+        field.decoration?.labelText,
+        language == 'ta' ? 'திட்டங்களைத் தேடுக' : 'Search projects',
+      );
+
+      await tester.enterText(search, 'PRJ-000001');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Finance Portal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

@@ -132,7 +132,11 @@ class _ProjectCard extends ConsumerWidget {
                                 color: AppColors.purple,
                                 size: 43,
                               )
-                              : Image.asset(artwork!, fit: BoxFit.cover),
+                              : Image.asset(
+                                artwork!,
+                                fit: BoxFit.cover,
+                                excludeFromSemantics: true,
+                              ),
                     ),
                   ),
                   const SizedBox(width: 13),
@@ -165,6 +169,22 @@ class _ProjectCard extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: SmallLabel(projectAccessLabel(access)),
+                ),
+              if (project.referenceId case final reference?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    uiText(
+                      context,
+                      'Project reference: $reference',
+                      'திட்டக் குறிப்பு: $reference',
+                    ),
+                    key: ValueKey('project-reference-${project.id}'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
+                  ),
                 ),
               const SizedBox(height: 15),
               Text(
@@ -212,7 +232,11 @@ class _ProjectCard extends ConsumerWidget {
                   const SizedBox(width: 7),
                   Flexible(
                     child: Text(
-                      'Updated ${project.updatedAt.day}/${project.updatedAt.month}/${project.updatedAt.year}',
+                      uiText(
+                        context,
+                        'Updated ${project.updatedAt.day}/${project.updatedAt.month}/${project.updatedAt.year}',
+                        'புதுப்பிக்கப்பட்டது ${project.updatedAt.day}/${project.updatedAt.month}/${project.updatedAt.year}',
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,

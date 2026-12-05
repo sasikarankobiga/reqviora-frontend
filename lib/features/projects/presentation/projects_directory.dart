@@ -138,6 +138,11 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                     key: const ValueKey('project-search'),
                     onChanged: (value) => setState(() => query = value),
                     decoration: InputDecoration(
+                      labelText: uiText(
+                        context,
+                        'Search projects',
+                        'திட்டங்களைத் தேடுக',
+                      ),
                       hintText: uiText(
                         context,
                         'Search your projects',
@@ -154,8 +159,9 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                       key: const ValueKey('project-category-filter'),
                       initialValue: category,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.filter_list_rounded),
+                      decoration: InputDecoration(
+                        labelText: uiText(context, 'Category', 'வகை'),
+                        prefixIcon: const Icon(Icons.filter_list_rounded),
                       ),
                       hint: Text(
                         uiText(context, 'All categories', 'அனைத்து வகைகளும்'),

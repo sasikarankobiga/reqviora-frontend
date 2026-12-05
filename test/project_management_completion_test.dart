@@ -120,6 +120,7 @@ void main() {
   _registerBilingualDashboardTests();
   _registerProjectValidationTests();
   _registerProjectSessionTests();
+  _registerProjectReferenceTests();
 
   test(
     'project list retains backend category and filters actual results',
