@@ -113,7 +113,12 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
     screen.properties.remove(feature);
 
     draft.rules.removeWhere(
-      (rule) => rule.screenId == screen.id && rule.source == feature,
+      (rule) =>
+          rule.screenId == screen.id &&
+          (rule.source == feature ||
+              ((rule.action == 'Show / hide' ||
+                  rule.action == 'Enable / disable') &&
+                rule.target == feature)),
     );
 
     screen.generated = false;
@@ -156,8 +161,12 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
     }
 
     for (final rule in draft.rules) {
-      if (rule.screenId == screen.id && rule.source == oldName) {
-        rule.source = newName;
+      if (rule.screenId != screen.id) continue;
+      if (rule.source == oldName) rule.source = newName;
+      if ((rule.action == 'Show / hide' ||
+              rule.action == 'Enable / disable') &&
+          rule.target == oldName) {
+        rule.target = newName;
       }
     }
 

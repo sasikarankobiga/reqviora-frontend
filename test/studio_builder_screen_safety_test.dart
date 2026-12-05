@@ -85,6 +85,12 @@ void main() {
           'Search books': {'kind': 'Search', 'width': 80},
           'Custom card': {'kind': 'Card', 'width': 90},
         };
+        draft.rules.addAll([
+          StudioRule(screenId: 'screen-1', source: 'Custom card',
+            action: 'Show / hide', target: 'Search books'),
+          StudioRule(screenId: 'screen-1', source: 'Search books',
+            action: 'Enable / disable', target: 'Custom card'),
+        ]);
         draft.rules.add(
           StudioRule(
             screenId: 'screen-2',
@@ -223,9 +229,13 @@ void main() {
           expect(screen.features, [label]);
           expect(screen.elements, [label, 'Custom card']);
           expect(screen.properties[label], {'kind': 'Search', 'width': 80});
-          expect(current.rules.length, 2);
+          expect(current.rules.length, 4);
           expect(current.rules.first.source, label);
           expect(current.rules.first.target, 'screen-2');
+          expect(current.rules[1].source, 'Custom card');
+          expect(current.rules[1].target, label);
+          expect(current.rules[2].source, label);
+          expect(current.rules[2].target, 'Custom card');
         }
 
         expect(screen.properties['Custom card'], {'kind': 'Card', 'width': 90});

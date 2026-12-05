@@ -97,6 +97,24 @@ void main() {
     expect(draft.validate(), isEmpty);
   });
 
+  for (final action in ['Show / hide', 'Enable / disable']) {
+    test('$action rejects missing explicit targets on the source screen', () {
+      final draft = validDraft();
+      final rule = StudioRule(
+        screenId: 'home', source: 'Button', action: action,
+        target: 'Deleted component',
+      );
+      draft.rules.add(rule);
+      expect(draft.validate().join('\n'), contains('Behavior target is missing'));
+      rule.target = 'Search';
+      expect(draft.validate(), isEmpty);
+      rule.target = 'Search books';
+      expect(draft.validate(), isEmpty);
+      rule.target = '';
+      expect(draft.validate(), isEmpty);
+    });
+  }
+
   test('Existing component-linked interactions remain supported', () {
     final draft = validDraft();
 
