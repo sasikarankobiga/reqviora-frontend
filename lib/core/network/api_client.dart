@@ -14,8 +14,12 @@ part 'api_transport.dart';
 part 'api_session.dart';
 part 'api_files.dart';
 
-typedef BrowserCredentials =
-    ({String userId, String token, DateTime expiresAt, String csrf});
+typedef BrowserCredentials = ({
+  String userId,
+  String token,
+  DateTime expiresAt,
+  String csrf,
+});
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message, {this.retryAfter});
@@ -35,10 +39,16 @@ class ApiClient extends _ApiTransport with _ApiSession, _ApiFiles {
       _ApiSession.parseBrowserSession(data);
 
   // GET request.
-  Future<dynamic> get(String path) async {
+  Future<dynamic> get(String path, {String? idempotencyKey}) async {
     final response = await _sendAuthenticated(
       path,
-      (accessToken) => _http.get(_uri(path), headers: _headersFor(accessToken)),
+      (accessToken) => _http.get(
+        _uri(path),
+        headers: {
+          ..._headersFor(accessToken),
+          if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+        },
+      ),
     );
 
     return _parse(response);
