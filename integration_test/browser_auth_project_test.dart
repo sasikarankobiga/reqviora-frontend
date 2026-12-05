@@ -139,7 +139,7 @@ void main() {
       );
       await _waitFor(tester, resend, attempts: 400);
       await _tap(tester, resend);
-      await _waitFor(tester, find.text('Check your email for a sign-in code.'));
+      await _waitFor(tester, find.text('A new sign-in code was requested.'));
       otp = await _mail(mail, 'REQVIORA login verification', previousBody: otp);
       expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
       await tester.ensureVisible(otpField);
