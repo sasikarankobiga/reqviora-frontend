@@ -11,8 +11,8 @@ extension _StudioAiPromptView on _StudioAiPromptState {
         mainAxisSize: MainAxisSize.min,
         children: [
           heading(
-            'AI prompt & human review',
-            subtitle: 'Gemini builder suggestions use the configured backend. Review each suggestion before saving it.',
+            uiText(context, 'AI prompt & human review', 'AI வழிமுறையும் மனித மதிப்பாய்வும்'),
+            subtitle: uiText(context, 'Gemini builder suggestions use the configured backend. Review each suggestion before saving it.', 'Gemini பரிந்துரைகள் இணைக்கப்பட்ட பின்தளத்தைப் பயன்படுத்துகின்றன. சேமிக்கும் முன் ஒவ்வொரு பரிந்துரையையும் மதிப்பாய்வு செய்யவும்.'),
           ),
           const SizedBox(height: 10),
           TextFormField(
@@ -21,8 +21,8 @@ extension _StudioAiPromptView on _StudioAiPromptState {
             maxLines: 3,
             maxLength: 4000,
             enabled: !disabled && jobId == null && requestKey == null,
-            decoration: const InputDecoration(
-              labelText: 'Describe screens, features or design improvements',
+            decoration: InputDecoration(
+              labelText: uiText(context, 'Describe screens, features or design improvements', 'திரைகள், அம்சங்கள் அல்லது வடிவமைப்பு மேம்பாடுகளை விவரிக்கவும்'),
             ),
             onChanged: (v) => c.change(() => d.aiPrompt = v),
           ),
@@ -31,8 +31,8 @@ extension _StudioAiPromptView on _StudioAiPromptState {
             child: CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: consent,
-              title: const Text(
-                'I consent to sending project context and this prompt to the configured AI provider.',
+              title: Text(
+                uiText(context, 'I consent to sending project context and this prompt to the configured AI provider.', 'திட்டத் தகவல்களையும் இந்த வழிமுறையையும் இணைக்கப்பட்ட AI வழங்குநருக்கு அனுப்ப ஒப்புக்கொள்கிறேன்.'),
               ),
               onChanged: disabled
                   ? null
@@ -58,12 +58,12 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                 ),
                 label: Text(
                   busy
-                      ? 'Waiting for provider…'
+                      ? uiText(context, 'Waiting for provider…', 'வழங்குநரின் முடிவுக்காகக் காத்திருக்கிறது…')
                       : jobId != null
-                      ? 'Resume job'
+                      ? uiText(context, 'Resume job', 'பணியைத் தொடரவும்')
                       : requestKey != null
                       ? _receiptText('Check submission', 'கோரிக்கையைச் சரிபார்')
-                      : 'Request AI suggestions',
+                      : uiText(context, 'Request AI suggestions', 'AI பரிந்துரைகளைக் கோரவும்'),
                 ),
               ),
               if (jobId != null)
@@ -71,7 +71,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                   onPressed: cancelling || c.saving || !c.canUseServerAi
                       ? null
                       : _cancel,
-                  child: const Text('Cancel job'),
+                  child: Text(uiText(context, 'Cancel job', 'பணியை ரத்து செய்')),
                 ),
               if (_unresolvedSubmission)
                 Text(
@@ -83,15 +83,18 @@ extension _StudioAiPromptView on _StudioAiPromptState {
             ],
           ),
           if (isLocalDemo)
-            const Text(
-              'AI requires a connected backend. Manual editing is available.',
+            Text(
+              uiText(context, 'AI requires a connected backend. Manual editing is available.', 'AI செயல்பட பின்தள இணைப்பு தேவை. கைமுறை திருத்தம் கிடைக்கிறது.'),
             ),
           if (status != null)
             Padding(
               padding: const EdgeInsets.only(top: 9),
-              child: Text(
-                status!,
-                style: const TextStyle(fontSize: 12, color: muted),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _localizedAiStatus(context, status!),
+                  style: const TextStyle(fontSize: 12, color: muted),
+                ),
               ),
             ),
           const SizedBox(height: 11),
@@ -114,7 +117,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                       children: [
                         TextButton(
                           onPressed: disabled ? null : () => _accept(item),
-                          child: const Text('Accept'),
+                          child: Text(uiText(context, 'Accept', 'ஏற்றுக்கொள்')),
                         ),
                         TextButton(
                           onPressed: disabled
@@ -126,7 +129,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                                   final originalTitle = item['title'];
                                   final value = await editText(
                                     context,
-                                    title: 'Edit suggestion',
+                                    title: uiText(context, 'Edit suggestion', 'பரிந்துரையைத் திருத்து'),
                                     initial: item['title'] ?? '',
                                     lines: 3,
                                   );
@@ -149,7 +152,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                                   c.change(() => item['title'] = value.trim());
                                   _update(() {});
                                 },
-                          child: const Text('Edit'),
+                          child: Text(uiText(context, 'Edit', 'திருத்து')),
                         ),
                         TextButton(
                           onPressed: disabled
@@ -169,7 +172,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
                                   c.change(() => item['status'] = 'rejected');
                                   _update(() {});
                                 },
-                          child: const Text('Reject'),
+                          child: Text(uiText(context, 'Reject', 'நிராகரி')),
                         ),
                       ],
                     ),
@@ -192,7 +195,7 @@ extension _StudioAiPromptView on _StudioAiPromptState {
           OutlinedButton.icon(
             onPressed: disabled ? null : _save,
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Save reviewed suggestions'),
+            label: Text(uiText(context, 'Save reviewed suggestions', 'மதிப்பாய்வு செய்த பரிந்துரைகளைச் சேமி')),
           ),
         ],
       ),

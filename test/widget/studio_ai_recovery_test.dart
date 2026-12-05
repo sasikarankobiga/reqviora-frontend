@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -35,10 +36,9 @@ void main() {
   );
 
   for (final cancel in [false, true]) {
+    for (final tamil in [false, true]) {
     testWidgets(
-      cancel
-          ? 'reopened Studio clears the receipt after server-confirmed cancellation'
-          : 'reopened Studio resumes a receipt and clears it after explicit save',
+      '${cancel ? 'reopened Studio clears the receipt after server-confirmed cancellation' : 'reopened Studio resumes a receipt and clears it after explicit save'} (${tamil ? 'ta' : 'en'})',
       (tester) async {
         authSession.startBrowserSession(
           _account,
@@ -111,6 +111,9 @@ void main() {
           ProviderScope(
             overrides: [apiClientProvider.overrideWithValue(api)],
             child: MaterialApp(
+              locale: Locale(tamil ? 'ta' : 'en'),
+              supportedLocales: const [Locale('en'), Locale('ta')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: StudioAiPrompt(controller: controller),
@@ -121,14 +124,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         if (cancel) {
-          await tester.tap(find.text('Cancel job'));
+          await tester.tap(find.text(tamil ? 'பணியை ரத்து செய்' : 'Cancel job'));
           await tester.pumpAndSettle();
           expect(writes, ['/api/ai/jobs/$_job/cancel']);
-          expect(find.text('Job cancelled.'), findsOneWidget);
+          expect(find.text(tamil ? 'பணி ரத்து செய்யப்பட்டது.' : 'Job cancelled.'), findsOneWidget);
           expect(store.read(), isNull);
           return;
         }
-        await tester.tap(find.text('Resume job'));
+        await tester.tap(find.text(tamil ? 'பணியைத் தொடரவும்' : 'Resume job'));
         await tester.pumpAndSettle();
         expect(reads.where((path) => path.startsWith('/api/ai/')), [
           '/api/ai/jobs/$_job',
@@ -136,7 +139,7 @@ void main() {
         expect(writes, isEmpty);
         expect(controller.draft.aiSuggestions.single['status'], 'pending');
         expect(store.read(), _job);
-        final save = find.text('Save reviewed suggestions');
+        final save = find.text(tamil ? 'மதிப்பாய்வு செய்த பரிந்துரைகளைச் சேமி' : 'Save reviewed suggestions');
         await tester.ensureVisible(save);
         await tester.tap(save);
         await tester.pumpAndSettle();
@@ -144,5 +147,6 @@ void main() {
         expect(store.read(), isNull);
       },
     );
+    }
   }
 }
