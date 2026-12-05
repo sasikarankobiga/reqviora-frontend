@@ -7,12 +7,14 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
     required TextEditingController controller,
     bool secret = false,
     TextInputType? keyboardType,
+    FocusNode? focusNode,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         key: ValueKey(id),
         controller: controller,
+        focusNode: focusNode,
         enabled: !_busy,
         obscureText: secret,
         autocorrect: false,
@@ -165,6 +167,7 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
           'ஆறு இலக்க அங்கீகாரக் குறியீடு',
         ),
         controller: _code,
+        focusNode: _codeFocus,
         keyboardType: TextInputType.number,
         secret: true,
       ),

@@ -27,6 +27,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
   final _password = TextEditingController();
   final _token = TextEditingController();
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
   late final int _sessionGeneration;
   late final Timer _sessionGuard;
   AdminMfaProvision? _provision;
@@ -157,6 +158,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     final credential = _credential;
     if (credential == null || _provision == null) return;
     final code = _code.text;
+    _codeFocus.unfocus();
     _startRequest();
     _code.clear();
     try {
@@ -305,6 +307,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     _password.dispose();
     _token.dispose();
     _code.dispose();
+    _codeFocus.dispose();
     super.dispose();
   }
 }

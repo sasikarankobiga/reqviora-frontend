@@ -86,7 +86,10 @@ void registerAdminMfaCheck(
       final finder = field(key);
       await wait(tester, finder);
       await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
       await tester.enterText(finder, value);
+      await tester.pump();
     }
 
     await app.main();
