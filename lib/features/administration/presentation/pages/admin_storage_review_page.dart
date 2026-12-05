@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../l10n/language_settings.dart';
+import 'admin_storage_review_labels.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../data/repositories/admin_release_repository.dart';
 import '../../domain/admin_release_models.dart';
+
+part 'admin_storage_review_view.dart';
 
 class AdminStorageReviewPage extends ConsumerStatefulWidget {
   const AdminStorageReviewPage({super.key});
@@ -52,18 +56,30 @@ class _AdminStorageReviewPageState
         context: context,
         builder:
             (d) => AlertDialog(
-              title: const Text('Record logical quarantine observations?'),
+              title: Text(
+                uiText(
+                  context,
+                  'Record logical quarantine observations?',
+                  'தர்க்கரீதியான தனிமைப்படுத்தல் அவதானிப்புகளைப் பதிவு செய்யவா?',
+                ),
+              ),
               content: const Text(
                 'Objects remain in place. This records observations and starts or updates review waiting periods; it never physically deletes storage.',
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(d, false),
-                  child: const Text('Cancel'),
+                  child: Text(uiText(context, 'Cancel', 'ரத்து செய்')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(d, true),
-                  child: const Text('Record observations'),
+                  child: Text(
+                    uiText(
+                      context,
+                      'Record observations',
+                      'அவதானிப்புகளைப் பதிவு செய்',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -126,124 +142,8 @@ class _AdminStorageReviewPageState
     }
   }
 
+  void _refreshStorage(VoidCallback change) => setState(change);
+
   @override
-  Widget build(BuildContext context) {
-    final report = _inspection;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Private storage review')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _chooseDay,
-                icon: const Icon(Icons.calendar_today),
-                label: Text('UTC day: $_date'),
-              ),
-              FilterChip(
-                label: const Text('Record logical quarantine'),
-                selected: _record,
-                onSelected:
-                    _busy
-                        ? null
-                        : (v) => setState(() {
-                          _record = v;
-                          _cursor = null;
-                        }),
-              ),
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _inspect(),
-                icon: const Icon(Icons.inventory_2_outlined),
-                label: const Text('Start inspection'),
-              ),
-              if (_cursor != null)
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _inspect(resume: true),
-                  icon: const Icon(Icons.navigate_next),
-                  label: const Text('Resume next page'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Object references and cursors are opaque. Logical quarantine is not physical deletion, and no deletion control is provided.',
-          ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: LinearProgressIndicator(),
-            ),
-          if (_error != null)
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (report != null) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Wrap(
-                  spacing: 18,
-                  runSpacing: 10,
-                  children: [
-                    Text('Scope: ${report.scope}'),
-                    Text('Ignored: ${report.ignored}'),
-                    Text('Quarantine recorded: ${report.quarantineRecorded}'),
-                    Text('Deletion enabled: ${report.deletionEnabled}'),
-                    if (report.truncated)
-                      const Chip(label: Text('Incomplete inventory warning')),
-                  ],
-                ),
-              ),
-            ),
-            if (report.objects.isEmpty)
-              const Text('This page contained no reviewable objects.'),
-            for (final item in report.objects)
-              Card(
-                child: ListTile(
-                  title: Text(item.state.replaceAll('_', ' ')),
-                  subtitle: SelectableText(
-                    'Object: ${item.objectId}\nModified: ${item.modifiedAt.toLocal()}\nFirst observed: ${item.firstObservedAt?.toLocal() ?? 'Not recorded'}\nReview eligible: ${item.reviewDueAt?.toLocal() ?? 'Not scheduled'}',
-                  ),
-                  isThreeLine: true,
-                  trailing: IconButton(
-                    tooltip: 'Transition history',
-                    onPressed: _busy ? null : () => _showHistory(item.objectId),
-                    icon: const Icon(Icons.history),
-                  ),
-                ),
-              ),
-          ],
-          if (_history != null)
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Observation history',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    SelectableText(
-                      'Object: ${_history!.objectId}\nScope: ${_history!.scope}\nDay: ${_history!.day}\nProtected: ${_history!.protected}\nVersion: ${_history!.version}',
-                    ),
-                    const SizedBox(height: 8),
-                    for (final event in _history!.events)
-                      Text(
-                        '${event['occurredAt']} · protected ${event['protected']} · previous ${event['previousVersion'] ?? 'none'}',
-                      ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _buildStorageReview(context);
 }

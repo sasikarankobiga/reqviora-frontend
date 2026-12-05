@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../l10n/language_settings.dart';
+import 'admin_ai_usage_labels.dart';
 import '../../../ai_usage/data/ai_usage_repository.dart';
 import '../../../ai_usage/domain/ai_usage_models.dart';
 import '../../../projects/application/projects_providers.dart';
@@ -66,10 +68,20 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
     }
   }
 
-  String _tokens(int? value) => value?.toString() ?? 'Unknown / unreported';
+  String _tokens(int? value) =>
+      value?.toString() ??
+      uiText(
+        context,
+        'Unknown / unreported',
+        'தெரியவில்லை / அறிக்கையிடப்படவில்லை',
+      );
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Administrator AI usage')),
+    appBar: AppBar(
+      title: Text(
+        uiText(context, 'Administrator AI usage', 'நிர்வாக AI பயன்பாடு'),
+      ),
+    ),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -82,9 +94,13 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
               width: 360,
               child: TextField(
                 controller: _project,
-                decoration: const InputDecoration(
-                  labelText: 'Project UUID (optional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: uiText(
+                    context,
+                    'Project UUID (optional)',
+                    'திட்ட UUID (விருப்பத்திற்குரியது)',
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
@@ -93,8 +109,10 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
               items:
                   const [7, 30, 90]
                       .map(
-                        (x) =>
-                            DropdownMenuItem(value: x, child: Text('$x days')),
+                        (x) => DropdownMenuItem(
+                          value: x,
+                          child: Text(uiText(context, '$x days', '$x நாட்கள்')),
+                        ),
                       )
                       .toList(),
               onChanged: _busy ? null : (v) => setState(() => _days = v ?? 30),
@@ -102,13 +120,17 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
             FilledButton.icon(
               onPressed: _busy ? null : () => _load(),
               icon: const Icon(Icons.refresh),
-              label: const Text('Load'),
+              label: Text(uiText(context, 'Load', 'ஏற்று')),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Attempt accounting is shown separately from AI job lifecycle monitoring. Unknown provider token usage is never treated as zero.',
+        Text(
+          uiText(
+            context,
+            'Attempt accounting is shown separately from AI job lifecycle monitoring. Unknown provider token usage is never treated as zero.',
+            'AI பணிகளின் நிலைக் கண்காணிப்பிலிருந்து முயற்சிக் கணக்கீடு தனியாகக் காட்டப்படுகிறது. தெரியாத token பயன்பாடு பூச்சியமாகக் கருதப்படுவதில்லை.',
+          ),
         ),
         if (_busy)
           const Padding(
@@ -117,13 +139,17 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
           ),
         if (_error != null)
           Text(
-            _error!,
+            localizedPageError(context, _error!),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         if (_summary != null) ...[
           const SizedBox(height: 18),
           Text(
-            'Provider and operation summary',
+            uiText(
+              context,
+              'Provider and operation summary',
+              'சேவை வழங்குநர் மற்றும் செயல்பாட்டுச் சுருக்கம்',
+            ),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           for (final group in _summary!.groups)
@@ -138,11 +164,17 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
         ],
         const SizedBox(height: 18),
         Text(
-          'Individual attempts',
+          uiText(context, 'Individual attempts', 'தனிப்பட்ட முயற்சிகள்'),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         if (!_busy && _attempts.isEmpty)
-          const Text('No attempts in this period.'),
+          Text(
+            uiText(
+              context,
+              'No attempts in this period.',
+              'இந்தக் காலப்பகுதியில் முயற்சிகள் இல்லை.',
+            ),
+          ),
         for (final item in _attempts)
           Card(
             child: ExpansionTile(
@@ -172,6 +204,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
                       ? null
                       : () =>
                           _load(offset: (_offset - _limit).clamp(0, 1 << 30)),
+              tooltip: uiText(context, 'Previous page', 'முந்தைய பக்கம்'),
               icon: const Icon(Icons.chevron_left),
             ),
             Text('${_offset + 1}–${_offset + _attempts.length}'),
@@ -180,6 +213,7 @@ class _AdminAiUsagePageState extends ConsumerState<AdminAiUsagePage> {
                   _attempts.length < _limit || _busy
                       ? null
                       : () => _load(offset: _offset + _limit),
+              tooltip: uiText(context, 'Next page', 'அடுத்த பக்கம்'),
               icon: const Icon(Icons.chevron_right),
             ),
           ],
