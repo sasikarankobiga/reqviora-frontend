@@ -235,6 +235,14 @@ void main() {
     appRouter.go('/administration/privacy');
     await _waitFor(tester, find.text('Administrator MFA authorization is required.'));
     expect(find.text('Approve request'), findsNothing);
+    appRouter.go('/administration');
+    final adminCode = find.byKey(const ValueKey('admin-mfa-code'));
+    await _waitFor(tester, adminCode);
+    await tester.ensureVisible(adminCode);
+    await tester.enterText(adminCode, '123456');
+    await _tap(tester, find.byKey(const ValueKey('admin-load')));
+    await _waitFor(tester, find.text('You are not authorized to access administration.'));
+    expect(find.byKey(const ValueKey('admin-open-mfa-recovery')), findsNothing);
     }
     await AuthRepository(browser).logout();
     await _waitFor(tester, email);

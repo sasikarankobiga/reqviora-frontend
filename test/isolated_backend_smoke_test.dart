@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_blueprint_repository.dart';
 import 'package:reqviora_frontend/features/billing/data/project_quota_repository.dart';
 import 'package:reqviora_frontend/features/workspace/data/approval_export_repository.dart';
-import 'package:reqviora_frontend/features/workspace/domain/source_picker.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +14,8 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/projects/data/http_projects_repository.dart';
 import 'package:reqviora_frontend/features/privacy/data/privacy_repository.dart';
+
+import 'fixtures/isolated_documents.dart';
 
 const enabled = bool.fromEnvironment('REQVIORA_ISOLATED_SMOKE');
 
@@ -121,12 +121,17 @@ void main() {
     final access = await ProjectQuotaRepository(api).access(project.id);
     expect(access.free, isTrue);
 
-    final input = StudioInputRepository(api);
-    final fileId = await input.uploadDocument(project.id,
-      SourceFile('fixture.txt', Uint8List.fromList(utf8.encode('Learners can read a lesson.'))));
-    expect(await input.parseDocument(project.id, fileId), contains('Learners can read a lesson.'));
-
     final projectPath = '/api/projects/${project.id}';
+    final input = StudioInputRepository(api);
+    final documentIds = <String>[];
+    for (final fixture in isolatedDocuments()) {
+      final id = await input.uploadDocument(project.id, fixture);
+      documentIds.add(id);
+      expect(await input.parseDocument(project.id, id),
+          contains(isolatedDocumentText), reason: fixture.name);
+      expect(await api.getBytes('$projectPath/documents/$id/download'),
+          fixture.bytes, reason: fixture.name);
+    }
     final candidate = await api.post('$projectPath/requirements/candidates/manual',
       {'title': 'Read lesson', 'description': 'Learners can read a lesson.'}) as Map;
     final reqId = candidate['id'] as String;
@@ -228,8 +233,10 @@ void main() {
     expect((await projects.list()).any((item) => item.id == project.id), isFalse);
     expect((await privacy.list()).any((item) => item.id == personal.id), isFalse);
     await expectLater(api.get(projectPath), denied);
-    await expectLater(api.get('$projectPath/documents/$fileId'), denied);
-    await expectLater(api.getBytes('$projectPath/documents/$fileId/download'), denied);
+    for (final id in documentIds) {
+      await expectLater(api.get('$projectPath/documents/$id'), denied);
+      await expectLater(api.getBytes('$projectPath/documents/$id/download'), denied);
+    }
     await expectLater(approvals.getRevision(project.id, revisionId), denied);
     await expectLater(approvals.downloadExport(project.id, exportId), denied);
     await expectLater(privacy.get(personal.id), denied);

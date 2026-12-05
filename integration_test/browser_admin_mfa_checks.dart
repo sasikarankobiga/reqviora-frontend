@@ -148,7 +148,16 @@ void registerAdminMfaCheck(
 
     appRouter.go('/administration');
     await enter('admin-mfa-code', _totp(setupKey, _period()));
+    expect(field('admin-open-mfa-recovery'), findsNothing);
     await tap(tester, field('admin-load'));
-    await wait(tester, find.text('Audit Events'));
+    final recovery = field('admin-open-mfa-recovery');
+    await wait(tester, recovery);
+    expect(find.text('Audit events'), findsOneWidget);
+    await tap(tester, recovery);
+    await wait(tester, field('admin-recovery-email'));
+    final submitRecovery = tester.widget<FilledButton>(
+      field('admin-recovery-submit'),
+    );
+    expect(submitRecovery.onPressed, isNull);
   }, timeout: const Timeout(Duration(minutes: 5)));
 }

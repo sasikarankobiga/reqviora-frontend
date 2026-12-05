@@ -226,6 +226,10 @@ void authenticatedAdminTests() {
 
       expect(calls, 1);
       expect(find.text('42'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('admin-open-mfa-recovery')),
+        findsOneWidget,
+      );
 
       expect(tester.widget<TextField>(codeField).controller!.text, isEmpty);
 
@@ -242,6 +246,10 @@ void authenticatedAdminTests() {
       expect(
         find.text('You are not authorized to access administration.'),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('admin-open-mfa-recovery')),
+        findsNothing,
       );
 
       expect(tester.takeException(), isNull);
