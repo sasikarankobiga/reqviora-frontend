@@ -80,6 +80,20 @@ Future<void> exerciseBuilderJourney(
   await _tap(tester, find.descendant(
     of: find.byType(AlertDialog), matching: find.text('Save'),
   ));
+  if (_multiScreen) {
+    // Every retained screen needs a confirmed feature, not only the first.
+    final second = c.draft.screens.last;
+    await _tap(tester, find.widgetWithText(ListTile, second.name));
+    await _tap(tester, find.text('Add feature'));
+    await _wait(tester, field);
+    await tester.enterText(field, 'Booking details card');
+    await _tap(tester, find.descendant(
+      of: find.byType(AlertDialog), matching: find.text('Save'),
+    ));
+    expect(second.features, contains('Booking details card'));
+    await _tap(tester, find.widgetWithText(ListTile, c.draft.screens.first.name));
+  }
+  expect(c.draft.screens.every((s) => s.features.isNotEmpty), isTrue);
   await _tap(tester, find.text('Continue: summary'));
   await _wait(tester, find.text('Screens & Features Summary'));
   expect(c.draft.screens.first.features, contains(_feature));
@@ -150,6 +164,7 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(draft.navigationPlacement, 'Bottom');
   expect(draft.rules.singleWhere((r) => r.action == 'Popup').message, _feedback);
   if (_multiScreen) {
+    expect(draft.screens.last.features, contains('Booking details card'));
     final route = draft.rules.singleWhere((r) => r.action == 'Navigate');
     expect(route.screenId, draft.screens.first.id);
     expect(route.source, _feature);
@@ -193,10 +208,20 @@ Future<void> _exerciseMultiScreen(WidgetTester tester, StudioController c) async
   final back = find.byKey(const ValueKey('studio-preview-back'));
   expect(selected(), source.id);
   await _tap(tester, button);
+  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+    await _tap(tester, find.descendant(
+      of: find.byType(AlertDialog), matching: find.text('Close'),
+    ));
+  }
   expect(selected(), target.id);
   await _tap(tester, back);
   expect(selected(), source.id);
   await _tap(tester, button);
+  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+    await _tap(tester, find.descendant(
+      of: find.byType(AlertDialog), matching: find.text('Close'),
+    ));
+  }
   expect(selected(), target.id);
   await _tap(tester, find.byKey(const ValueKey('studio-preview-reset')));
   expect(selected(), source.id);
