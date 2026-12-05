@@ -17,10 +17,10 @@ void main() {
   setUp(authSession.signOut);
   tearDown(authSession.signOut);
 
-  const widths = <double>[320, 375, 768, 1024, 1200, 1440];
+  const widths = <double>[320, 375, 390, 768, 1024, 1200, 1440, 1920];
 
   for (final width in widths) {
-    for (final step in [3, 4, 5, 6, 7]) {
+    for (var step = 1; step <= studioSteps.length; step++) {
       testWidgets('V11 Builder step $step at width $width', (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = Size(width, 900);
