@@ -72,6 +72,7 @@ void main() {
 
   testWidgets('Chrome UI: mandatory OTP login and project creation',
       (tester) async {
+    await withBrowserErrorDiagnostics(tester, () async {
     expect(const bool.fromEnvironment('REQVIORA_BROWSER_SMOKE'), isTrue);
     expect(apiBaseUrl, 'http://127.0.0.1:5264');
     expect(isLocalDemo, isFalse);
@@ -205,6 +206,7 @@ void main() {
     await _waitFor(tester, email);
     await browser.restoreBrowserSession();
     expect(authSession.authenticated, isFalse);
+    });
   }, timeout: const Timeout(Duration(minutes: 9)));
 }
 

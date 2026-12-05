@@ -123,7 +123,7 @@ Future<void> exerciseBuilderJourney(
   expect(find.text('Official approval & revision'), findsOneWidget);
   expect(c.draft.approved, isFalse);
   await verifyBuilderReadback(api, id);
-  expect(tester.takeException(), isNull);
+  // The enclosing diagnostics guard checks every captured Flutter error.
 }
 
 Future<void> verifyBuilderReadback(ApiClient api, String id) async {
@@ -144,4 +144,39 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(draft.rules.single.message, _feedback);
   expect(draft.approved, isFalse);
   expect(response['approvedRevisionId'], isNull);
+}
+
+/** Preserve the framework's existing handler and fail on every captured error.
+ *  The web integration driver otherwise reports only a count of exceptions.
+ */
+Future<void> withBrowserErrorDiagnostics(
+  WidgetTester tester,
+  Future<void> Function() action,
+) async {
+  final previous = FlutterError.onError;
+  final errors = <String>[];
+  var count = 0;
+  FlutterError.onError = (details) {
+    count++;
+    if (errors.length < 6) {
+      final route = appRouter.routeInformationProvider.value.uri.path;
+      final description = details.toString();
+      final bounded = description.length > 3500
+          ? description.substring(0, 3500)
+          : description;
+      errors.add('Flutter error $count at $route:\n$bounded');
+    }
+    // Keep normal test binding accounting; do not suppress framework errors.
+    previous?.call(details);
+  };
+  try {
+    await action();
+  } finally {
+    FlutterError.onError = previous;
+    final pending = tester.takeException();
+    if (count != 0 || pending != null) {
+      fail('Browser reported $count Flutter errors. Pending: $pending\n'
+          '${errors.join('\n\n')}');
+    }
+  }
 }
