@@ -190,6 +190,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sandbox அளவீடுகள்'), findsOneWidget);
       expect(find.textContaining('1250.00 LKR'), findsWidgets);
+      expect(find.text('1250.00 LKR · வெற்றி'), findsOneWidget);
+      expect(find.textContaining('· succeeded'), findsNothing);
       expect(find.textContaining('4111111111111111'), findsNothing);
       expect(tester.takeException(), isNull);
     },

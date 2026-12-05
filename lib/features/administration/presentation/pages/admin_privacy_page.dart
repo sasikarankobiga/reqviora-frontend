@@ -6,6 +6,7 @@ import '../../../../l10n/language_settings.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../../privacy/domain/privacy_models.dart';
 import '../../data/repositories/admin_release_repository.dart';
+import 'admin_privacy_labels.dart';
 
 class AdminPrivacyPage extends ConsumerStatefulWidget {
   const AdminPrivacyPage({super.key});
@@ -49,14 +50,8 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
           () =>
               _error =
                   e is ApiException && e.statusCode == 403
-                      ? _t(
-                        'Administrator MFA authorization is required.',
-                        'நிர்வாகி பலகூறு அங்கீகாரம் தேவை.',
-                      )
-                      : _t(
-                        'Pending deletion requests are unavailable.',
-                        'நிலுவையிலுள்ள நீக்கக் கோரிக்கைகள் கிடைக்கவில்லை.',
-                      ),
+                      ? 'Administrator MFA authorization is required.'
+                      : 'Pending deletion requests are unavailable.',
         );
       }
     } finally {
@@ -119,19 +114,10 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
           () =>
               _error =
                   e is ApiException && e.statusCode == 409
-                      ? _t(
-                        'The request changed. Refreshing is required.',
-                        'கோரிக்கை மாறியது. புதுப்பிக்கவும்.',
-                      )
+                      ? 'The request changed. Refreshing is required.'
                       : e is ApiException && e.statusCode == 403
-                      ? _t(
-                        'Self-approval or this administrator action is prohibited.',
-                        'சுய அங்கீகாரம் அல்லது இந்த நிர்வாகச் செயல் அனுமதிக்கப்படவில்லை.',
-                      )
-                      : _t(
-                        'Approval could not be completed.',
-                        'அங்கீகாரத்தை முடிக்க முடியவில்லை.',
-                      ),
+                      ? 'Self-approval or this administrator action is prohibited.'
+                      : 'Approval could not be completed.',
         );
       }
     } finally {
@@ -151,8 +137,8 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
       'அங்கீகரிக்கப்பட்டது. காத்திருப்பு காலம் பொருந்தும்.',
     ),
     _ => _t(
-      'Latest request status: ${item.status}',
-      'சமீபத்திய கோரிக்கை நிலை: ${item.status}',
+      'Latest request status: ${privacyStatus(context, item.status)}',
+      'சமீபத்திய கோரிக்கை நிலை: ${privacyStatus(context, item.status)}',
     ),
   };
 
@@ -160,7 +146,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
   Widget build(BuildContext context) => _AdminScaffold(
     title: _t('Privacy deletion approvals', 'தனியுரிமை நீக்க அங்கீகாரங்கள்'),
     busy: _busy,
-    error: _error,
+    error: _error == null ? null : localizedPrivacyError(context, _error!),
     onRefresh: () => _load(_offset),
     child: Column(
       children: [
@@ -184,7 +170,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
           Text(
             _t(
               'No pending deletion requests.',
-              'நிலுவையிலுள்ள நீக்கக் கோரிக்கைகள் இல்லை.',
+              'நிலுவையிலுள்ள கணக்கு நீக்கக் கோரிக்கைகள் இல்லை.',
             ),
           ),
         for (final item in _items)
@@ -201,6 +187,9 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
                     '${_t('Requested', 'கோரப்பட்டது')}: ${item.requestedAt.toLocal()}',
                   ),
                   SelectableText('${_t('Request', 'கோரிக்கை')}: ${item.id}'),
+                  Text(
+                    '${_t('Status', 'நிலை')}: ${privacyStatus(context, item.status)}',
+                  ),
                   FilledButton(
                     onPressed:
                         _busy || _confirming ? null : () => _approve(item),
