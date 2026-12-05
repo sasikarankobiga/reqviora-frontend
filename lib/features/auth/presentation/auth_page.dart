@@ -43,6 +43,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   final otpController = TextEditingController();
   final otpFocus = FocusNode();
   Timer? _resendTimer;
+  Timer? _loginThrottle;
   LoginChallenge? _loginChallenge;
   int _resendSeconds = 0;
 
@@ -102,6 +103,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     otpController.dispose();
     otpFocus.dispose();
     _resendTimer?.cancel();
+    _loginThrottle?.cancel();
 
     super.dispose();
   }
@@ -147,6 +149,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   Future<void> submitForm({bool resend = false}) async {
     if (isLoading || registrationComplete || isLocalDemo) return;
+    if (!isRegister && (_loginThrottle?.isActive ?? false)) return;
+    if (resend && _resendSeconds > 0) return;
 
     _requestingNewCode = resend;
     _hasValidationErrors = !(formKey.currentState?.validate() ?? false);
@@ -254,6 +258,19 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       if (!mounted) return;
 
       setState(() {
+        if (!isRegister && e is ApiException && e.statusCode == 429) {
+          _loginThrottle?.cancel();
+          final delay = e.retryAfter ?? const Duration(seconds: 60);
+          _loginThrottle = Timer(delay, () {
+            if (mounted) setState(() => _loginThrottle = null);
+          });
+          errorMessage = uiText(
+            context,
+            'Too many sign-in requests. Try again when the controls are enabled.',
+            'அதிகமான உள்நுழைவு கோரிக்கைகள். பொத்தான்கள் செயல்படும்போது மீண்டும் முயலவும்.',
+          );
+          return;
+        }
         if (!isRegister &&
             e is ApiException &&
             e.message == 'admin_mfa_required') {
@@ -685,6 +702,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                 focusNode: otpFocus,
                 enabled: !isLoading && !registrationComplete,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => submitForm(),
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
@@ -726,7 +745,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               if (emailOtpRequired)
                 TextButton(
                   onPressed:
-                      isLoading || _resendSeconds > 0
+                      isLoading || _resendSeconds > 0 || _loginThrottle != null
                           ? null
                           : () => submitForm(resend: true),
                   child: Text(
@@ -749,7 +768,10 @@ class _AuthPageState extends ConsumerState<AuthPage> {
             AuthGradientButton(
               buttonKey: const ValueKey('auth-submit'),
               onPressed:
-                  isLocalDemo || isLoading || registrationComplete
+                  isLocalDemo ||
+                          isLoading ||
+                          registrationComplete ||
+                          _loginThrottle != null
                       ? null
                       : submitForm,
               child: Padding(

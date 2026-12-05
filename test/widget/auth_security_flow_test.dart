@@ -349,6 +349,30 @@ void main() {
     expect(find.textContaining('expired. Sign in again'), findsOneWidget);
   });
 
+  testWidgets('Login honors Retry-After without automatically retrying', (
+    tester,
+  ) async {
+    var requests = 0;
+    await openPage(
+      tester,
+      const AuthPage(),
+      MockClient((request) async {
+        requests++;
+        return http.Response('', 429, headers: {'retry-after': '3'});
+      }),
+    );
+    await submitLogin(tester);
+    final submit = find.byKey(const ValueKey('auth-submit'));
+    expect(find.textContaining('Too many sign-in requests'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    expect(requests, 1);
+    expect(authSession.authenticated, isFalse);
+  });
+
   testWidgets('Public verification resend is anonymous and starts cooldown', (
     tester,
   ) async {
