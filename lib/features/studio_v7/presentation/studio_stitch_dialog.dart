@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../projects/application/projects_providers.dart';
 import '../data/studio_ai_repository.dart';
 import '../domain/studio_state.dart';
+import '../domain/studio_stitch_context.dart';
 import 'studio_ui.dart';
 import '../../privacy/presentation/external_ai_policy_dialog.dart';
 
@@ -25,6 +26,7 @@ class _StudioStitchDialogState extends ConsumerState<StudioStitchDialog> {
   bool consent = false;
   int _sessionGeneration = authSession.generation;
   bool busy = false;
+  int _operationIdentity = 0;
   late String device;
   String? notice;
   StudioDesignRef? selected;
@@ -55,6 +57,7 @@ class _StudioStitchDialogState extends ConsumerState<StudioStitchDialog> {
     if (!identical(oldWidget.controller, widget.controller) ||
         _sessionGeneration != authSession.generation) {
       _sessionGeneration = authSession.generation;
+      _operationIdentity++;
       consent = false;
       busy = false;
       notice = null;
@@ -77,6 +80,37 @@ class _StudioStitchDialogState extends ConsumerState<StudioStitchDialog> {
   void dispose() {
     prompt.dispose();
     super.dispose();
+  }
+
+  bool get hasSavedSelection =>
+      selected != null &&
+      c.draft.stitchDesigns.any((item) => item['designRef'] == selected!.ref);
+
+  bool get hasCurrentPreview =>
+      preview != null &&
+      hasSavedSelection &&
+      identical(previewController, c) &&
+      identical(previewDraft, c.draft) &&
+      previewRevision == c.localRevision &&
+      previewGeneration == authSession.generation;
+
+  void _changeDevice(String? value) {
+    if (value == null || value == device || busy) {
+      return;
+    }
+
+    _refreshStitch(() {
+      device = value;
+      preview = null;
+      previewDraft = null;
+      previewRevision = null;
+      previewGeneration = null;
+      previewController = null;
+      notice =
+          selected == null
+              ? null
+              : 'Preview device changed. Retrieve the selected design again.';
+    });
   }
 
   void _refreshStitch(VoidCallback action) => setState(action);

@@ -40,10 +40,7 @@ extension _StitchView on _StudioStitchDialogState {
                     ])
                       DropdownMenuItem(value: item, child: Text(item)),
                   ],
-                  onChanged:
-                      busy
-                          ? null
-                          : (v) => _refreshStitch(() => device = v ?? device),
+                  onChanged: busy ? null : _changeDevice,
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -69,10 +66,10 @@ extension _StitchView on _StudioStitchDialogState {
                       icon: const Icon(Icons.auto_awesome),
                       label: const Text('Generate screens'),
                     ),
-                    if (selected != null)
+                    if (hasSavedSelection)
                       OutlinedButton(
                         onPressed:
-                            busy || !consent
+                            busy || !consent || !c.canUseServerAi
                                 ? null
                                 : () => _generate(design: selected),
                         child: const Text('Generate variant'),
@@ -101,7 +98,7 @@ extension _StitchView on _StudioStitchDialogState {
                     enabled: !busy,
                     onTap: () => _preview(StudioDesignRef.fromJson(item)),
                   ),
-                if (preview != null) ...[
+                if (hasCurrentPreview) ...[
                   const Divider(),
                   Text('Editable preview · ${preview!.name}'),
                   Center(
@@ -125,7 +122,10 @@ extension _StitchView on _StudioStitchDialogState {
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
-                    onPressed: busy || !c.canUseServerAi ? null : _import,
+                    onPressed:
+                        busy || !c.canUseServerAi || !hasCurrentPreview
+                            ? null
+                            : _import,
                     icon: const Icon(Icons.download_outlined),
                     label: const Text('Import and save editable screen'),
                   ),

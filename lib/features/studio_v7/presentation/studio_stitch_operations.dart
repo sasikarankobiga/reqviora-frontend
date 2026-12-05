@@ -4,11 +4,13 @@ extension _StitchOperations on _StudioStitchDialogState {
   Future<void> _run(Future<void> Function() action) async {
     if (busy || c.saving || !c.canUseServerAi) return;
 
+    final operation = ++_operationIdentity;
     final controller = c;
     final generation = authSession.generation;
 
     bool current() =>
         mounted &&
+        operation == _operationIdentity &&
         identical(widget.controller, controller) &&
         authSession.generation == generation;
 
@@ -24,8 +26,21 @@ extension _StitchOperations on _StudioStitchDialogState {
         _refreshStitch(() => notice = studioAiError(e));
       }
     } finally {
-      if (current()) {
-        _refreshStitch(() => busy = false);
+      if (mounted && operation == _operationIdentity) {
+        _refreshStitch(() {
+          busy = false;
+          if (!current()) {
+            consent = false;
+            selected = null;
+            preview = null;
+            previewDraft = null;
+            previewRevision = null;
+            previewGeneration = null;
+            previewController = null;
+            notice = null;
+            prompt.clear();
+          }
+        });
       }
     }
   }
@@ -78,16 +93,8 @@ extension _StitchOperations on _StudioStitchDialogState {
       );
       return;
     }
-    String hex(int value) =>
-        '#${(value & 0xffffff).toRadixString(16).padLeft(6, '0')}';
-    final text =
-        'Project: ${d.name}\nCategory: ${d.category}\n'
-        'Confirmed requirements:\n${confirmed.join("\n")}\n'
-        'Selected kit screens and features: ${d.screens.map((s) => "${s.name}: ${s.features.join(", ")}").join("; ")}\n'
-        'Audience: ${d.audiences.join(", ")}\n'
-        'Theme: ${d.dark ? "dark" : "light"}, primary ${hex(d.primaryColor)}, accent ${hex(d.accentColor)}, '
-        'background ${hex(d.backgroundColor)}, typography ${d.font}, component pack ${d.componentPack}.\n'
-        'Instructions: ${prompt.text.trim()}';
+    final text = buildStitchDesignContext(d, confirmed, prompt.text);
+
     if (text.length > 8000) {
       _refreshStitch(
         () =>
