@@ -16,6 +16,7 @@ import 'package:reqviora_frontend/features/projects/presentation/project_overvie
 import 'package:reqviora_frontend/features/projects/presentation/projects_page.dart';
 
 part 'project_management_bilingual_cases.dart';
+part 'project_management_validation_cases.dart';
 
 const projectId = '87d7a096-af02-4ec3-98ae-51f313a02111';
 
@@ -116,6 +117,7 @@ Widget appFor(
 
 void main() {
   _registerBilingualDashboardTests();
+  _registerProjectValidationTests();
 
   test(
     'project list retains backend category and filters actual results',
