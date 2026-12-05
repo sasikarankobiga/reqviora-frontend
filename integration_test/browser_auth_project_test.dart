@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:reqviora_frontend/core/auth/auth_session.dart';
 import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
+import 'package:reqviora_frontend/core/network/session_http_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
@@ -90,11 +91,13 @@ void main() {
     expect(token, isNotNull);
     await account.confirmEmailVerification(token!);
 
+    final startup = Stopwatch()..start();
     await app.main();
     final email = find.byKey(const ValueKey('auth-email'));
     final password = find.byKey(const ValueKey('auth-password'));
     final submit = find.byKey(const ValueKey('auth-submit'));
     await _waitFor(tester, email);
+    debugPrint('Browser smoke startup to rendered login: ${startup.elapsedMilliseconds} ms');
     await tester.ensureVisible(email);
     await tester.enterText(email, _email);
     await tester.ensureVisible(password);
@@ -108,10 +111,12 @@ void main() {
     expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
     await tester.ensureVisible(otpField);
     await tester.enterText(otpField, otp);
+    final dashboard = Stopwatch()..start();
     await _tap(tester, submit);
 
     final create = find.text('Create New Project');
     await _waitFor(tester, create);
+    debugPrint('Browser smoke OTP submission to rendered projects: ${dashboard.elapsedMilliseconds} ms');
     expect(authSession.authenticated, isTrue);
     await _tap(tester, find.byKey(const ValueKey('app-language-switcher')));
     await _tap(tester, find.text('தமிழ்'));
@@ -146,5 +151,51 @@ void main() {
     await _waitFor(tester, find.text('Browser Updated Profile'));
     final persisted = await AuthRepository(transport).getProfile();
     expect(persisted['displayName'], 'Browser Updated Profile');
+
+    final browser = ApiClient(createSessionHttpClient(), browserSessions: true);
+    addTearDown(browser.dispose);
+    final user = authSession.browserUserId;
+    expect(user, isNotNull);
+    final deepLink = '/projects/$id/studio/input';
+    authSession.signOut();
+    appRouter.go(deepLink);
+    await _waitFor(tester, email);
+    final restore = Stopwatch()..start();
+    await browser.restoreBrowserSession();
+    expect(authSession.browserUserId, user);
+    await _waitForRoute(tester, deepLink);
+    debugPrint('Browser smoke cookie restore to project route: ${restore.elapsedMilliseconds} ms');
+
+    appRouter.go('/privacy');
+    await _tap(tester, find.text('Request account deletion'));
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await _waitFor(tester, fields);
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.at(0), _password);
+    await tester.enterText(fields.at(1), 'DELETE MY ACCOUNT');
+    await _tap(tester, find.text('Submit request'));
+    await _waitFor(tester, find.text('Pending review'));
+    await _tap(tester, find.text('Cancel request'));
+    await _tap(tester, find.descendant(
+      of: find.byType(AlertDialog), matching: find.text('Cancel request'),
+    ));
+    await _waitFor(tester, find.text('Cancelled'));
+
+    appRouter.go('/administration/privacy');
+    await _waitFor(tester, find.text('Administrator MFA authorization is required.'));
+    expect(find.text('Approve request'), findsNothing);
+    await AuthRepository(browser).logout();
+    await _waitFor(tester, email);
+    await browser.restoreBrowserSession();
+    expect(authSession.authenticated, isFalse);
   }, timeout: const Timeout(Duration(minutes: 6)));
+}
+
+Future<void> _waitForRoute(WidgetTester tester, String path) async {
+  for (var attempt = 0; attempt < 60; attempt++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (appRouter.routeInformationProvider.value.uri.path == path) return;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  fail('Expected the authenticated browser route to be restored.');
 }

@@ -9,6 +9,7 @@ class PrivacyReceipt {
     required this.revision,
     required this.executionEnabled,
     this.expiresAt,
+    this.executeAfterAt,
   });
 
   final String id;
@@ -18,13 +19,16 @@ class PrivacyReceipt {
   final DateTime requestedAt;
   final DateTime updatedAt;
   final DateTime? expiresAt;
+  final DateTime? executeAfterAt;
   final String revision;
   final bool executionEnabled;
 
   bool get canDownload => kind == 'export' && status == 'ready';
   bool get canCancel =>
       kind == 'deletion' &&
-      (status == 'pending_review' || status == 'approved_hold');
+      (status == 'pending_review' ||
+          status == 'approved_hold' ||
+          status == 'approved_waiting');
 
   factory PrivacyReceipt.fromJson(Map<String, dynamic> json) => PrivacyReceipt(
     id: _string(json, 'id'),
@@ -35,11 +39,16 @@ class PrivacyReceipt {
       'expired',
       'pending_review',
       'approved_hold',
+      'approved_waiting',
+      'executing',
+      'completed',
+      'failed',
       'cancelled',
     }),
     requestedAt: _date(json, 'requestedAt'),
     updatedAt: _date(json, 'updatedAt'),
     expiresAt: _nullableDate(json, 'expiresAt'),
+    executeAfterAt: _nullableDate(json, 'executeAfterAt'),
     revision: _string(json, 'revision'),
     executionEnabled: json['executionEnabled'] == true,
   );

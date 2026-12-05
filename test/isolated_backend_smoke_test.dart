@@ -15,6 +15,7 @@ import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/projects/data/http_projects_repository.dart';
+import 'package:reqviora_frontend/features/privacy/data/privacy_repository.dart';
 
 const enabled = bool.fromEnvironment('REQVIORA_ISOLATED_SMOKE');
 
@@ -181,6 +182,14 @@ void main() {
     final repeated = await approvals.createExport(project.id, revisionId);
     expect(repeated['exportId'] ?? repeated['id'], exportId);
     expect(await approvals.downloadExport(project.id, exportId), bytes);
+    final privacy = PrivacyRepository(api);
+    final personal = await privacy.requestExport(password);
+    expect(personal.canDownload, isTrue);
+    final personalArchive = ZipDecoder().decodeBytes(
+      await privacy.download(personal.id), verify: true,
+    );
+    final personalFiles = personalArchive.files.where((file) => file.isFile);
+    expect(personalFiles.any((file) => file.size > 0), isTrue);
     await auth.logout();
     expect(authSession.authenticated, isFalse);
     await expectLater(
