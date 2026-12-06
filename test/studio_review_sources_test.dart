@@ -46,6 +46,32 @@ void main() {
   });
 
   test(
+    'Server transcript is published only after review and survives reopening',
+    () {
+      final draft = <String, dynamic>{};
+      final studio = StudioDraft()..voiceTranscript = 'Reviewed earlier';
+      appendStudioReviewSources(draft, studio);
+      studio
+        ..voiceTranscript = 'Pending transcript'
+        ..voiceTranscriptId = '11111111-1111-4111-8111-111111111111';
+      final reopened = StudioDraft.fromJson(studio.toJson());
+      expect(reopened.hasUnreviewedVoice, isTrue);
+      appendStudioReviewSources(draft, reopened);
+      expect((draft['sources'] as List).single['text'], 'Reviewed earlier');
+      expect((draft['sources'] as List).single['superseded'], isFalse);
+
+      reopened.voiceTranscriptReviewed = true;
+      appendStudioReviewSources(draft, reopened);
+      expect((draft['sources'] as List).first['superseded'], isTrue);
+      expect((draft['sources'] as List).last['text'], 'Pending transcript');
+      expect(
+        StudioDraft.fromJson(reopened.toJson()).hasUnreviewedVoice,
+        isFalse,
+      );
+    },
+  );
+
+  test(
     'Editing and removing Studio sources preserves evidence but retires old input',
     () {
       final studio = StudioDraft();

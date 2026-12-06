@@ -18,7 +18,8 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
       'Studio project brief',
       (studio.typedBrief ?? studio.idea).trim(),
     ),
-    'voice': ('Studio voice transcript', studio.voiceTranscript.trim()),
+    if (!studio.hasUnreviewedVoice)
+      'voice': ('Studio voice transcript', studio.voiceTranscript.trim()),
     for (final entry in studio.sourceTexts.entries)
       'document:${entry.key}': (entry.key, entry.value.trim()),
   };
@@ -29,7 +30,9 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
           ...row,
           'superseded':
               row['superseded'] == true ||
-              inputs[row['studioSourceKey']]?.$2 != row['text'],
+              (!(studio.hasUnreviewedVoice &&
+                      row['studioSourceKey'] == 'voice') &&
+                  inputs[row['studioSourceKey']]?.$2 != row['text']),
         }
       else
         row,

@@ -300,6 +300,7 @@ class WorkspaceRepository {
                   : sentence,
           'description': sentence,
           'sourceId': (source['id'] ?? '').toString(),
+          'sourceQuote': sentence,
           'status': 'suggested',
           'origin': 'local-rule',
         });

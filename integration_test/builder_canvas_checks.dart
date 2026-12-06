@@ -23,6 +23,24 @@ Future<void> exerciseComponentEditing(
   await tester.ensureVisible(field);
   await tester.enterText(field, label);
   await tap(tester, inside(find.byTooltip('Align center')));
+  for (final (property, minimum, maximum, initial) in [
+    ('width', 40.0, 100.0, 100),
+    ('spacing', 0.0, 24.0, 0),
+    ('opacity', 25.0, 100.0, 100),
+  ]) {
+    final slider = inside(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Slider && widget.min == minimum && widget.max == maximum,
+      ),
+    );
+    await tap(tester, slider);
+    expect(screen.properties[feature]?[property], isNot(initial));
+    expect(
+      screen.properties[feature]?[property],
+      inInclusiveRange(minimum, maximum),
+    );
+  }
   final style = find.byKey(ValueKey('style-$feature-Minimal'));
   await tap(tester, style);
   await tap(tester, find.text('Glass').last);
@@ -38,4 +56,46 @@ Future<void> exerciseComponentEditing(
   expect(screen.properties[feature]?['alignment'], 'center');
   expect(screen.properties[feature]?['style'], 'Glass');
   await tap(tester, inside(find.widgetWithIcon(IconButton, Icons.close)));
+}
+
+void expectComponentPreviewLayout(
+  String label,
+  Map<String, dynamic> properties,
+) {
+  final text = find.text(label);
+  final width = (properties['width'] as num) / 100;
+  final opacity = (properties['opacity'] as num) / 100;
+  final spacing = (properties['spacing'] as num).toDouble();
+  expect(
+    find.ancestor(
+      of: text,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is FractionallySizedBox &&
+            widget.widthFactor == width &&
+            widget.alignment == Alignment.center,
+      ),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.ancestor(
+      of: text,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Opacity && widget.opacity == opacity,
+      ),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.ancestor(
+      of: text,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Padding &&
+            widget.padding == EdgeInsets.only(top: spacing),
+      ),
+    ),
+    findsOneWidget,
+  );
 }

@@ -101,8 +101,19 @@ jobs:
             policy_env+=(
               'Policies__external-ai__Published=true'
               'Policies__external-ai__Version=isolated-browser-uat-v1'
-              'Policies__external-ai__Text=Synthetic consent fixture for isolated browser acceptance. No provider calls are enabled.'
+            'Policies__external-ai__Text=Synthetic consent and loopback input provider fixtures for isolated browser acceptance.'
+            'AI__Enabled=true'
+            'AI__Provider=OpenAICompatible'
+            'AI__Endpoint=http://127.0.0.1:8030/v1/'
+            'AI__ApiKey=isolated-voice-fixture'
+            'AI__MaxAttempts=1'
             )
+          python3 "$GITHUB_WORKSPACE/scripts/ci/input_provider_fixture.py" > "$RUNNER_TEMP/reqviora-input-fixture.log" 2>&1 &
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:8030/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8030/health > /dev/null
           fi
           env "${policy_env[@]}" dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls "$api" > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
           for i in {1..60}; do

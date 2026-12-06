@@ -9,6 +9,7 @@ import 'package:reqviora_frontend/features/studio_v7/presentation/studio_ui.dart
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_visual_canvas.dart';
 
 import 'builder_canvas_checks.dart';
+import 'builder_responsive_checks.dart';
 
 const _brief = 'A booking application for students to reserve study rooms.';
 const _multiScreen = bool.fromEnvironment('REQVIORA_MULTI_SCREEN_SMOKE');
@@ -172,6 +173,10 @@ Future<void> exerciseBuilderJourney(
   );
   await _tap(tester, find.byKey(const ValueKey('studio-step-preview')));
   await _wait(tester, find.text(_editedComponentLabel));
+  expectComponentPreviewLayout(
+    _editedComponentLabel,
+    c.draft.screens.first.properties[_feature]!,
+  );
   await _tap(tester, find.byTooltip('Close preview'));
   await _tap(tester, find.text('Review designs'));
   await _step(tester, id, 8);
@@ -187,6 +192,9 @@ Future<void> exerciseBuilderJourney(
   await _tap(tester, find.text('Export draft ZIP'));
   await _wait(tester, find.textContaining('working-draft files.'));
   await verifyBuilderReadback(api, id);
+  if (_multiScreen) {
+    await exerciseResponsiveBuilder(tester, id, _wait, _tap);
+  }
   // The enclosing diagnostics guard checks every captured Flutter error.
 }
 
@@ -214,6 +222,9 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(actual.elements, edited.elements);
   expect(actual.properties[_feature]?['style'], 'Glass');
   expect(actual.properties[_feature]?['alignment'], 'center');
+  for (final property in ['width', 'spacing', 'opacity']) {
+    expect(actual.properties[_feature]?[property], edited.properties[_feature]?[property]);
+  }
   expect(draft.rules.singleWhere((r) => r.action == 'Popup').message, _feedback);
   if (_multiScreen) {
     expect(draft.screens.last.features, contains('Booking details card'));

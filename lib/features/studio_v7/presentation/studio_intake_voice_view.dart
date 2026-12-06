@@ -94,7 +94,11 @@ extension _IntakePart5 on _StudioIntakePageState {
           ),
         OutlinedButton.icon(
           onPressed:
-              !editable || busy || voiceBusy || recording
+              !editable ||
+                      busy ||
+                      voiceBusy ||
+                      recording ||
+                      d.voiceTranscriptId != null
                   ? null
                   : () => dictate(c),
           icon: const Icon(Icons.record_voice_over),
@@ -109,7 +113,7 @@ extension _IntakePart5 on _StudioIntakePageState {
     const SizedBox(height: 12),
     TextField(
       controller: voice,
-      enabled: editable,
+      enabled: editable && !busy && !d.voiceTranscriptReviewed,
       maxLines: 5,
       decoration: InputDecoration(
         labelText: uiText(
@@ -120,6 +124,52 @@ extension _IntakePart5 on _StudioIntakePageState {
       ),
       onChanged: (v) => c.change(() => d.voiceTranscript = v),
     ),
+    if (d.voiceTranscriptId != null)
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (d.voiceTranscriptReviewed)
+            Text(
+              uiText(
+                context,
+                'Reviewed transcript',
+                'மதிப்பாய்வு செய்த குரல் உரை',
+              ),
+            )
+          else
+            FilledButton(
+              onPressed:
+                  editable &&
+                          !busy &&
+                          !dictating &&
+                          !recording &&
+                          !voiceBusy &&
+                          d.voiceTranscript.trim().isNotEmpty
+                      ? () => confirmVoiceTranscript(c)
+                      : null,
+              child: Text(
+                uiText(context, 'Confirm transcript', 'குரல் உரையை உறுதிசெய்'),
+              ),
+            ),
+          TextButton(
+            onPressed:
+                !editable || busy || recording || voiceBusy
+                    ? null
+                    : () {
+                      c.change(() {
+                        d.voiceTranscript = '';
+                        d.voiceTranscriptId = null;
+                        d.voiceTranscriptReviewed = false;
+                      });
+                      voice.clear();
+                    },
+            child: Text(
+              uiText(context, 'Remove transcript', 'குரல் உரையை நீக்கு'),
+            ),
+          ),
+        ],
+      ),
     Text(
       uiText(
         context,

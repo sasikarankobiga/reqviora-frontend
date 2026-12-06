@@ -1,7 +1,10 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/business_reference.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../voice_processing/data/datasources/recorded_audio.dart';
 import '../../workspace/domain/source_picker.dart';
+
+typedef StudioTranscript = ({String id, String text});
 
 class StudioInputRepository {
   const StudioInputRepository(this.api);
@@ -83,6 +86,12 @@ class StudioInputRepository {
     String projectId,
     RecordedAudio audio,
     String language,
+  ) async => (await transcribeDraft(projectId, audio, language)).text;
+
+  Future<StudioTranscript> transcribeDraft(
+    String projectId,
+    RecordedAudio audio,
+    String language,
   ) async {
     final result = await api.transcribeAudio(
       projectId: projectId,
@@ -92,26 +101,100 @@ class StudioInputRepository {
       durationSeconds: audio.durationSeconds,
       consentGranted: true,
     );
-    return validateStudioTranscript(result, language);
+    final text = validateStudioTranscript(result, language);
+    return (id: result['transcriptId'] as String, text: text);
   }
+
+  Future<void> confirmTranscript(
+    String projectId,
+    String transcriptId,
+    String editedText,
+  ) async {
+    final text = editedText.trim();
+    if (!_validTranscriptId(transcriptId) ||
+        text.isEmpty ||
+        text.length > 100000) {
+      throw ArgumentError('Invalid transcript confirmation.');
+    }
+    final generation = authSession.generation;
+    void checkSession() {
+      if (generation != authSession.generation) {
+        throw const ApiException(401, 'The account session changed.');
+      }
+    }
+
+    final path =
+        '/api/projects/$projectId/input-intelligence/voice/transcripts/$transcriptId';
+    final current = _transcriptResource(await api.get(path), transcriptId);
+    checkSession();
+    if (current.text != text && (current.reviewed || current.revision != 1)) {
+      throw const ApiException(409, 'The saved transcript has changed.');
+    }
+    if (current.reviewed) return;
+
+    var revision = current.revision;
+    if (current.text != text) {
+      final edit = _transcriptResource(
+        await api.put(path, {'expectedRevision': revision, 'editedText': text}),
+        transcriptId,
+      );
+      checkSession();
+      if (edit.reviewed || edit.revision != revision + 1 || edit.text != text) {
+        throw const FormatException('Invalid transcript edit response.');
+      }
+      revision = edit.revision;
+    }
+    final reviewed = _transcriptResource(
+      await api.post('$path/review', {
+        'expectedRevision': revision,
+        'acknowledgedByUser': true,
+      }),
+      transcriptId,
+    );
+    checkSession();
+    if (!reviewed.reviewed ||
+        reviewed.revision != revision + 1 ||
+        reviewed.text != text) {
+      throw const FormatException('Invalid transcript review response.');
+    }
+  }
+}
+
+bool _validTranscriptId(Object? value) =>
+    value is String &&
+    RegExp(
+      r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
+    ).hasMatch(value) &&
+    value != '00000000-0000-0000-0000-000000000000';
+
+({int revision, String text, bool reviewed}) _transcriptResource(
+  Object? result,
+  String expectedId,
+) {
+  if (result is! Map ||
+      result['transcriptId'] != expectedId ||
+      result['revision'] is! int ||
+      (result['revision'] as int) < 1 ||
+      result['editableText'] is! String ||
+      !const ['draft', 'reviewed'].contains(result['status'])) {
+    throw const FormatException('Invalid saved transcript response.');
+  }
+  return (
+    revision: result['revision'] as int,
+    text: result['editableText'] as String,
+    reviewed: result['status'] == 'reviewed',
+  );
 }
 
 /// Validates the initial transcript against the backend's draft contract.
 String validateStudioTranscript(Map<String, dynamic> result, String language) {
-  bool validId(Object? value) =>
-      value is String &&
-      RegExp(
-        r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
-      ).hasMatch(value) &&
-      value != '00000000-0000-0000-0000-000000000000';
-
   bool validText(Object? value, int limit) =>
       value is String && value.trim().isNotEmpty && value.length <= limit;
 
   final text = result['editableText'];
   final segments = result['segments'];
-  if (!validId(result['transcriptId']) ||
-      !validId(result['audioFileId']) ||
+  if (!_validTranscriptId(result['transcriptId']) ||
+      !_validTranscriptId(result['audioFileId']) ||
       result['languageCode'] != language ||
       result['revision'] != 1 ||
       !validText(result['originalText'], 100000) ||

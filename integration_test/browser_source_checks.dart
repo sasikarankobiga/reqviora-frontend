@@ -55,6 +55,30 @@ Future<void> exerciseTypedSourceReview(
   await tester.enterText(source, '$accepted. $rejected.');
   await tap(tester, find.text('Save source'));
   await wait(tester, find.text('Text source saved with a source reference'));
+  await reviewLocalSuggestions(
+    tester,
+    api,
+    projectId,
+    wait,
+    tap,
+    accepted: accepted,
+    rejected: rejected,
+    revised: revised,
+  );
+}
+
+Future<void> reviewLocalSuggestions(
+  WidgetTester tester,
+  ApiClient api,
+  String projectId,
+  AdminFixtureInteract wait,
+  AdminFixtureInteract tap, {
+  required String accepted,
+  required String rejected,
+  required String revised,
+  String? evidenceLabel,
+}) async {
+  final project = '/projects/$projectId';
   await tap(tester, find.text('Suggest using local rules'));
   await wait(
     tester,
@@ -62,13 +86,21 @@ Future<void> exerciseTypedSourceReview(
   );
   await tap(tester, find.text('Review suggestions'));
 
-  Finder action(String candidate, String label) => find.descendant(
-    of: find.ancestor(
-      of: find.text(candidate),
-      matching: find.byType(SurfaceCard),
-    ),
-    matching: find.text(label),
+  Finder candidateCard(String candidate) => find.ancestor(
+    of: find.text(candidate),
+    matching: find.byType(SurfaceCard),
   );
+  Finder action(String candidate, String label) =>
+      find.descendant(of: candidateCard(candidate), matching: find.text(label));
+  if (evidenceLabel != null) {
+    await wait(
+      tester,
+      find.descendant(
+        of: candidateCard(accepted),
+        matching: find.text('Evidence: $evidenceLabel'),
+      ),
+    );
+  }
   await tap(tester, action(accepted, 'Edit & Accept'));
   final fields = find.descendant(
     of: find.byType(AlertDialog),
@@ -86,16 +118,25 @@ Future<void> exerciseTypedSourceReview(
     appRouter.routeInformationProvider.value.uri.path,
     '$project/builder/1',
   );
+  await wait(tester, find.text('Accepted source requirements'));
+  expect(find.text(revised), findsOneWidget);
+  expect(find.text(rejected), findsNothing);
   final saved = await WorkspaceRepository(api).load(projectId);
   final candidates = saved.items('candidates');
-  expect(
-    candidates.singleWhere((row) => row['name'] == revised)['status'],
-    'accepted',
-  );
+  final selected = candidates.singleWhere((row) => row['name'] == revised);
+  expect(selected['status'], 'accepted');
+  expect(selected['sourceQuote'], accepted);
   expect(
     candidates.singleWhere((row) => row['name'] == rejected)['status'],
     'rejected',
   );
+  if (evidenceLabel != null) {
+    final source = saved
+        .items('sources')
+        .singleWhere((row) => row['id'] == selected['sourceId']);
+    expect(source['label'], evidenceLabel);
+    expect(source['text'], contains(accepted));
+  }
 }
 
 Future<String> exerciseDocumentSources(ApiClient api, String projectId) async {
@@ -157,9 +198,9 @@ Future<void> exerciseReviewedDocument(
   final upload = find.widgetWithText(OutlinedButton, 'Upload document');
   final files = isolatedDocuments();
 
-  await _chooseDocument(() => tap(tester, upload), null);
+  await chooseBrowserFile(() => tap(tester, upload), null);
   expect(find.text('Process document?'), findsNothing);
-  await _chooseDocument(
+  await chooseBrowserFile(
     () => tap(tester, upload),
     SourceFile('empty.txt', Uint8List(0)),
   );
@@ -170,7 +211,7 @@ Future<void> exerciseReviewedDocument(
 
   Finder document(String name) => find.widgetWithText(ListTile, name);
   for (final file in files) {
-    await _chooseDocument(() => tap(tester, upload), file);
+    await chooseBrowserFile(() => tap(tester, upload), file);
     await wait(tester, find.text('Process document?'));
     await tap(tester, find.widgetWithText(FilledButton, 'Confirm'));
     await wait(
@@ -200,7 +241,9 @@ Future<void> exerciseReviewedDocument(
     tester.widget<TextFormField>(editor).initialValue,
     contains(isolatedDocumentText),
   );
-  const reviewed = 'Learners must reserve an available room.';
+  const accepted = 'Learners must reserve an available room';
+  const rejected = 'Guests must approve reservations';
+  const reviewed = '$accepted. $rejected.';
   await tester.enterText(editor, reviewed);
   await tap(tester, save);
   await tap(tester, find.text('Save and open AI source review'));
@@ -217,14 +260,35 @@ Future<void> exerciseReviewedDocument(
   await tap(tester, edit);
   expect(tester.widget<TextFormField>(editor).initialValue, reviewed);
   await tap(tester, find.widgetWithText(TextButton, 'Cancel'));
+
+  appRouter.go('/projects/$projectId/sources');
+  const revised = 'Learners reserve a room during library hours';
+  await reviewLocalSuggestions(
+    tester,
+    api,
+    projectId,
+    wait,
+    tap,
+    accepted: accepted,
+    rejected: rejected,
+    revised: revised,
+    evidenceLabel: file.name,
+  );
+  appRouter.go('/projects');
+  await wait(tester, find.text('Create New Project'));
+  appRouter.go('/projects/$projectId/builder/2');
+  await wait(tester, find.text(revised));
+  expect(find.text('Evidence: ${file.name}'), findsOneWidget);
+  expect(find.text(rejected), findsNothing);
 }
 
 // Replace the operating-system dialog for one click. The application's real
 // input, file reader, consent prompt and upload all run unchanged.
-Future<void> _chooseDocument(
+Future<void> chooseBrowserFile(
   Future<void> Function() select,
-  SourceFile? file,
-) async {
+  SourceFile? file, {
+  String accept = '.pdf,.docx,.txt',
+}) async {
   final prototype = globalContext
       .getProperty<JSObject>('HTMLInputElement'.toJS)
       .getProperty<JSObject>('prototype'.toJS);
@@ -235,7 +299,7 @@ Future<void> _chooseDocument(
     property,
     ((web.HTMLInputElement input) {
       opened = true;
-      expect(input.accept, '.pdf,.docx,.txt');
+      expect(input.accept, accept);
       if (file == null) {
         input.dispatchEvent(web.Event('cancel'));
         return;

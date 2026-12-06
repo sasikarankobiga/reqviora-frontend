@@ -11,6 +11,7 @@ import '../../projects/domain/project.dart';
 import '../domain/identity_validation.dart';
 import '../../workspace/presentation/authoring_page.dart';
 import '../../workspace/presentation/project_write_gate.dart';
+import 'accepted_requirements_panel.dart';
 
 class BuilderPage extends ConsumerWidget {
   const BuilderPage({super.key, required this.projectId, required this.step});
@@ -66,6 +67,7 @@ class BuilderPage extends ConsumerWidget {
                 )
           else
             BuilderAuthoringPage(projectId: projectId, step: number),
+          if (number <= 2) AcceptedRequirementsPanel(projectId: projectId),
         ],
       ),
     );

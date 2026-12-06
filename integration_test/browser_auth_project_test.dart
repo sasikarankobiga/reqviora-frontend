@@ -18,8 +18,10 @@ import 'package:reqviora_frontend/app/reqviora_app.dart';
 import 'browser_audio_picker_checks.dart';
 import 'browser_admin_mfa_checks.dart';
 import 'browser_password_reset_checks.dart';
+import 'browser_revision_checks.dart';
 import 'browser_simulated_payment_checks.dart';
 import 'browser_source_checks.dart';
+import 'browser_voice_review.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
@@ -264,6 +266,10 @@ void main() {
     await _tap(tester, accept);
     await _waitFor(tester, withdraw);
     await verifyDecision(true);
+    await exerciseVoiceReview(tester, transport, _waitFor, _tap);
+    await exerciseApprovedRevisions(tester, transport, browser, _waitFor, _tap);
+    appRouter.go('/policies/external-ai');
+    await _waitFor(tester, withdraw);
     await _tap(tester, withdraw);
     await _waitFor(tester, accept);
     await verifyDecision(false);

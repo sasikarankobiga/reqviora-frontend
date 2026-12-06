@@ -43,7 +43,7 @@ extension _IntakePart2 on _StudioIntakePageState {
       }
       final text = await StudioInputRepository(
         ref.read(apiClientProvider),
-      ).transcribe(
+      ).transcribeDraft(
         widget.projectId,
         recording,
         language == 'en-US' ? 'en' : 'ta-LK',
@@ -57,8 +57,12 @@ extension _IntakePart2 on _StudioIntakePageState {
           language != originalLanguage) {
         return;
       }
-      c.change(() => c.draft.voiceTranscript = text);
-      voice.text = text;
+      c.change(() {
+        originalDraft.voiceTranscript = text.text;
+        originalDraft.voiceTranscriptId = text.id;
+        originalDraft.voiceTranscriptReviewed = false;
+      });
+      voice.text = text.text;
       _refreshIntake(() {
         transcribedAudio = recording;
         transcribedLanguage = originalLanguage;
@@ -82,6 +86,69 @@ extension _IntakePart2 on _StudioIntakePageState {
                       ),
         );
       }
+    } finally {
+      if (mounted) _refreshIntake(() => busy = false);
+    }
+  }
+
+  Future<void> confirmVoiceTranscript(StudioController c) async {
+    final draft = c.draft;
+    final id = draft.voiceTranscriptId;
+    final text = draft.voiceTranscript.trim();
+    if (id == null ||
+        !draft.hasUnreviewedVoice ||
+        text.isEmpty ||
+        busy ||
+        c.saving ||
+        draft.approved) {
+      return;
+    }
+    final projectId = widget.projectId;
+    final generation = authSession.generation;
+    final api = ref.read(apiClientProvider);
+    bool current() =>
+        mounted &&
+        widget.projectId == projectId &&
+        authSession.generation == generation &&
+        identical(c.draft, draft) &&
+        draft.voiceTranscriptId == id &&
+        draft.voiceTranscript.trim() == text &&
+        !draft.approved;
+
+    _refreshIntake(() => busy = true);
+    try {
+      await StudioInputRepository(api).confirmTranscript(projectId, id, text);
+      if (!current()) return;
+      c.change(() {
+        draft.voiceTranscript = text;
+        draft.voiceTranscriptReviewed = true;
+      });
+      voice.text = text;
+      final saved = await c.save(api);
+      if (!current()) return;
+      _refreshIntake(() {
+        notice =
+            saved
+                ? uiText(
+                  context,
+                  'Transcript confirmed.',
+                  'குரல் உரை உறுதிசெய்யப்பட்டது.',
+                )
+                : uiText(
+                  context,
+                  'Transcript confirmed. Retry saving the project before leaving.',
+                  'குரல் உரை உறுதிசெய்யப்பட்டது. வெளியேறும் முன் திட்டத்தை மீண்டும் சேமிக்கவும்.',
+                );
+      });
+    } catch (_) {
+      if (!current()) return;
+      _refreshIntake(() {
+        notice = uiText(
+          context,
+          'Transcript could not be confirmed. Retry or reopen the project.',
+          'குரல் உரையை உறுதிசெய்ய முடியவில்லை. மீண்டும் முயலவும் அல்லது திட்டத்தை மீண்டும் திறக்கவும்.',
+        );
+      });
     } finally {
       if (mounted) _refreshIntake(() => busy = false);
     }
