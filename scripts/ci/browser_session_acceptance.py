@@ -1,7 +1,9 @@
 """Exercise real cookies, simultaneous reloads and restart on isolated Chrome."""
 
 import json
+import os
 import re
+import ssl
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -15,11 +17,24 @@ from playwright.sync_api import sync_playwright
 from release_browser_smoke import ReleaseHandler
 
 
-ORIGIN = "http://127.0.0.1:3011"
+ORIGIN = "https://127.0.0.1:3011"
+API = "https://127.0.0.1:5266"
 MAILPIT = "http://127.0.0.1:8025/api/v1"
 ADDRESS = "browser-session@example.test"
 PASSWORD = "IsolatedBrowserSession123!"
+PROJECT_NAME = "Isolated session project"
 CHANNEL = "reqviora-browser-session-v1"
+ACCOUNT_ROUTES = ("/projects", "/projects/new", "/account", "/settings", "/privacy",
+                  "/security/mfa", "/ai-jobs", "/project-invitations/respond")
+ADMIN_ROUTES = ("/admin", "/admin/mcp-grants", "/admin/export-diagnostics",
+                "/administration", "/administration/validation-health",
+                "/administration/ai-queue", "/administration/settings-incidents",
+                "/administration/profile-sessions", "/administration/billing",
+                "/administration/privacy", "/administration/ai-usage",
+                "/administration/reconciliation", "/administration/storage-review")
+PROJECT_ROUTES = ("overview", "studio/input", "studio/settings", "billing",
+                  "ai-usage", "sources", "review-input", "preview",
+                  *(f"{route}/{step}" for route in ("studio", "builder") for step in range(1, 9)))
 FRAME_HOOK = """window.addEventListener('flutter-first-frame',
     () => { window.reqvioraPainted = true; }, {once: true});"""
 
@@ -27,9 +42,9 @@ FRAME_HOOK = """window.addEventListener('flutter-first-frame',
 class SessionHandler(ReleaseHandler):
     def do_GET(self):
         path = urlparse(self.path).path
-        if path == "/projects" or re.fullmatch(
-            r"/projects/[0-9a-f-]{36}/(?:studio/(?:2|8)|overview|billing)", path
-        ):
+        project_path = re.fullmatch(r"/projects/[0-9a-f-]{36}/(.+)", path)
+        if (path in ACCOUNT_ROUTES or path in ADMIN_ROUTES or
+                (project_path and project_path[1] in PROJECT_ROUTES)):
             self.path = "/index.html"
         super().do_GET()
 
@@ -54,12 +69,12 @@ def mailbox(subject):
 
 def request(page, path, expected, data=None, bearer=None, csrf=None):
     result = page.evaluate(
-        """async ({path, expected, data, bearer, csrf}) => {
+        """async ({origin, path, expected, data, bearer, csrf}) => {
           const headers = {Accept: 'application/json'};
           if (data !== null) headers['Content-Type'] = 'application/json';
           if (bearer) headers.Authorization = 'Bearer ' + bearer;
           if (csrf) headers['X-CSRF-Token'] = csrf;
-          const response = await fetch('http://127.0.0.1:5266' + path, {
+          const response = await fetch(origin + path, {
             credentials: 'include',
             method: data === null ? 'GET' : 'POST',
             body: data === null ? null : JSON.stringify(data),
@@ -68,9 +83,9 @@ def request(page, path, expected, data=None, bearer=None, csrf=None):
           if (!expected.includes(response.status)) {
             throw Error(path + ' returned HTTP ' + response.status);
           }
-          return response.status === 204 ? null : response.json();
+          return response.ok && response.status !== 204 ? response.json() : null;
         }""",
-        dict(path=path, expected=expected, data=data, bearer=bearer, csrf=csrf),
+        dict(origin=API, path=path, expected=expected, data=data, bearer=bearer, csrf=csrf),
     )
     return result
 
@@ -90,8 +105,8 @@ def logout(page):
     # A page restoring a shared session can rotate the CSRF cookie between
     # requests. Use the same lock as the Flutter application's logout.
     page.evaluate(
-        """name => navigator.locks.request(name, async () => {
-          const auth = 'http://127.0.0.1:5266/api/auth/browser/';
+        """([name, origin]) => navigator.locks.request(name, async () => {
+          const auth = origin + '/api/auth/browser/';
           const challenge = await fetch(auth + 'csrf', {credentials: 'include'});
           if (challenge.status !== 200) throw Error('Browser CSRF returned HTTP ' + challenge.status);
           const {csrfToken} = await challenge.json();
@@ -105,7 +120,7 @@ def logout(page):
           channel.postMessage('logout');
           channel.close();
         })""",
-        CHANNEL,
+        [CHANNEL, API],
     )
 
 
@@ -135,9 +150,40 @@ def authenticate(page):
     session = request(page, "/api/auth/browser/login/challenge/verify", [200],
                       dict(login, challengeId=challenge["challengeId"], otpCode=otp))
     project = request(page, "/api/projects", [200, 201],
-                      {"name": "Isolated session project", "description": "Session fixture"},
+                      {"name": PROJECT_NAME, "description": "Session fixture"},
                       bearer=session["accessToken"])
     return project["id"]
+
+
+def check_authenticated_reloads(page, project):
+    routes = (*ACCOUNT_ROUTES, *(f"/projects/{project}/{route}" for route in PROJECT_ROUTES),
+              *ADMIN_ROUTES)
+    # Each cold start makes two authenticated-cookie endpoint requests. Keep
+    # the real limit and let its window renew between batches.
+    for index, route in enumerate(routes):
+        if index % 4 == 0:
+            sleep(61)
+        page.evaluate("path => history.replaceState(null, '', path)", route)
+        with page.expect_response(
+            lambda response: urlparse(response.url).path == "/api/auth/browser/refresh",
+            timeout=45000,
+        ) as refresh:
+            page.reload(wait_until="domcontentloaded")
+        if refresh.value.status != 200:
+            raise RuntimeError(f"Browser refresh at {route} returned HTTP {refresh.value.status}")
+        wait_route(page, route)
+    print(f"{len(routes)} physical route reloads preserved an ordinary-user session", flush=True)
+
+
+def check_cookie_security(page):
+    cookies = {cookie["name"]: cookie for cookie in page.context.cookies(API)}
+    for name in ("__Host-reqviora.refresh", "__Host-reqviora.csrf"):
+        cookie = cookies.get(name)
+        if not cookie or not cookie["secure"] or not cookie["httpOnly"] or cookie["sameSite"] != "Lax":
+            raise RuntimeError("The HTTPS browser session cookie has incorrect security attributes")
+    request(page, "/api/auth/browser/refresh", [401], {})
+    print("Chrome accepted the trusted HTTPS origin and protected cookies; refresh without CSRF was denied",
+          flush=True)
 
 
 def exercise(playwright, profile):
@@ -153,8 +199,23 @@ def exercise(playwright, profile):
         wait_route(first, "/login")
         wait_route(second, "/login")
         project = authenticate(first)
-        signal(first, "login")
-        wait_route(second, "/projects")
+        check_cookie_security(first)
+        # Start the second tab's restore in its own unchanged auth budget.
+        sleep(61)
+        auth_outcomes = []
+
+        def record_restore(response):
+            path = urlparse(response.url).path
+            if path in ("/api/auth/browser/csrf", "/api/auth/browser/refresh"):
+                auth_outcomes.append(f"{response.request.method} {path} HTTP {response.status}")
+
+        second.on("response", record_restore)
+        try:
+            signal(first, "login")
+            wait_route(second, "/projects")
+        finally:
+            second.remove_listener("response", record_restore)
+            print(f"Peer browser restore outcomes: {', '.join(auth_outcomes) or 'no auth response'}", flush=True)
         sleep(61)
         review = f"/projects/{project}/studio/8"
         builder = f"/projects/{project}/studio/2"
@@ -174,10 +235,23 @@ def exercise(playwright, profile):
         sleep(61)
 
     with launch() as context:
-        reopened = open_page(context, review)
+        reopened = context.new_page()
+        reopened.add_init_script(FRAME_HOOK)
+        with reopened.expect_response(
+            lambda response: urlparse(response.url).path == f"/api/projects/{project}"
+            and response.request.method == "GET",
+            timeout=45000,
+        ) as project_response:
+            reopened.goto(ORIGIN + review, wait_until="domcontentloaded")
+        saved_project = project_response.value
+        if saved_project.status != 200 or saved_project.json().get("name") != PROJECT_NAME:
+            raise RuntimeError("Browser restart did not retrieve the saved project")
         wait_route(reopened, review)
         peer = open_page(context, builder)
         wait_route(peer, builder)
+        check_authenticated_reloads(reopened, project)
+        # Preserve the current cookie budget for the real logout.
+        sleep(61)
         logout(reopened)
         wait_route(peer, "/login")
         peer.goto(ORIGIN + builder)
@@ -188,9 +262,14 @@ def exercise(playwright, profile):
 
 
 if __name__ == "__main__":
+    tls_directory = Path(os.environ["REQVIORA_BROWSER_TLS_DIR"])
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(tls_directory / "server.crt", tls_directory / "server.key")
     with ThreadingHTTPServer(
         ("127.0.0.1", 3011), partial(SessionHandler, directory=Path("build/browser-session"))
     ) as server, TemporaryDirectory(prefix="reqviora-browser-session-") as profile:
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
         server_thread = Thread(target=server.serve_forever)
         server_thread.start()
         try:
