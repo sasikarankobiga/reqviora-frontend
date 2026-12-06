@@ -86,9 +86,18 @@ Future<void> exerciseApprovedRevisions(
   Future<Map> approveCurrent() async {
     appRouter.go(route);
     await wait(tester, validate);
+    await wait(
+      tester,
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is FilledButton &&
+            widget.key == const ValueKey('step08-validation-button') &&
+            widget.onPressed != null,
+      ),
+    );
     expect(tester.widget<FilledButton>(approve).onPressed, isNull);
     await tap(tester, validate);
-    await wait(tester, find.text('Backend validation passed.'));
+    await wait(tester, find.byKey(const ValueKey('step08-validation-ready')));
     await tap(tester, approve);
     await tap(tester, find.text('Confirm Approval'));
     await wait(tester, approved);
