@@ -21,11 +21,12 @@ This record maps available evidence to the [42-scenario checklist](UAT_CHECKLIST
 
 | Scenario | Added checks and remaining evidence |
 |---|---|
-| S01, S03 | Full requirements review, including confirmation and rejection from typed and recorded sources, remains open. |
+| S01 | The Chrome job saves a typed source, runs deterministic local rules, edits and accepts one candidate, rejects another, and checks server readback after entering the Builder. |
+| S03 | Full voice and transcript review, including confirmation and rejection from recorded sources, remains open. |
 | S02 | Isolated Chrome covers document picker cancellation and retry. The browser API client sends synthetic TXT, DOCX and PDF to the real backend and checks parsed evidence, unsupported input, and project scope. Source editor and requirement extraction review remain open. |
 | S10, S11 | The Builder check drags a screen frame, tests undo and redo, checks saved-position readback and exercises the working-draft ZIP button. Component property editing and authenticated approved-revision export remain open. |
 | S14 | Approval and revision lifecycle still require combined browser evidence. |
-| R07 | Release login checks include 320, 768 and 1440 pixel viewports and page-level horizontal overflow. Full keyboard and responsive Builder acceptance remain open. |
+| R07 | Release login checks include 320, 768 and 1440 pixel viewports and page-level horizontal overflow. The signed-in journey also checks that Tab moves focus from email to password at login. Full keyboard and responsive Builder acceptance remain open. |
 | A03, A04 | The administrator job checks simulated legacy reconciliation as read-only, the empty AI usage report, storage inspection without quarantine or deletion, and the empty pending privacy queue. Settlement and refund histories and populated monitoring still require browser evidence. |
 
 ## Follow-up checks for U06 and U07

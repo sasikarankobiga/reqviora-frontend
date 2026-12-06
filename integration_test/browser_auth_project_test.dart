@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
@@ -125,6 +126,15 @@ void main() {
     final startupMs = startup.elapsedMilliseconds;
     await tester.ensureVisible(email);
     await tester.enterText(email, _email);
+    if (!builderSuite && !paymentSuite) {
+      final passwordEditor = find.descendant(
+        of: password,
+        matching: find.byType(EditableText),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(tester.widget<EditableText>(passwordEditor).focusNode.hasFocus, isTrue);
+    }
     await tester.ensureVisible(password);
     await tester.enterText(password, _password);
     await _tap(tester, submit);
@@ -233,6 +243,7 @@ void main() {
       await verifyBuilderReadback(transport, id);
     } else {
     await exerciseDocumentSources(transport, id);
+    await exerciseTypedSourceReview(tester, transport, id, _waitFor, _tap);
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, find.text('External AI Policy'));
     final policies = PolicyCenterRepository(transport);

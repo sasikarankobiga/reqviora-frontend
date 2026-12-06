@@ -15,7 +15,7 @@ import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/projects/data/http_projects_repository.dart';
 import 'package:reqviora_frontend/features/privacy/data/privacy_repository.dart';
 
-import 'fixtures/isolated_documents.dart';
+import '../integration_test/fixtures/isolated_documents.dart';
 
 const enabled = bool.fromEnvironment('REQVIORA_ISOLATED_SMOKE');
 

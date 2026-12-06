@@ -1,14 +1,19 @@
 import 'dart:js_interop';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reqviora_frontend/app/reqviora_app.dart';
+import 'package:reqviora_frontend/app/widgets.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
 import 'package:reqviora_frontend/features/workspace/data/browser_source_picker.dart';
+import 'package:reqviora_frontend/features/workspace/data/workspace_repository.dart';
 import 'package:reqviora_frontend/features/workspace/domain/source_picker.dart';
 import 'package:web/web.dart' as web;
 
-import '../test/fixtures/isolated_documents.dart';
+import 'browser_admin_mfa_checks.dart' show AdminFixtureInteract;
+import 'fixtures/isolated_documents.dart';
 
 void registerDocumentPickerChecks() {
   testWidgets('Cancelling a document selection lets the same input retry', (
@@ -29,6 +34,67 @@ void registerDocumentPickerChecks() {
     expect(selected?.name, 'requirements.txt');
     expect(selected?.bytes, 'Study room'.codeUnits);
   });
+}
+
+Future<void> exerciseTypedSourceReview(
+  WidgetTester tester,
+  ApiClient api,
+  String projectId,
+  AdminFixtureInteract wait,
+  AdminFixtureInteract tap,
+) async {
+  const accepted = 'Students must reserve a study room';
+  const rejected = 'Visitors must approve each reservation';
+  const revised = 'Students reserve an available room';
+  final project = '/projects/$projectId';
+  final source = find.byKey(const ValueKey('source-content'));
+  appRouter.go('$project/sources');
+  await wait(tester, source);
+  await tester.ensureVisible(source);
+  await tester.enterText(source, '$accepted. $rejected.');
+  await tap(tester, find.text('Save source'));
+  await wait(tester, find.text('Text source saved with a source reference'));
+  await tap(tester, find.text('Suggest using local rules'));
+  await wait(
+    tester,
+    find.text('2 local-rule suggestions created · user review required'),
+  );
+  await tap(tester, find.text('Review suggestions'));
+
+  Finder action(String candidate, String label) => find.descendant(
+    of: find.ancestor(
+      of: find.text(candidate),
+      matching: find.byType(SurfaceCard),
+    ),
+    matching: find.text(label),
+  );
+  await tap(tester, action(accepted, 'Edit & Accept'));
+  final fields = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(TextField),
+  );
+  expect(fields, findsNWidgets(2));
+  await tester.enterText(fields.first, revised);
+  await tap(tester, find.widgetWithText(FilledButton, 'Confirm'));
+  await wait(tester, find.text(revised));
+  await tap(tester, action(rejected, 'Reject'));
+  await wait(tester, find.text('rejected'));
+
+  await tap(tester, find.text('Continue to Builder'));
+  expect(
+    appRouter.routeInformationProvider.value.uri.path,
+    '$project/builder/1',
+  );
+  final saved = await WorkspaceRepository(api).load(projectId);
+  final candidates = saved.items('candidates');
+  expect(
+    candidates.singleWhere((row) => row['name'] == revised)['status'],
+    'accepted',
+  );
+  expect(
+    candidates.singleWhere((row) => row['name'] == rejected)['status'],
+    'rejected',
+  );
 }
 
 Future<void> exerciseDocumentSources(ApiClient api, String projectId) async {
