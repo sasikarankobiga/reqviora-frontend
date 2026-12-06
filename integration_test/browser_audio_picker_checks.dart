@@ -30,7 +30,10 @@ void registerAudioPickerChecks() {
 
     final selection = pickAudioFile(picker: input);
     expect(input.files?.length, 0);
-    input.files = transfer.files;
+    final reselected = web.DataTransfer();
+    reselected.items.add(web.File(['RIFF'.toJS].toJS, 'sample.wav'));
+    input.files = reselected.files;
+    expect(input.files?.length, 1);
     input.dispatchEvent(web.Event('change'));
     final selected = await selection;
     expect(selected?.name, 'sample.wav');
