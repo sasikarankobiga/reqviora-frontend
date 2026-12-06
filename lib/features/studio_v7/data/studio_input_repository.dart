@@ -76,25 +76,7 @@ class StudioInputRepository {
       '/api/projects/$projectId/documents/${Uri.encodeComponent(documentId)}/$action',
       {},
     );
-    if (result is! Map ||
-        result['uploadedFileId'] != documentId ||
-        result['segments'] is! List) {
-      throw const FormatException('Invalid document parse response.');
-    }
-    final segments = <int, String>{};
-    for (final segment in result['segments'] as List) {
-      if (segment is! Map ||
-          segment['sequence'] is! int ||
-          (segment['sequence'] as int) < 0 ||
-          segment['text'] is! String ||
-          (segment['text'] as String).trim().isEmpty ||
-          segments.containsKey(segment['sequence'])) {
-        throw const FormatException('Invalid document text segment.');
-      }
-      segments[segment['sequence'] as int] = segment['text'] as String;
-    }
-    final order = segments.keys.toList()..sort();
-    return order.map((key) => segments[key]!).join('\n\n').trim();
+    return validateStudioDocumentText(result, documentId);
   }
 
   Future<String> transcribe(
@@ -152,4 +134,33 @@ String validateStudioTranscript(Map<String, dynamic> result, String language) {
     previousEnd = segment['endMs'] as int;
   }
   return text as String;
+}
+
+/// Validates the document parser response before presenting extracted text.
+String validateStudioDocumentText(Object? result, String documentId) {
+  if (result is! Map ||
+      result['uploadedFileId'] is! String ||
+      (result['uploadedFileId'] as String).toLowerCase() !=
+          documentId.toLowerCase() ||
+      result['segments'] is! List) {
+    throw const FormatException('Invalid document parse response.');
+  }
+  final raw = result['segments'] as List;
+  if (raw.length > 100000) {
+    throw const FormatException('Too many document segments.');
+  }
+  final segments = <int, String>{};
+  for (final segment in raw) {
+    if (segment is! Map ||
+        segment['sequence'] is! int ||
+        (segment['sequence'] as int) < 0 ||
+        segment['text'] is! String ||
+        (segment['text'] as String).trim().isEmpty ||
+        segments.containsKey(segment['sequence'])) {
+      throw const FormatException('Invalid document text segment.');
+    }
+    segments[segment['sequence'] as int] = segment['text'] as String;
+  }
+  final order = segments.keys.toList()..sort();
+  return order.map((key) => segments[key]!).join('\n\n').trim();
 }
