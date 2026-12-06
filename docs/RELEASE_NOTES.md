@@ -25,11 +25,19 @@ The supplied completion report recorded 1,428 frontend tests passed, one opt-in 
 
 The later backend checkpoint 7be67457a120f4d5b485f9812d1354ca449895fc adds expired-session and administrator MFA restore tests; [its backend CI passed](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280). The frontend documentation checkpoint 695d29ce77e4019e295a74ab6b0140c7fded1a28 had CI in progress and integration queued when inspected. Do not represent this newer pair as jointly verified without a matching acceptance run.
 
+## Subsequent verified session and provider checkpoint
+
+Frontend a25dd235eb96117d557e9914d9d8920d09e96f6d passed [push CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577184) and [8/8 isolated acceptance jobs](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165), paired with backend 7be67457a120f4d5b485f9812d1354ca449895fc ([backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280)). The supplied report records 1,430 frontend and 573 backend xUnit tests passed, zero failures, one and eight skips respectively, plus 236 contract and 31 native review-store checks.
+
+Refresh handling distinguishes temporary failures and HTTP 429 from authentication rejection, honors Retry-After and limits repeated refresh requests. The reported [Chrome session acceptance](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839504) covers 45 physical route reloads, concurrent Builder reloads, restart retrieval, cross-tab logout and administrator MFA.
+
+[Fresh live backend Gemini and Stitch checks](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615158253) passed; credential probes and PayHere readback were skipped. Authenticated browser AI and hosted provider acceptance remain outstanding. Later trusted HTTPS and cross-tab diagnostics require exact-candidate verification; see [UAT evidence](V10_UAT_EVIDENCE_2026-12-06.md). No LAN or production acceptance is implied.
+
 ## Remaining gates and known limitations
 
 - Authenticated browser journeys using genuine Gemini and Stitch results through human review, editing, persistence and supported export.
 - Hosted SMTP, OCR, voice and private storage acceptance with approved endpoints and disposable resources.
-- Comprehensive authenticated-route refresh and expiry acceptance; investigate any recurrent intermittent failures.
+- Reverify route refresh and expiry on the final trusted HTTPS candidate; earlier isolated route acceptance passed.
 - PayHere sandbox authorization and recurring subscription business decisions.
 - LAN and trusted HTTPS hosting acceptance, exact CORS origins and owner-approved deployment.
 - Any remaining privacy, retention and security approvals.

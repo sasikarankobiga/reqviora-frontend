@@ -24,6 +24,14 @@ The frontend provides the unified connected user workflow and administrator inte
 
 The supplied completion report recorded 1,428 frontend and 571 backend xUnit tests passed, 236 contract checks and 31 native review-store checks for the established baseline. It reported one frontend and eight backend opt-in skips. Those numbers are historical evidence; recheck counts and all required runs for the exact candidate revisions. The integration workflow's backend checkout pin defines the tested pair, not the latest independent branch heads.
 
+## Subsequent verified session and provider checkpoint
+
+Frontend a25dd235eb96117d557e9914d9d8920d09e96f6d passed [push CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577184) and [8/8 isolated acceptance jobs](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165), paired with backend 7be67457a120f4d5b485f9812d1354ca449895fc ([backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280)). The supplied report records 1,430 frontend and 573 backend xUnit tests passed, zero failures, one and eight skips respectively, plus 236 contract and 31 native review-store checks.
+
+Refresh handling distinguishes temporary failures and HTTP 429 from authentication rejection, honors Retry-After and limits repeated refresh requests. The reported [Chrome session acceptance](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839504) covers 45 physical route reloads, concurrent Builder reloads, restart retrieval, cross-tab logout and administrator MFA.
+
+[Fresh live backend Gemini and Stitch checks](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615158253) passed; credential probes and PayHere readback were skipped. Authenticated browser AI and hosted provider acceptance remain outstanding. Later trusted HTTPS and cross-tab diagnostics require exact-candidate verification; see [UAT evidence](V10_UAT_EVIDENCE_2026-12-06.md). No LAN or production acceptance is implied.
+
 ## Documentation index
 
 | Audience | Resource |
@@ -51,7 +59,7 @@ The following roles are proposed responsibilities, not assigned individuals.
 | Gate | Responsible role | Evidence required |
 |---|---|---|
 | Exact candidate CI and paired integration | Development / QA | Green runs on the actual revision pair |
-| Full route refresh, expiry and intermittent session investigation | Frontend / backend / QA | Authenticated browser regression results |
+| Final trusted HTTPS session and cross-tab acceptance | Frontend / backend / QA | Exact-candidate authenticated browser regression results; earlier isolated route acceptance passed |
 | Gemini and Stitch browser workflows | Integration / provider owner | Genuine provider results through review, save and supported export |
 | Hosted voice, OCR, SMTP and private storage | Provider owner / QA | Authorized isolated live acceptance |
 | PayHere sandbox and subscription policy | Product / payment owner | Approved scope and sandbox evidence if required |
