@@ -200,8 +200,22 @@ def exercise(playwright, profile):
         wait_route(second, "/login")
         project = authenticate(first)
         check_cookie_security(first)
-        signal(first, "login")
-        wait_route(second, "/projects")
+        # Start the second tab's restore in its own unchanged auth budget.
+        sleep(61)
+        auth_outcomes = []
+
+        def record_restore(response):
+            path = urlparse(response.url).path
+            if path in ("/api/auth/browser/csrf", "/api/auth/browser/refresh"):
+                auth_outcomes.append(f"{response.request.method} {path} HTTP {response.status}")
+
+        second.on("response", record_restore)
+        try:
+            signal(first, "login")
+            wait_route(second, "/projects")
+        finally:
+            second.remove_listener("response", record_restore)
+            print(f"Peer browser restore outcomes: {', '.join(auth_outcomes) or 'no auth response'}", flush=True)
         sleep(61)
         review = f"/projects/{project}/studio/8"
         builder = f"/projects/{project}/studio/2"
