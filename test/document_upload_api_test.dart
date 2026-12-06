@@ -106,7 +106,14 @@ void main() {
           '/api/projects/$projectId/input-intelligence/voice/transcribe');
       return http.Response(jsonEncode({
         'transcriptId': id,
+        'audioFileId': '22222222-2222-4222-8222-222222222222',
+        'languageCode': 'ta',
+        'originalText': 'வணக்கம்',
         'editableText': 'வணக்கம்',
+        'revision': 1,
+        'segments': [
+          {'startMs': 0, 'endMs': 1000, 'text': 'வணக்கம்'},
+        ],
       }), 200, headers: {'content-type': 'application/json; charset=utf-8'});
     }));
     addTearDown(api.dispose);

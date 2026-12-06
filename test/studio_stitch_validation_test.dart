@@ -28,9 +28,24 @@ void main() {
     expect(screen.toJson()['properties']['Button']['label'], 'Next');
   });
 
+  test('Accepts backend text limits and empty optional labels', () {
+    final raw = validScreen()
+      ..['name'] = List.filled(120, 'a').join()
+      ..['features'] = <String>[]
+      ..['properties'] = {
+        'Button': {'kind': 'Button', 'label': ''},
+      };
+    final screen = validateImportedStitchScreen(raw, id);
+    expect(screen.name.length, 120);
+    expect(screen.features, isEmpty);
+    expect(screen.properties['Button']?['label'], '');
+  });
+
   final invalidCases = <String, Map<String, dynamic>>{
     'incorrect screen identity': {'id': 'wrong-id'},
     'empty screen name': {'name': ' '},
+    'oversized screen name': {'name': List.filled(121, 'a').join()},
+    'control character in screen name': {'name': 'Title\u0000'},
     'unconfirmed generation': {'generated': false},
     'duplicate components': {
       'elements': ['Button', 'Button'],
@@ -49,6 +64,21 @@ void main() {
     'invalid component label': {
       'properties': {
         'Button': {'kind': 'Button', 'label': 123},
+      },
+    },
+    'oversized component label': {
+      'properties': {
+        'Button': {'kind': 'Button', 'label': List.filled(161, 'a').join()},
+      },
+    },
+    'control character in component label': {
+      'properties': {
+        'Button': {'kind': 'Button', 'label': 'Continue\u0000'},
+      },
+    },
+    'non-string component property key': {
+      'properties': {
+        'Button': {'kind': 'Button', 'label': 'Continue', 1: 'invalid'},
       },
     },
     'unexpected property reference': {

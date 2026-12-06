@@ -125,6 +125,39 @@ void main() {
     expect(paths, ['generate', 'regenerate', 'retrieve', 'import-preview']);
   });
 
+  test('Invalid Stitch references are rejected before provider requests', () async {
+    final client = api((request) async {
+      fail('Invalid design reference must not reach the provider');
+    });
+    final repo = StudioAiRepository(client, project);
+    for (final invalid in ['', ' ', List.filled(2049, 'x').join()]) {
+      await expectLater(repo.retrieve(invalid), throwsArgumentError);
+      await expectLater(repo.preview(invalid), throwsArgumentError);
+      await expectLater(
+        repo.generate('Design', 'MOBILE', designRef: invalid),
+        throwsArgumentError,
+      );
+    }
+  });
+
+  test('Rejects duplicate references and invalid provider design names', () async {
+    for (final invalid in [
+      [design, design],
+      [
+        {'designRef': 'opaque-reference', 'name': List.filled(121, 'x').join()},
+      ],
+      [
+        {'designRef': 'opaque-reference', 'name': 'Invalid\u0000name'},
+      ],
+    ]) {
+      final client = api((request) async => response(invalid));
+      await expectLater(
+        StudioAiRepository(client, project).generate('Design', 'MOBILE'),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('Stitch tool failure warns against blind generation retry', () {
     final message = studioAiError(
       const ApiException(502, 'STITCH_TOOL_FAILED (HTTP 502)'),

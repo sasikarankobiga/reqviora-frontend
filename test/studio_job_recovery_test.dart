@@ -38,6 +38,31 @@ void main() {
     },
   );
 
+  test('Invalid scopes cannot claim submission or browser coordination', () async {
+    const empty = '00000000-0000-0000-0000-000000000000';
+    for (final recovery in [
+      StudioJobRecovery(null, _project, 1),
+      StudioJobRecovery(empty, _project, 1),
+      StudioJobRecovery(_user, empty, 1),
+    ]) {
+      expect(recovery.beginSubmission(), isFalse);
+      expect(await recovery.withBrowserLock(() async {
+        fail('Invalid scope must not submit');
+      }), isNull);
+      recovery.remember(_job);
+      expect(recovery.read(), isNull);
+    }
+  });
+
+  test('Submission coordination includes the account identity', () {
+    final first = StudioJobRecovery(_user, _project, 1);
+    final second = StudioJobRecovery(_other, _project, 1);
+    addTearDown(first.endSubmission);
+    addTearDown(second.endSubmission);
+    expect(first.beginSubmission(), isTrue);
+    expect(second.beginSubmission(), isTrue);
+  });
+
   test('Recovery removes expired and malformed receipts', () {
     final recovery = StudioJobRecovery(_user, _project, 1);
     storage.write(_legacyKey, _other);

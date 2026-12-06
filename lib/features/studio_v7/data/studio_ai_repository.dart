@@ -9,6 +9,11 @@ import '../../privacy/data/external_ai_policy_repository.dart';
 
 part 'studio_ai_response_helpers.dart';
 
+bool _validDesignReference(String value) =>
+    value.trim().isNotEmpty &&
+    value.length <= 2048 &&
+    !RegExp(r'[\x00-\x1f\x7f]').hasMatch(value);
+
 class StudioDesignRef {
   const StudioDesignRef(this.ref, this.name);
   final String ref;
@@ -17,10 +22,11 @@ class StudioDesignRef {
   factory StudioDesignRef.fromJson(dynamic value) {
     if (value is! Map ||
         value['designRef'] is! String ||
-        (value['designRef'] as String).trim().isEmpty ||
-        (value['designRef'] as String).length > 2048 ||
+        !_validDesignReference(value['designRef'] as String) ||
         value['name'] is! String ||
-        (value['name'] as String).trim().isEmpty) {
+        (value['name'] as String).trim().isEmpty ||
+        (value['name'] as String).length > 120 ||
+        RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(value['name'] as String)) {
       throw const FormatException('Invalid Stitch design reference.');
     }
     return StudioDesignRef(
@@ -192,7 +198,8 @@ class StudioAiRepository {
     ensureSession();
     if (prompt.trim().isEmpty ||
         prompt.length > 8000 ||
-        !['MOBILE', 'DESKTOP', 'TABLET', 'AGNOSTIC'].contains(device)) {
+        !['MOBILE', 'DESKTOP', 'TABLET', 'AGNOSTIC'].contains(device) ||
+        (designRef != null && !_validDesignReference(designRef))) {
       throw ArgumentError('Invalid Stitch prompt or device.');
     }
     final raw = await api.postProvider(
@@ -208,11 +215,18 @@ class StudioAiRepository {
     if (raw is! List || raw.isEmpty || raw.length > 20) {
       throw const FormatException('Invalid Stitch generation response.');
     }
-    return raw.map(StudioDesignRef.fromJson).toList();
+    final designs = raw.map(StudioDesignRef.fromJson).toList();
+    if (designs.map((design) => design.ref).toSet().length != designs.length) {
+      throw const FormatException('Duplicate Stitch design reference.');
+    }
+    return designs;
   }
 
   Future<StudioDesignRef> retrieve(String designRef) async {
     ensureSession();
+    if (!_validDesignReference(designRef)) {
+      throw ArgumentError('Invalid Stitch design reference.');
+    }
     final raw = await api.postProvider('$_designs/retrieve', {
       'designRef': designRef,
     });
@@ -226,6 +240,9 @@ class StudioAiRepository {
 
   Future<StudioScreen> preview(String designRef) async {
     ensureSession();
+    if (!_validDesignReference(designRef)) {
+      throw ArgumentError('Invalid Stitch design reference.');
+    }
 
     final raw = await api.postProvider('$_designs/import-preview', {
       'designRef': designRef,

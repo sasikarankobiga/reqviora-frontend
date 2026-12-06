@@ -71,8 +71,8 @@ extension _IntakePart2 on _StudioIntakePageState {
                       ? externalAiConsentMessage
                       : uiText(
                         context,
-                        'Transcription failed: $e',
-                        'குரலை உரையாக மாற்ற முடியவில்லை: $e',
+                        'Transcription failed. Check the audio and try again.',
+                        'குரலை உரையாக மாற்ற முடியவில்லை. ஒலிக்கோப்பை சரிபார்த்து மீண்டும் முயலவும்.',
                       ),
         );
       }
