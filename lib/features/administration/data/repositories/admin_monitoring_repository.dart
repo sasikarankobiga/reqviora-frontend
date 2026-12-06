@@ -102,8 +102,20 @@ class AdminMonitoringRepository {
     if (generation != authSession.generation || !authSession.authenticated) {
       throw const ApiException(401, 'The administration session changed.');
     }
+    final jobs = AdminAiJobPage.fromJson(values[0]);
+    final seen = <String>{};
+    if (jobs.page != page ||
+        jobs.pageSize != pageSize ||
+        jobs.items.any(
+          (job) =>
+              !seen.add(job.id.toLowerCase()) ||
+              (status != null && job.status != status) ||
+              (normalizedType != null && job.type != normalizedType),
+        )) {
+      throw const ApiException(502, 'Unexpected AI queue response.');
+    }
     return AiQueueSnapshot(
-      jobs: AdminAiJobPage.fromJson(values[0]),
+      jobs: jobs,
       statistics: AiQueueStatistics.fromJson(values[1]),
       health: AiQueueHealth.fromJson(values[2]),
     );
@@ -117,7 +129,11 @@ class AdminMonitoringRepository {
     if (generation != authSession.generation || !authSession.authenticated) {
       throw const ApiException(401, 'The administration session changed.');
     }
-    return AdminAiJob.fromJson(value);
+    final job = AdminAiJob.fromJson(value);
+    if (job.id.toLowerCase() != id.toLowerCase()) {
+      throw const ApiException(502, 'Unexpected AI job identity.');
+    }
+    return job;
   }
 }
 
