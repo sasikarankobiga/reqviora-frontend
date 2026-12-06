@@ -13,6 +13,11 @@ class SimulatedPayment {
         !isProjectMemberGuid(id) ||
         !isProjectMemberGuid(projectId) ||
         !RegExp(r'^[0-9a-f]{32}$').hasMatch(reference) ||
+        !const {
+          PaymentStatus.succeeded,
+          PaymentStatus.failed,
+          PaymentStatus.cancelled,
+        }.contains(status) ||
         !amount.isFinite ||
         amount <= 0) {
       throw const FormatException('Invalid simulated payment');

@@ -10,6 +10,52 @@ import 'package:reqviora_frontend/features/billing/domain/billing_models.dart';
 void main() {
   const project = '00000000-0000-4000-8000-000000000010';
   const attempt = '00000000-0000-4000-8000-000000000020';
+  test('Invalid simulation inputs never reach the API', () async {
+    final api = ApiClient(MockClient((request) async {
+      fail('Invalid simulation must not reach the API');
+    }));
+    addTearDown(api.dispose);
+    final repo = BillingRepository(api);
+    await expectLater(
+      repo.simulate(project, 'invalid', 'approved'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repo.simulate(project, attempt, 'unknown'),
+      throwsArgumentError,
+    );
+  });
+
+  test('Rejects unexpected simulation status and project', () async {
+    for (final fields in [
+      {'status': 'failed'},
+      {'status': 'pending'},
+      {'projectId': attempt},
+      {'simulated': false},
+    ]) {
+      final api = ApiClient(
+        MockClient((request) async => http.Response(
+          jsonEncode({
+            'paymentId': attempt,
+            'projectId': project,
+            'orderReference': attempt.replaceAll('-', ''),
+            'amount': 12.99,
+            'currency': 'USD',
+            'status': 'succeeded',
+            'simulated': true,
+            ...fields,
+          }),
+          200,
+        )),
+      );
+      addTearDown(api.dispose);
+      await expectLater(
+        BillingRepository(api).simulate(project, attempt, 'approved'),
+        throwsFormatException,
+      );
+    }
+  });
+
   test(
     'Checkout sends only the fixture choice and requires a simulated receipt',
     () async {

@@ -34,6 +34,10 @@ class BillingRepository {
     String attemptId,
     String testCard,
   ) async {
+    if (!isProjectMemberGuid(attemptId) ||
+        !const {'approved', 'declined', 'cancelled'}.contains(testCard)) {
+      throw ArgumentError('Invalid simulation attempt or test card');
+    }
     final result = SimulatedPayment.fromJson(
       _object(
         await api.post('${_project(projectId)}/simulated-checkout', {
@@ -42,8 +46,14 @@ class BillingRepository {
         }),
       ),
     );
-    if (result.projectId != projectId.toLowerCase()) {
-      throw const FormatException('Unexpected simulated payment project');
+    final expectedStatus = switch (testCard) {
+      'approved' => PaymentStatus.succeeded,
+      'declined' => PaymentStatus.failed,
+      _ => PaymentStatus.cancelled,
+    };
+    if (result.projectId != projectId.toLowerCase() ||
+        result.status != expectedStatus) {
+      throw const FormatException('Unexpected simulated payment result');
     }
     return result;
   }
