@@ -57,9 +57,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: 7b00081d4228e61a76d7210fa37fb8a5e87cda73
+          ref: dbf3567d40dd6588f1620a04872861ed92d3f8c1
           path: .backend
           persist-credentials: false
+      - name: Verify checked-out backend identity
+        working-directory: .backend
+        run: |
+          expected=dbf3567d40dd6588f1620a04872861ed92d3f8c1
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$expected"
+          echo "Backend acceptance commit: $actual"
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: .backend/global.json
