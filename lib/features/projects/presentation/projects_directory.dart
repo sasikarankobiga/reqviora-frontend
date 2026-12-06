@@ -63,7 +63,13 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          SmallLabel('${widget.items.length} Projects'),
+                          SmallLabel(
+                            uiText(
+                              context,
+                              '${widget.items.length} Projects',
+                              '${widget.items.length} திட்டங்கள்',
+                            ),
+                          ),
                         ],
                       ),
                       Wrap(
@@ -74,8 +80,18 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                             ChoiceChip(
                               label: Text(
                                 filter == 'All'
-                                    ? 'All (${widget.items.length})'
-                                    : filter,
+                                    ? uiText(
+                                      context,
+                                      'All (${widget.items.length})',
+                                      'அனைத்தும் (${widget.items.length})',
+                                    )
+                                    : uiText(
+                                      context,
+                                      filter,
+                                      filter == 'Drafts'
+                                          ? 'வரைவுகள்'
+                                          : 'முடிந்தவை',
+                                    ),
                               ),
                               selected: statusFilter == filter,
                               onSelected:
@@ -83,14 +99,24 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                             ),
                           const SizedBox(width: 7),
                           IconButton(
-                            tooltip: 'Grid view',
+                            tooltip: uiText(
+                              context,
+                              'Grid view',
+                              'கட்டக் காட்சி',
+                            ),
+                            isSelected: gridView,
                             icon: const Icon(Icons.grid_view_rounded),
                             color:
                                 gridView ? AppColors.purple : AppColors.muted,
                             onPressed: () => setState(() => gridView = true),
                           ),
                           IconButton(
-                            tooltip: 'List view',
+                            tooltip: uiText(
+                              context,
+                              'List view',
+                              'பட்டியல் காட்சி',
+                            ),
+                            isSelected: !gridView,
                             icon: const Icon(Icons.view_list_rounded),
                             color:
                                 !gridView ? AppColors.purple : AppColors.muted,
@@ -112,7 +138,16 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                     key: const ValueKey('project-search'),
                     onChanged: (value) => setState(() => query = value),
                     decoration: InputDecoration(
-                      hintText: uiText(context, 'Search your projects', 'உங்கள் திட்டங்களைத் தேடுங்கள்'),
+                      labelText: uiText(
+                        context,
+                        'Search projects',
+                        'திட்டங்களைத் தேடுக',
+                      ),
+                      hintText: uiText(
+                        context,
+                        'Search your projects',
+                        'உங்கள் திட்டங்களைத் தேடுங்கள்',
+                      ),
                       prefixIcon: const Icon(Icons.search_rounded),
                     ),
                   ),
@@ -124,14 +159,23 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
                       key: const ValueKey('project-category-filter'),
                       initialValue: category,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.filter_list_rounded),
+                      decoration: InputDecoration(
+                        labelText: uiText(context, 'Category', 'வகை'),
+                        prefixIcon: const Icon(Icons.filter_list_rounded),
                       ),
-                      hint: const Text('All categories'),
+                      hint: Text(
+                        uiText(context, 'All categories', 'அனைத்து வகைகளும்'),
+                      ),
                       items: [
-                        const DropdownMenuItem<String?>(
+                        DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('All categories'),
+                          child: Text(
+                            uiText(
+                              context,
+                              'All categories',
+                              'அனைத்து வகைகளும்',
+                            ),
+                          ),
                         ),
                         for (final c in categories)
                           DropdownMenuItem<String?>(
@@ -150,10 +194,16 @@ class _ProjectDirectoryState extends State<_ProjectDirectory> {
             ),
             const SizedBox(height: 18),
             if (visible.isEmpty)
-              const SurfaceCard(
+              SurfaceCard(
                 child: Padding(
-                  padding: EdgeInsets.all(25),
-                  child: Text('No projects match your search or filters.'),
+                  padding: const EdgeInsets.all(25),
+                  child: Text(
+                    uiText(
+                      context,
+                      'No projects match your search or filters.',
+                      'உங்கள் தேடல் அல்லது வடிகட்டிகளுக்குப் பொருந்தும் திட்டங்கள் இல்லை.',
+                    ),
+                  ),
                 ),
               )
             else
