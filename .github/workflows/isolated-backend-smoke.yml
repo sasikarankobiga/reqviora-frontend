@@ -41,6 +41,7 @@ jobs:
       AccountLinks__BaseUrl: http://127.0.0.1:3011
       Cors__AllowedOrigins__0: http://127.0.0.1:3011
       Security__AdminEmails__0: admin-smoke@example.test
+      Security__AdminEmails__1: admin-recovery-smoke@example.test
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Information
       Smtp__Host: 127.0.0.1
       Smtp__Port: 1025

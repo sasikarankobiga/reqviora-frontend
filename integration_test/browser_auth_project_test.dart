@@ -243,6 +243,15 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey('admin-load')));
     await _waitFor(tester, find.text('You are not authorized to access administration.'));
     expect(find.byKey(const ValueKey('admin-open-mfa-recovery')), findsNothing);
+    await expectLater(
+      transport.post('/api/security/admin-mfa/recovery/request', {
+        'adminEmail': 'admin-smoke@example.test',
+      }),
+      throwsA(isA<ApiException>().having(
+        (error) => error.statusCode, 'HTTP status', 403,
+      )),
+    );
+    expect(authSession.authenticated, isTrue);
     }
     await AuthRepository(browser).logout();
     await _waitFor(tester, email);
