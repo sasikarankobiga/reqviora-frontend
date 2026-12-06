@@ -197,6 +197,60 @@ void main() {
     },
   );
 
+  test('refund review rejects mismatched identity or decision', () async {
+    final responses = [
+      refund(status: 'reviewed')..['paymentId'] = projectId,
+      refund(status: 'rejected'),
+      refund(status: 'reviewed'),
+    ];
+    final api = ApiClient(
+      MockClient((_) async {
+        return http.Response(jsonEncode(responses.removeAt(0)), 200);
+      }),
+    );
+    addTearDown(api.dispose);
+    final repository = AdminBillingRepository(api);
+    Future<void> review() async {
+      await repository.reviewRefund(
+        paymentId: paymentId,
+        code: '123456',
+        decision: 'reviewed',
+      );
+    }
+
+    await expectLater(review(), throwsFormatException);
+    await expectLater(review(), throwsFormatException);
+    await review();
+  });
+
+  test('refund review deduplicates case variants of an identifier', () async {
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    final response = Completer<http.Response>();
+    final api = ApiClient(MockClient((_) => response.future));
+    addTearDown(api.dispose);
+    final repository = AdminBillingRepository(api);
+    final first = repository.reviewRefund(
+      paymentId: id,
+      code: '123456',
+      decision: 'reviewed',
+    );
+    await expectLater(
+      repository.reviewRefund(
+        paymentId: id.toUpperCase(),
+        code: '123456',
+        decision: 'reviewed',
+      ),
+      throwsStateError,
+    );
+    response.complete(
+      http.Response(
+        jsonEncode(refund(status: 'reviewed')..['paymentId'] = id),
+        200,
+      ),
+    );
+    await first;
+  });
+
   test('invalid MFA and filters never reach backend', () async {
     var calls = 0;
     final api = ApiClient(
