@@ -36,6 +36,36 @@ void main() {
     },
   );
 
+  test('Matching legacy sources retain IDs and are not duplicated', () {
+    final studio = StudioDraft()..typedBrief = 'Track orders';
+    studio.sourceTexts['orders.pdf'] = 'Export totals';
+    final draft = <String, dynamic>{
+      'sources': [
+        {
+          'id': 'legacy-brief',
+          'type': 'text',
+          'label': 'Studio project brief',
+          'text': 'Track orders',
+        },
+        {
+          'id': 'legacy-document',
+          'type': 'text',
+          'label': 'orders.pdf',
+          'text': 'Export totals',
+        },
+      ],
+    };
+    appendStudioReviewSources(draft, studio);
+    appendStudioReviewSources(draft, studio);
+    final rows = (draft['sources'] as List).cast<Map>();
+    expect(rows.map((row) => row['id']), ['legacy-brief', 'legacy-document']);
+    expect(rows.map((row) => row['studioSourceKey']), [
+      'brief',
+      'document:orders.pdf',
+    ]);
+    expect(rows.every((row) => row['superseded'] == false), isTrue);
+  });
+
   test('Document IDs survive draft restoration', () {
     final studio = StudioDraft();
     studio.sourceNames.add('orders.pdf');
