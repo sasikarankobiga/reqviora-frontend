@@ -10,13 +10,35 @@ class VoiceFixture(BaseHTTPRequestHandler):
     def do_GET(self):
         self.respond(200 if self.path == "/health" else 404, {})
 
+    def read_payload(self):
+        limit = 100_000
+        if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+            payload = bytearray()
+            while True:
+                size = int(self.rfile.readline(128).split(b";", 1)[0].strip(), 16)
+                if size == 0:
+                    if self.rfile.readline(128) != b"\r\n":
+                        raise ValueError("Unexpected chunk trailer")
+                    return bytes(payload)
+                if size < 0 or len(payload) + size >= limit:
+                    raise ValueError("Fixture payload too large")
+                chunk = self.rfile.read(size)
+                if len(chunk) != size or self.rfile.read(2) != b"\r\n":
+                    raise ValueError("Invalid chunk")
+                payload.extend(chunk)
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length < limit:
+            raise ValueError("Invalid fixture payload length")
+        return self.rfile.read(length)
+
     def do_POST(self):
+        try:
+            payload = self.read_payload()
+        except (ValueError, OSError):
+            self.respond(400, {})
+            return
         if self.path == "/v1/chat/completions":
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length < 100_000:
-                self.respond(400, {})
-                return
-            prompt = self.rfile.read(length)
+            prompt = payload
             if b"Members need to sign in" not in prompt:
                 self.respond(400, {})
                 return
@@ -43,11 +65,7 @@ class VoiceFixture(BaseHTTPRequestHandler):
         if self.path != "/v1/audio/transcriptions":
             self.respond(404, {})
             return
-        length = int(self.headers.get("Content-Length", "0"))
-        if not 0 < length < 100_000:
-            self.respond(400, {})
-            return
-        audio = self.rfile.read(length)
+        audio = payload
         if b"RIFF" not in audio or b"WAVE" not in audio:
             self.respond(400, {})
             return

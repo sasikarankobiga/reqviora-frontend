@@ -95,6 +95,10 @@ Future<void> exerciseVoiceReview(
     tester,
     find.text('Transcription failed. Check the audio and try again.'),
   );
+  // The shared backend rate limiter has a one-minute fixed window.
+  // Prior source-review requests can exhaust it in this combined scenario.
+  // Keep the real limit enabled and allow the window to reset before retry.
+  await Future<void>.delayed(const Duration(seconds: 61));
   await submit();
   await wait(tester, find.textContaining('Server transcript received.'));
   expect(transcribe, findsNothing);
