@@ -7,13 +7,14 @@ extension _PreviewExtraComponents on PreviewPhone {
     Color primary,
     Color fg,
     Color bg,
-    double radius,
-  ) => switch (type) {
+    double radius, {
+    String? label,
+  }) => switch (type) {
     'chip' => Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: studioTag('Selected category', tint: primary),
+        child: studioTag(label ?? 'Selected category', tint: primary),
       ),
     ),
     'table' => Container(
@@ -26,7 +27,7 @@ extension _PreviewExtraComponents on PreviewPhone {
       child: Column(
         children: [
           for (final v in [
-            'Name          Status',
+            label ?? 'Name          Status',
             'Record 01     Active',
             'Record 02     Pending',
           ])
@@ -46,7 +47,7 @@ extension _PreviewExtraComponents on PreviewPhone {
         border: Border.all(color: primary.withValues(alpha: .25)),
       ),
       child: Text(
-        'Dialog preview · Confirm action',
+        label ?? 'Dialog preview · Confirm action',
         style: TextStyle(color: fg, fontSize: 10),
       ),
     ),
@@ -58,30 +59,44 @@ extension _PreviewExtraComponents on PreviewPhone {
         borderRadius: BorderRadius.circular(radius),
       ),
       child: Text(
-        '✓  Changes saved',
+        label ?? '✓  Changes saved',
         style: TextStyle(color: fg, fontSize: 10),
       ),
     ),
     'chart' => Container(
       margin: const EdgeInsets.only(bottom: 9),
-      height: 58,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final h in <double>[18.0, 32.0, 22.0, 42.0, 30.0])
-            Container(
-              width: 13,
-              height: h,
-              decoration: BoxDecoration(
-                color: primary.withValues(alpha: h / 50),
-                borderRadius: BorderRadius.circular(3),
-              ),
+          if (label != null)
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: fg, fontSize: 10),
             ),
+          SizedBox(
+            height: 58,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final h in <double>[18.0, 32.0, 22.0, 42.0, 30.0])
+                  Container(
+                    width: 13,
+                    height: h,
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: h / 50),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     ),
@@ -93,7 +108,7 @@ extension _PreviewExtraComponents on PreviewPhone {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              name,
+              label ?? name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: fg, fontSize: 10),

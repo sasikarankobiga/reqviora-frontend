@@ -42,7 +42,8 @@ class _AiExtractionPanelState extends ConsumerState<AiExtractionPanel> {
 
   List<Map<String, dynamic>> get sources =>
       widget.workspace.items('sources').where((source) {
-        return (source['id'] ?? '').toString().isNotEmpty &&
+        return source['superseded'] != true &&
+            (source['id'] ?? '').toString().isNotEmpty &&
             (source['text'] ?? '').toString().trim().isNotEmpty;
       }).toList();
 

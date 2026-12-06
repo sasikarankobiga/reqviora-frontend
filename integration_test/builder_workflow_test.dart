@@ -13,6 +13,7 @@ const _multiScreen = bool.fromEnvironment('REQVIORA_MULTI_SCREEN_SMOKE');
 const _screenCount = _multiScreen ? 2 : 1;
 const _feature = _multiScreen ? 'Continue booking button' : 'Reserve study room';
 const _feedback = 'Reservation preview only';
+const _editedComponentLabel = 'Reserve an available study room';
 
 Future<void> _wait(WidgetTester tester, Finder finder) async {
   for (var attempt = 0; attempt < 150; attempt++) {
@@ -160,6 +161,18 @@ Future<void> exerciseBuilderJourney(
   expect(c.draft.framePositions[screenId], previous);
   await _tap(tester, control('Redo'));
   expect(c.draft.framePositions[screenId], moved);
+  final layer = find.byKey(ValueKey('layer-$screenId-$_feature'));
+  await _tap(tester, find.descendant(of: layer, matching: find.text(_feature)));
+  final properties = find.byType(Dialog);
+  final label = find.byKey(ValueKey('label-$screenId-$_feature'));
+  await _wait(tester, label);
+  await tester.ensureVisible(label);
+  await tester.enterText(label, _editedComponentLabel);
+  await _tap(tester, find.descendant(of: properties,
+      matching: find.widgetWithIcon(IconButton, Icons.close)));
+  await _tap(tester, find.byKey(const ValueKey('studio-step-preview')));
+  await _wait(tester, find.text(_editedComponentLabel));
+  await _tap(tester, find.byTooltip('Close preview'));
   await _tap(tester, find.text('Review designs'));
   await _step(tester, id, 8);
   await _wait(tester, find.text('Review Summary'));
@@ -195,6 +208,7 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(draft.framePositions[draft.screens.first.id],
       studioFor(id).draft.framePositions[draft.screens.first.id]);
   expect(draft.framePositions[draft.screens.first.id], isNotNull);
+  expect(draft.screens.first.properties[_feature]?['label'], _editedComponentLabel);
   expect(draft.rules.singleWhere((r) => r.action == 'Popup').message, _feedback);
   if (_multiScreen) {
     expect(draft.screens.last.features, contains('Booking details card'));

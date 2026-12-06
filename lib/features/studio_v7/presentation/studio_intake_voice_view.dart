@@ -75,6 +75,14 @@ extension _IntakePart5 on _StudioIntakePageState {
                   : uiText(context, 'Pause', 'இடைநிறுத்து'),
             ),
           ),
+        if (recording)
+          OutlinedButton.icon(
+            onPressed: voiceBusy ? null : cancelRecording,
+            icon: const Icon(Icons.close),
+            label: Text(
+              uiText(context, 'Cancel recording', 'ஒலிப்பதிவை ரத்து செய்'),
+            ),
+          ),
         if (audio != null)
           OutlinedButton.icon(
             onPressed:

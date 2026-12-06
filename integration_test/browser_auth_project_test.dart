@@ -242,8 +242,9 @@ void main() {
       await _waitFor(tester, find.text('Review Summary'));
       await verifyBuilderReadback(transport, id);
     } else {
-    await exerciseDocumentSources(transport, id);
+    final documentProject = await exerciseDocumentSources(transport, id);
     await exerciseTypedSourceReview(tester, transport, id, _waitFor, _tap);
+    await exerciseReviewedDocument(tester, transport, documentProject, _waitFor, _tap);
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, find.text('External AI Policy'));
     final policies = PolicyCenterRepository(transport);

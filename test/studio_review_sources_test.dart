@@ -44,4 +44,35 @@ void main() {
     expect(restored.documentIds, studio.documentIds);
     expect(StudioDraft.fromJson({}).documentIds, isEmpty);
   });
+
+  test(
+    'Editing and removing Studio sources preserves evidence but retires old input',
+    () {
+      final studio = StudioDraft();
+      studio.sourceTexts['orders.pdf'] = 'Old text';
+      final draft = <String, dynamic>{};
+      appendStudioReviewSources(draft, studio);
+      final original = Map.of((draft['sources'] as List).single as Map);
+
+      studio.sourceTexts['orders.pdf'] = 'Reviewed text';
+      appendStudioReviewSources(draft, studio);
+      final rows = (draft['sources'] as List).cast<Map>();
+      expect(rows.first, containsPair('id', original['id']));
+      expect(rows.first, containsPair('text', 'Old text'));
+      expect(rows.first['superseded'], isTrue);
+      expect(
+        rows.where((row) => row['superseded'] != true).single['text'],
+        'Reviewed text',
+      );
+
+      studio.sourceTexts.clear();
+      appendStudioReviewSources(draft, studio);
+      expect(
+        (draft['sources'] as List).cast<Map>().every(
+          (row) => row['superseded'] == true,
+        ),
+        isTrue,
+      );
+    },
+  );
 }

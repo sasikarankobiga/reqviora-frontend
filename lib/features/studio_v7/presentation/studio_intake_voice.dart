@@ -3,7 +3,12 @@ part of 'studio_intake.dart';
 extension _IntakePart2 on _StudioIntakePageState {
   Future<void> transcribe(StudioController c) async {
     final recording = audio;
-    if (recording == null || busy || c.draft.approved) return;
+    if (recording == null ||
+        busy ||
+        c.draft.approved ||
+        hasCurrentTranscription) {
+      return;
+    }
     final originalDraft = c.draft;
     final originalTranscript = originalDraft.voiceTranscript;
     final generation = authSession.generation;
@@ -54,14 +59,15 @@ extension _IntakePart2 on _StudioIntakePageState {
       }
       c.change(() => c.draft.voiceTranscript = text);
       voice.text = text;
-      _refreshIntake(
-        () =>
-            notice = uiText(
-              context,
-              'Server transcript received. Review and edit it before sharing it with AI.',
-              'குரல் உரை பெறப்பட்டது. AI உடன் பகிர்வதற்கு முன் சரிபார்த்துத் திருத்தவும்.',
-            ),
-      );
+      _refreshIntake(() {
+        transcribedAudio = recording;
+        transcribedLanguage = originalLanguage;
+        notice = uiText(
+          context,
+          'Server transcript received. Review and edit it before sharing it with AI.',
+          'குரல் உரை பெறப்பட்டது. AI உடன் பகிர்வதற்கு முன் சரிபார்த்துத் திருத்தவும்.',
+        );
+      });
     } catch (e) {
       if (currentOperation()) {
         _refreshIntake(
@@ -79,6 +85,20 @@ extension _IntakePart2 on _StudioIntakePageState {
     } finally {
       if (mounted) _refreshIntake(() => busy = false);
     }
+  }
+
+  void cancelRecording() {
+    if (!recording || voiceBusy) return;
+    recorder.cancel();
+    _refreshIntake(() {
+      recording = false;
+      paused = false;
+      notice = uiText(
+        context,
+        'Recording cancelled.',
+        'ஒலிப்பதிவு ரத்து செய்யப்பட்டது.',
+      );
+    });
   }
 
   Future<void> _playSelectedAudio(StudioController c) async {

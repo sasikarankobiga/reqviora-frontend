@@ -381,7 +381,12 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                trailing: const SmallLabel('Text'),
+                                trailing: SmallLabel(
+                                  localizedLabel(
+                                    context,
+                                    s['superseded'] == true ? 'Superseded' : 'Text',
+                                  ),
+                                ),
                               ),
                           ],
                         ),

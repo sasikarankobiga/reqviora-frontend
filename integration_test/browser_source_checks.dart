@@ -97,7 +97,7 @@ Future<void> exerciseTypedSourceReview(
   );
 }
 
-Future<void> exerciseDocumentSources(ApiClient api, String projectId) async {
+Future<String> exerciseDocumentSources(ApiClient api, String projectId) async {
   final repository = StudioInputRepository(api);
   final other =
       await api.post('/api/projects', {
@@ -139,4 +139,53 @@ Future<void> exerciseDocumentSources(ApiClient api, String projectId) async {
     ),
     throwsArgumentError,
   );
+  return otherProject;
+}
+
+Future<void> exerciseReviewedDocument(
+  WidgetTester tester,
+  ApiClient api,
+  String projectId,
+  AdminFixtureInteract wait,
+  AdminFixtureInteract tap,
+) async {
+  final route = '/projects/$projectId/studio/input';
+  final path = '/api/projects/$projectId/drafts/current';
+  final input = StudioInputRepository(api);
+  final file = isolatedDocuments().first;
+  final receipt = await input.uploadDocumentReceipt(projectId, file);
+  final extracted = await input.parseDocument(projectId, receipt.id);
+  await api.put(path, {
+    'draft': {
+      'studioV7': {
+        'sourceNames': [file.name],
+        'sourceTexts': {file.name: extracted},
+        'documentIds': {file.name: receipt.id},
+      },
+    },
+  });
+
+  appRouter.go(route);
+  await tap(tester, find.widgetWithText(ChoiceChip, 'Documents'));
+  await wait(tester, find.text(file.name));
+  final edit = find.text('View / edit text');
+  final editor = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(TextFormField),
+  );
+  final save = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.text('Save'),
+  );
+  await tap(tester, edit);
+  expect(tester.widget<TextFormField>(editor).initialValue, extracted);
+  const reviewed = 'Learners must reserve an available room.';
+  await tester.enterText(editor, reviewed);
+  await tap(tester, save);
+  await tap(tester, find.text('Save and open AI source review'));
+  await wait(tester, find.text(reviewed));
+  final readback = await api.get(path) as Map;
+  final stored = (readback['draft'] as Map)['studioV7'] as Map;
+  expect((stored['sourceTexts'] as Map)[file.name], reviewed);
+  expect((stored['documentIds'] as Map)[file.name], receipt.id);
 }

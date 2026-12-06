@@ -13,17 +13,35 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
       'The draft contains an invalid sources section.',
     );
   }
-  final sources = [...?raw as List?];
-  final input = <(String, String)>[
-    ('Studio project brief', studio.typedBrief ?? studio.idea),
-    ('Studio voice transcript', studio.voiceTranscript),
-    for (final entry in studio.sourceTexts.entries) (entry.key, entry.value),
+  final inputs = <String, (String, String)>{
+    'brief': (
+      'Studio project brief',
+      (studio.typedBrief ?? studio.idea).trim(),
+    ),
+    'voice': ('Studio voice transcript', studio.voiceTranscript.trim()),
+    for (final entry in studio.sourceTexts.entries)
+      'document:${entry.key}': (entry.key, entry.value.trim()),
+  };
+  final sources = [
+    for (final row in raw as List? ?? const [])
+      if (row is Map && row['studioSourceKey'] is String)
+        {
+          ...row,
+          'superseded':
+              row['superseded'] == true ||
+              inputs[row['studioSourceKey']]?.$2 != row['text'],
+        }
+      else
+        row,
   ];
-  for (final (label, value) in input) {
-    final text = value.trim();
+  for (final MapEntry(key: key, value: (label, text)) in inputs.entries) {
     if (text.isEmpty ||
         sources.any(
-          (row) => row is Map && row['text'] == text && row['label'] == label,
+          (row) =>
+              row is Map &&
+              row['studioSourceKey'] == key &&
+              row['text'] == text &&
+              row['superseded'] != true,
         )) {
       continue;
     }
@@ -32,6 +50,8 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
       'type': 'text',
       'label': label,
       'text': text,
+      'studioSourceKey': key,
+      'superseded': false,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
     });
   }

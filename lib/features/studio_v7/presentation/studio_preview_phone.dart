@@ -72,6 +72,8 @@ class PreviewPhone extends StatelessWidget {
                 lowercase.contains('input') ||
                 lowercase.contains('password')
             ? 'input'
+            : lowercase.contains('table')
+            ? 'table'
             : lowercase.contains('tab') || lowercase.contains('navigation')
             ? 'tabs'
             : lowercase.contains('chart')
@@ -84,8 +86,6 @@ class PreviewPhone extends StatelessWidget {
             ? 'checkbox'
             : lowercase.contains('dropdown')
             ? 'dropdown'
-            : lowercase.contains('table')
-            ? 'table'
             : lowercase.contains('chip')
             ? 'chip'
             : lowercase.contains('modal')
@@ -168,7 +168,15 @@ class PreviewPhone extends StatelessWidget {
         radius,
         compactPadding,
       ),
-      _ => _renderExtra(type, name, primary, fg, bg, radius),
+      _ => _renderExtra(
+        type,
+        name,
+        primary,
+        fg,
+        bg,
+        radius,
+        label: properties['label'] is String ? displayText : null,
+      ),
     };
 
     final width = _previewNumber(properties['width'], 100, 40, 100);
