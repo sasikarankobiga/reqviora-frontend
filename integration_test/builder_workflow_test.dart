@@ -139,7 +139,16 @@ Future<void> exerciseBuilderJourney(
   await tester.ensureVisible(frame);
   await tester.pumpAndSettle();
   final previous = c.draft.framePositions[screenId];
-  await tester.drag(frame, const Offset(64, 48));
+  final header = frame.hitTestable();
+  expect(header, findsOneWidget);
+  final drag = await tester.startGesture(tester.getCenter(header));
+  // The surrounding Builder scrolls vertically. Win the drag on the header
+  // before adding a vertical movement.
+  await drag.moveBy(const Offset(35, 0));
+  await tester.pump();
+  await drag.moveBy(const Offset(65, 30));
+  await tester.pump();
+  await drag.up();
   await tester.pumpAndSettle();
   final moved = c.draft.framePositions[screenId];
   expect(moved, isNotNull);
