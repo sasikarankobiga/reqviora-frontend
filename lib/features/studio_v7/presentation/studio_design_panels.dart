@@ -1,6 +1,24 @@
 part of 'studio_design.dart';
 
 extension _StudioDesignPanels on _StudioDesignWorkspaceState {
+  void _moveLayer(StudioScreen screen, int from, int to) {
+    final controller = widget.controller;
+    if (controller.draft.approved ||
+        controller.saving ||
+        !controller.draft.screens.contains(screen) ||
+        from < 0 || from >= screen.elements.length ||
+        to < 0 || to >= screen.elements.length ||
+        from == to) {
+      return;
+    }
+    final element = screen.elements[from];
+    if (screen.properties[element]?['locked'] == true) return;
+    edit(() {
+      screen.elements.removeAt(from);
+      screen.elements.insert(to, element);
+    });
+  }
+
   Widget _layers(StudioController c) {
     final screen = active;
     return studioCard(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -15,16 +33,8 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
         Text('${screen.elements.length} ELEMENTS · DRAG TO REORDER',style:const TextStyle(color:muted,fontSize:10,letterSpacing:.7,fontWeight:FontWeight.w700)),
         const SizedBox(height:7),
         ReorderableListView.builder(buildDefaultDragHandles:false,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:screen.elements.length,
-          onReorderItem:(oldIndex,newIndex) {
-            if (c.draft.approved || c.saving || !c.draft.screens.contains(screen)) return;
-            if (oldIndex < 0 || oldIndex >= screen.elements.length ||
-                newIndex < 0 || newIndex >= screen.elements.length) {
-              return;
-            }
-            final element=screen.elements[oldIndex];
-            if(screen.properties[element]?['locked']==true)return;
-            edit(() {final moved=screen.elements.removeAt(oldIndex);screen.elements.insert(newIndex,moved);});
-          },itemBuilder:(context,index){
+          onReorderItem:(oldIndex,newIndex) => _moveLayer(screen, oldIndex, newIndex),
+          itemBuilder:(context,index){
             final name=screen.elements[index];
             final props=screen.properties[name] ?? <String,dynamic>{};
             final locked=props['locked']==true;
@@ -59,6 +69,7 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
     }
     final properties=screen.properties[name] ?? <String,dynamic>{};
     final locked=properties['locked']==true || c.draft.approved || c.saving;
+    final layerIndex = screen.elements.indexOf(name);
     final rawAlign = properties['alignment']?.toString();
     final align = const ['left', 'center', 'right'].contains(rawAlign)
         ? rawAlign!
@@ -135,6 +146,20 @@ extension _StudioDesignPanels on _StudioDesignWorkspaceState {
       const SizedBox(height:12),OutlinedButton.icon(onPressed:locked?null:()=>renameElement(screen,name),icon:const Icon(Icons.edit_outlined,size:17),label:Text(uiText(context, 'Rename layer', 'அடுக்கின் பெயரை மாற்று'))),
       const SizedBox(height:7),OutlinedButton.icon(onPressed:locked?null:()=>editNavigation(screen,name),icon:const Icon(Icons.route_outlined,size:17),label:Text(uiText(context,'Tap action / route','தொடுதல் செயல் / வழி'))),
       const SizedBox(height:7),Wrap(spacing:7,runSpacing:7,children:[
+        OutlinedButton.icon(
+          onPressed: locked || layerIndex == 0
+              ? null
+              : () => _moveLayer(screen, layerIndex, layerIndex - 1),
+          icon: const Icon(Icons.arrow_upward, size: 16),
+          label: Text(uiText(context, 'Move layer up', 'அடுக்கை மேலே நகர்த்து')),
+        ),
+        OutlinedButton.icon(
+          onPressed: locked || layerIndex == screen.elements.length - 1
+              ? null
+              : () => _moveLayer(screen, layerIndex, layerIndex + 1),
+          icon: const Icon(Icons.arrow_downward, size: 16),
+          label: Text(uiText(context, 'Move layer down', 'அடுக்கைக் கீழே நகர்த்து')),
+        ),
         OutlinedButton.icon(onPressed:locked?null:()=>duplicateElement(screen,name),icon:const Icon(Icons.copy_outlined,size:16),label:Text(uiText(context, 'Duplicate', 'நகலெடு'))),
         OutlinedButton.icon(onPressed:locked?null:()=>removeElement(screen,name),icon:const Icon(Icons.delete_outline,size:16),label:Text(uiText(context, 'Delete', 'நீக்கு'))),
       ]),

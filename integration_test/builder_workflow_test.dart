@@ -8,6 +8,8 @@ import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_ui.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_visual_canvas.dart';
 
+import 'builder_canvas_checks.dart';
+
 const _brief = 'A booking application for students to reserve study rooms.';
 const _multiScreen = bool.fromEnvironment('REQVIORA_MULTI_SCREEN_SMOKE');
 const _screenCount = _multiScreen ? 2 : 1;
@@ -161,15 +163,13 @@ Future<void> exerciseBuilderJourney(
   expect(c.draft.framePositions[screenId], previous);
   await _tap(tester, control('Redo'));
   expect(c.draft.framePositions[screenId], moved);
-  final layer = find.byKey(ValueKey('layer-$screenId-$_feature'));
-  await _tap(tester, find.descendant(of: layer, matching: find.text(_feature)));
-  final properties = find.byType(Dialog);
-  final label = find.byKey(ValueKey('label-$screenId-$_feature'));
-  await _wait(tester, label);
-  await tester.ensureVisible(label);
-  await tester.enterText(label, _editedComponentLabel);
-  await _tap(tester, find.descendant(of: properties,
-      matching: find.widgetWithIcon(IconButton, Icons.close)));
+  await exerciseComponentEditing(
+    tester,
+    c.draft.screens.first,
+    _feature,
+    _editedComponentLabel,
+    _tap,
+  );
   await _tap(tester, find.byKey(const ValueKey('studio-step-preview')));
   await _wait(tester, find.text(_editedComponentLabel));
   await _tap(tester, find.byTooltip('Close preview'));
@@ -209,6 +209,11 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
       studioFor(id).draft.framePositions[draft.screens.first.id]);
   expect(draft.framePositions[draft.screens.first.id], isNotNull);
   expect(draft.screens.first.properties[_feature]?['label'], _editedComponentLabel);
+  final actual = draft.screens.first;
+  final edited = studioFor(id).draft.screens.first;
+  expect(actual.elements, edited.elements);
+  expect(actual.properties[_feature]?['style'], 'Glass');
+  expect(actual.properties[_feature]?['alignment'], 'center');
   expect(draft.rules.singleWhere((r) => r.action == 'Popup').message, _feedback);
   if (_multiScreen) {
     expect(draft.screens.last.features, contains('Booking details card'));

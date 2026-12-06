@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -151,24 +152,41 @@ Future<void> exerciseReviewedDocument(
 ) async {
   final route = '/projects/$projectId/studio/input';
   final path = '/api/projects/$projectId/drafts/current';
-  final input = StudioInputRepository(api);
-  final file = isolatedDocuments().first;
-  final receipt = await input.uploadDocumentReceipt(projectId, file);
-  final extracted = await input.parseDocument(projectId, receipt.id);
-  await api.put(path, {
-    'draft': {
-      'studioV7': {
-        'sourceNames': [file.name],
-        'sourceTexts': {file.name: extracted},
-        'documentIds': {file.name: receipt.id},
-      },
-    },
-  });
-
   appRouter.go(route);
   await tap(tester, find.widgetWithText(ChoiceChip, 'Documents'));
-  await wait(tester, find.text(file.name));
-  final edit = find.text('View / edit text');
+  final upload = find.widgetWithText(OutlinedButton, 'Upload document');
+  final files = isolatedDocuments();
+
+  await _chooseDocument(() => tap(tester, upload), null);
+  expect(find.text('Process document?'), findsNothing);
+  await _chooseDocument(
+    () => tap(tester, upload),
+    SourceFile('empty.txt', Uint8List(0)),
+  );
+  await wait(
+    tester,
+    find.text('Upload failed. Check the document and try again.'),
+  );
+
+  Finder document(String name) => find.widgetWithText(ListTile, name);
+  for (final file in files) {
+    await _chooseDocument(() => tap(tester, upload), file);
+    await wait(tester, find.text('Process document?'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Confirm'));
+    await wait(
+      tester,
+      find.descendant(
+        of: document(file.name),
+        matching: find.text('Text available'),
+      ),
+    );
+  }
+
+  final file = files.first;
+  final edit = find.descendant(
+    of: document(file.name),
+    matching: find.text('View / edit text'),
+  );
   final editor = find.descendant(
     of: find.byType(AlertDialog),
     matching: find.byType(TextFormField),
@@ -178,7 +196,10 @@ Future<void> exerciseReviewedDocument(
     matching: find.text('Save'),
   );
   await tap(tester, edit);
-  expect(tester.widget<TextFormField>(editor).initialValue, extracted);
+  expect(
+    tester.widget<TextFormField>(editor).initialValue,
+    contains(isolatedDocumentText),
+  );
   const reviewed = 'Learners must reserve an available room.';
   await tester.enterText(editor, reviewed);
   await tap(tester, save);
@@ -187,5 +208,48 @@ Future<void> exerciseReviewedDocument(
   final readback = await api.get(path) as Map;
   final stored = (readback['draft'] as Map)['studioV7'] as Map;
   expect((stored['sourceTexts'] as Map)[file.name], reviewed);
-  expect((stored['documentIds'] as Map)[file.name], receipt.id);
+  final documentIds = stored['documentIds'] as Map;
+  expect(documentIds.keys, containsAll(files.map((file) => file.name)));
+  expect(documentIds.values.toSet(), hasLength(files.length));
+
+  appRouter.go(route);
+  await tap(tester, find.widgetWithText(ChoiceChip, 'Documents'));
+  await tap(tester, edit);
+  expect(tester.widget<TextFormField>(editor).initialValue, reviewed);
+  await tap(tester, find.widgetWithText(TextButton, 'Cancel'));
+}
+
+// Replace the operating-system dialog for one click. The application's real
+// input, file reader, consent prompt and upload all run unchanged.
+Future<void> _chooseDocument(
+  Future<void> Function() select,
+  SourceFile? file,
+) async {
+  final prototype = globalContext
+      .getProperty<JSObject>('HTMLInputElement'.toJS)
+      .getProperty<JSObject>('prototype'.toJS);
+  final property = 'click'.toJS;
+  final original = prototype.getProperty<JSFunction>(property);
+  var opened = false;
+  prototype.setProperty(
+    property,
+    ((web.HTMLInputElement input) {
+      opened = true;
+      expect(input.accept, '.pdf,.docx,.txt');
+      if (file == null) {
+        input.dispatchEvent(web.Event('cancel'));
+        return;
+      }
+      final transfer = web.DataTransfer();
+      transfer.items.add(web.File([file.bytes.toJS].toJS, file.name));
+      input.files = transfer.files;
+      input.dispatchEvent(web.Event('change'));
+    }).toJSCaptureThis,
+  );
+  try {
+    await select();
+    expect(opened, isTrue);
+  } finally {
+    prototype.setProperty(property, original);
+  }
 }
