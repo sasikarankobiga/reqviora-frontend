@@ -23,8 +23,17 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
     for (final entry in studio.sourceTexts.entries)
       'document:${entry.key}': (entry.key, entry.value.trim()),
   };
-  final sources = [
+  // Legacy Studio rows used the same label/text pair for deduplication.
+  // Recover an unambiguous key without replacing the evidence ID.
+  final migrated = [
     for (final row in raw as List? ?? const [])
+      if (row is Map && row['studioSourceKey'] == null && row['type'] == 'text')
+        _migrateLegacySource(row, inputs)
+      else
+        row,
+  ];
+  final sources = [
+    for (final row in migrated)
       if (row is Map && row['studioSourceKey'] is String)
         {
           ...row,
@@ -60,4 +69,15 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
   }
   sections['sources'] = sources;
   if (nested is Map) draft['sections'] = sections;
+}
+
+Map _migrateLegacySource(Map row, Map<String, (String, String)> inputs) {
+  final matches = inputs.entries.where(
+    (entry) =>
+        entry.value.$2.isNotEmpty &&
+        entry.value.$1 == row['label'] &&
+        entry.value.$2 == row['text'],
+  );
+  if (matches.length != 1) return row;
+  return {...row, 'studioSourceKey': matches.single.key};
 }
