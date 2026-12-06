@@ -90,6 +90,10 @@ Future<void> exerciseVoiceReview(
     await tap(tester, confirm);
   }
 
+  // Earlier document and source journeys share the same authenticated
+  // request budget. Start the deliberate provider failure in a fresh window,
+  // otherwise a 429 can mask the fixture's first-attempt failure.
+  await Future<void>.delayed(const Duration(seconds: 61));
   await submit();
   await wait(
     tester,
