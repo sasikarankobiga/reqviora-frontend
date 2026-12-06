@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../projects/data/project_members_repository.dart';
 import '../domain/billing_models.dart';
+import '../domain/simulated_payment.dart';
 
 class BillingRepository {
   const BillingRepository(this.api);
@@ -26,6 +27,57 @@ class BillingRepository {
     return ProjectPricing.fromJson(
       _object(await api.get('/api/billing/pricing?projectId=$projectId')),
     );
+  }
+
+  Future<SimulatedPayment> simulate(
+    String projectId,
+    String attemptId,
+    String testCard,
+  ) async {
+    final result = SimulatedPayment.fromJson(
+      _object(
+        await api.post('${_project(projectId)}/simulated-checkout', {
+          'attemptId': attemptId,
+          'testCard': testCard,
+        }),
+      ),
+    );
+    if (result.projectId != projectId.toLowerCase()) {
+      throw const FormatException('Unexpected simulated payment project');
+    }
+    return result;
+  }
+
+  Future<List<SimulatedPayment>> simulatedHistory(String projectId) async {
+    final raw = _object(
+      await api.get('${_project(projectId)}/payments?pageSize=100'),
+    );
+    if (raw['items'] case final List items) {
+      return [
+            for (final entry in items)
+              if (entry is Map && entry['simulated'] == true)
+                SimulatedPayment.fromJson(_object(entry)),
+          ]
+          .where((payment) => payment.projectId == projectId.toLowerCase())
+          .toList();
+    }
+    throw const FormatException('Invalid simulated payment history');
+  }
+
+  Future<String> simulatedReceipt(SimulatedPayment payment) async {
+    final raw = _object(
+      await api.get(
+        '${_project(payment.projectId)}/payments/${payment.id}/receipt',
+      ),
+    );
+    if (raw['documentType'] != 'simulated-payment-confirmation' ||
+        raw['paymentId'] != payment.id ||
+        raw['projectId'] != payment.projectId ||
+        raw['receiptReference'] != payment.reference ||
+        raw['officialTaxInvoice'] != false) {
+      throw const FormatException('Unexpected simulated receipt');
+    }
+    return payment.reference;
   }
 
   Future<BillingCheckout> checkout({

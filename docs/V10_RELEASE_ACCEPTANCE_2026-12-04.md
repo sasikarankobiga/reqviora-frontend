@@ -1,5 +1,13 @@
 # REQVIORA V10 release acceptance checkpoint
 
+## Simulated checkout and browser session follow-up
+
+The isolated payment suite opts in to simulated checkout with PayHere disabled. The checkout presents fixed approved, declined, and cancelled test cards and never accepts card numbers or security codes. Payment history and receipts are read back from the backend. A successful simulated order activates only the isolated project's entitlement. Production and the protected demo do not enable the simulator.
+
+Browser sessions coordinate cookie-writing requests with Web Locks where supported. Cross-tab messages carry only sign-in and sign-out hints. Each tab obtains its own access token from the backend with the existing HttpOnly cookie and CSRF flow. The isolated Chrome session suite exercises two tabs, physical reload, and a restart with an ephemeral browser profile.
+
+The protected Gemini and Stitch workflow verifies live backend adapters. Provider-enabled browser acceptance requires owner approval to run an isolated browser workflow in a secret-bearing environment for the Varmitha code. Hosted voice, OCR, SMTP, and private storage need separate configured endpoints and test credentials. These jobs do not activate the external integrations.
+
 ## 2026-12-06 password reset and live provider verification
 
 The password reset page closes the form after the backend accepts the credential. The separate Chrome job follows an emailed verification link, requests and completes a password reset, and requires a new email OTP before the replacement password opens a session. The jobs require liveness and readiness on port 5266, with a disposable PostgreSQL database and Mailpit. The exact backend pin is `6ddf1783474ef09d615cac410f6cf5ce95f75ef3`, which claims reset credentials in the same transaction as the password update and session revocation.

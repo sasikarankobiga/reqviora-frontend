@@ -34,6 +34,7 @@ class ProjectPricing {
     required this.displayAmount,
     required this.gatewayEnabled,
     required this.projectOverride,
+    this.simulatedCheckoutEnabled = false,
   });
 
   final int amountMinor;
@@ -41,6 +42,7 @@ class ProjectPricing {
   final String displayAmount;
   final bool gatewayEnabled;
   final bool projectOverride;
+  final bool simulatedCheckoutEnabled;
 
   factory ProjectPricing.fromJson(Map<String, dynamic> json) {
     final amount = json['amountMinor'];
@@ -62,6 +64,7 @@ class ProjectPricing {
       displayAmount: display,
       gatewayEnabled: json['gatewayEnabled'] as bool,
       projectOverride: json['projectOverride'] as bool,
+      simulatedCheckoutEnabled: json['simulatedCheckoutEnabled'] == true,
     );
   }
 }

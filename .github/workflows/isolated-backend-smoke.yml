@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [http, browser, builder, multi-builder, admin, password-reset]
+        suite: [http, browser, builder, multi-builder, admin, password-reset, payment, session]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -50,12 +50,14 @@ jobs:
       AI__Enabled: 'false'
       Stitch__Enabled: 'false'
       Billing__Enabled: 'false'
+      Billing__SimulatedCheckoutEnabled: ${{ matrix.suite == 'payment' || matrix.suite == 'admin' }}
+      Billing__DefaultProjectPriceUsdMinor: '1299'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: 6ddf1783474ef09d615cac410f6cf5ce95f75ef3
+          ref: 7b00081d4228e61a76d7210fa37fb8a5e87cda73
           path: .backend
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -103,7 +105,7 @@ jobs:
           exit "$status"
 
       - name: Run Chrome browser acceptance
-        if: matrix.suite != 'http'
+        if: matrix.suite != 'http' && matrix.suite != 'session'
         shell: bash
         run: |
           python3 scripts/ci/mailbox_bridge.py > "$RUNNER_TEMP/reqviora-mailbox-bridge.log" 2>&1 &
@@ -114,10 +116,17 @@ jobs:
           curl -fsS -D - -o /dev/null -H 'Origin: http://127.0.0.1:3011' http://127.0.0.1:8026/api/v1/messages | grep -i '^Access-Control-Allow-Origin: http://127.0.0.1:3011'
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_PASSWORD_RESET_SMOKE=${{ matrix.suite == 'password-reset' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_PASSWORD_RESET_SMOKE=${{ matrix.suite == 'password-reset' }} --dart-define=REQVIORA_PAYMENT_SMOKE=${{ matrix.suite == 'payment' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
           if [ "${{ matrix.suite }}" = "browser" ]; then
             python3 -m json.tool build/integration_response_data.json
           fi
+      - name: Verify browser restart, concurrent refresh and cross-tab sessions
+        if: matrix.suite == 'session'
+        run: |
+          python3 -m pip install playwright==1.60.0
+          flutter pub get
+          flutter build web --debug --no-pub --no-web-resources-cdn --output=build/browser-session --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
+          python3 scripts/ci/browser_session_acceptance.py
       - name: Report administrator MFA HTTP outcomes on failure
         if: failure() && matrix.suite == 'admin'
         shell: bash

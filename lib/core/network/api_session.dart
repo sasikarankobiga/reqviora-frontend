@@ -74,9 +74,15 @@ mixin _ApiSession on _ApiTransport {
   Future<bool> _exchangeRefresh(_SessionSnapshot snapshot) async {
     if (browserSessions) {
       try {
-        final csrf = authSession.csrfToken;
-        if (csrf == null) return false;
-        final result = await _browserRefresh(snapshot.generation, csrf);
+        final result = await withBrowserCookieLock(() async {
+          _ensureSession(snapshot.generation);
+          final csrf =
+              sharedBrowserCookieJar
+                  ? await _browserCsrf(snapshot.generation)
+                  : authSession.csrfToken;
+          if (csrf == null) throw const ApiException(401, 'Session expired.');
+          return _browserRefresh(snapshot.generation, csrf);
+        });
         if (authSession.generation != snapshot.generation) return false;
         if (result.userId != authSession.browserUserId) {
           authSession.signOut(expired: true);
@@ -174,8 +180,10 @@ mixin _ApiSession on _ApiTransport {
     if (!browserSessions || authSession.authenticated) return;
     final generation = authSession.generation;
     try {
-      final csrf = await _browserCsrf(generation);
-      final result = await _browserRefresh(generation, csrf);
+      final result = await withBrowserCookieLock(() async {
+        final csrf = await _browserCsrf(generation);
+        return _browserRefresh(generation, csrf);
+      });
       if (authSession.generation == generation) {
         authSession.startBrowserSession(
           result.userId,
@@ -193,16 +201,23 @@ mixin _ApiSession on _ApiTransport {
     _browserLogoutGeneration = generation;
     await _refreshInFlight;
     _ensureSession(generation);
-    final csrf = authSession.csrfToken;
-    if (csrf == null) return;
-    final response = await _network(
-      () => _http.post(
-        _uri('/api/auth/browser/logout'),
-        headers: {'X-CSRF-Token': csrf},
-      ),
-    );
-    _ensureSession(generation);
-    _parse(response);
+    await withBrowserCookieLock(() async {
+      _ensureSession(generation);
+      final csrf =
+          sharedBrowserCookieJar
+              ? await _browserCsrf(generation)
+              : authSession.csrfToken;
+      if (csrf == null) return;
+      final response = await _network(
+        () => _http.post(
+          _uri('/api/auth/browser/logout'),
+          headers: {'X-CSRF-Token': csrf},
+        ),
+      );
+      _ensureSession(generation);
+      _parse(response);
+      notifyBrowserSession(signedIn: false);
+    });
   }
 
   Future<BrowserCredentials> _browserRefresh(

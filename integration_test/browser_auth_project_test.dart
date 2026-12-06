@@ -9,12 +9,14 @@ import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/core/network/session_http_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
+import 'package:reqviora_frontend/features/billing/data/billing_repository.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 
 import 'browser_audio_picker_checks.dart';
 import 'browser_admin_mfa_checks.dart';
 import 'browser_password_reset_checks.dart';
+import 'browser_simulated_payment_checks.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
@@ -79,7 +81,8 @@ void main() {
     return;
   }
   const builderSuite = bool.fromEnvironment('REQVIORA_BUILDER_SMOKE');
-  if (!builderSuite) {
+  const paymentSuite = bool.fromEnvironment('REQVIORA_PAYMENT_SMOKE');
+  if (!builderSuite && !paymentSuite) {
     registerStudioRecoveryCheck();
     registerAudioPickerChecks();
   }
@@ -129,7 +132,7 @@ void main() {
     var otp = await _mail(mail, 'REQVIORA login verification');
     expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
     await tester.ensureVisible(otpField);
-    if (!builderSuite) {
+    if (!builderSuite && !paymentSuite) {
       // A different, well-formed code must not open an authenticated session.
       // Use the isolated mailbox value only to ensure the test code differs.
       final wrongCode = otp == '000000' ? '000001' : '000000';
@@ -186,6 +189,10 @@ void main() {
     addTearDown(transport.dispose);
     final project = await transport.get('/api/projects/$id') as Map;
     expect(project['name'], 'Browser CI project');
+    if (paymentSuite) {
+      await exerciseSimulatedPayment(tester, id, BillingRepository(transport), _waitFor, _tap);
+      return;
+    }
     appRouter.go('/account');
     await _tap(tester, find.byKey(const ValueKey('profile-edit')));
     final editName = find.byKey(const ValueKey('profile-edit-name'));

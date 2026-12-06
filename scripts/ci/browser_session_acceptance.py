@@ -1,0 +1,180 @@
+"""Exercise real cookies, simultaneous reloads and restart on isolated Chrome."""
+
+import json
+import re
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from time import sleep
+from urllib.parse import parse_qs, urlparse
+from urllib.request import urlopen
+
+from playwright.sync_api import sync_playwright
+from release_browser_smoke import ReleaseHandler
+
+
+ORIGIN = "http://127.0.0.1:3011"
+MAILPIT = "http://127.0.0.1:8025/api/v1"
+ADDRESS = "browser-session@example.test"
+PASSWORD = "IsolatedBrowserSession123!"
+CHANNEL = "reqviora-browser-session-v1"
+FRAME_HOOK = """window.addEventListener('flutter-first-frame',
+    () => { window.reqvioraPainted = true; }, {once: true});"""
+
+
+class SessionHandler(ReleaseHandler):
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/projects" or re.fullmatch(
+            r"/projects/[0-9a-f-]{36}/(?:studio/(?:2|8)|overview|billing)", path
+        ):
+            self.path = "/index.html"
+        super().do_GET()
+
+
+def mailbox(subject):
+    for _ in range(45):
+        with urlopen(f"{MAILPIT}/messages", timeout=5) as response:
+            messages = json.load(response)["messages"]
+        for message in messages:
+            if message["Subject"] != subject or not any(
+                recipient["Address"] == ADDRESS for recipient in message["To"]
+            ):
+                continue
+            message_id = message["ID"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", message_id):
+                raise RuntimeError("Invalid fixture message identifier")
+            with urlopen(f"{MAILPIT}/message/{message_id}", timeout=5) as response:
+                return json.load(response)["Text"].strip()
+        sleep(1)
+    raise RuntimeError("Fixture email was not delivered")
+
+
+def request(page, path, expected, data=None, bearer=None, csrf=None):
+    result = page.evaluate(
+        """async ({path, expected, data, bearer, csrf}) => {
+          const headers = {Accept: 'application/json'};
+          if (data !== null) headers['Content-Type'] = 'application/json';
+          if (bearer) headers.Authorization = 'Bearer ' + bearer;
+          if (csrf) headers['X-CSRF-Token'] = csrf;
+          const response = await fetch('http://127.0.0.1:5266' + path, {
+            credentials: 'include',
+            method: data === null ? 'GET' : 'POST',
+            body: data === null ? null : JSON.stringify(data),
+            headers
+          });
+          if (!expected.includes(response.status)) {
+            throw Error(path + ' returned HTTP ' + response.status);
+          }
+          return response.status === 204 ? null : response.json();
+        }""",
+        dict(path=path, expected=expected, data=data, bearer=bearer, csrf=csrf),
+    )
+    return result
+
+
+def signal(page, value):
+    page.evaluate(
+        """([name, value]) => {
+          const channel = new BroadcastChannel(name);
+          channel.postMessage(value);
+          channel.close();
+        }""",
+        [CHANNEL, value],
+    )
+
+
+def wait_route(page, path):
+    page.wait_for_url(lambda url: urlparse(url).path == path, timeout=45000)
+    page.wait_for_function("window.reqvioraPainted === true", timeout=45000)
+
+
+def open_page(context, path):
+    page = context.new_page()
+    page.add_init_script(FRAME_HOOK)
+    page.goto(ORIGIN + path, wait_until="domcontentloaded")
+    return page
+
+
+def authenticate(page):
+    login = dict(email=ADDRESS, password=PASSWORD)
+    registration = request(page, "/api/auth/register", [201, 200],
+                           dict(login, displayName="Isolated browser session"))
+    if not registration["verificationEmailSent"]:
+        raise RuntimeError("Fixture registration email was not accepted")
+    link = mailbox("Verify your REQVIORA email")
+    token = parse_qs(urlparse(link).query)["token"][0]
+    request(page, "/api/account-security/email-verification/confirm", [204], {"token": token})
+    challenge = request(page, "/api/auth/login/challenge", [200, 202], login)
+    otp = mailbox("REQVIORA login verification")
+    session = request(page, "/api/auth/browser/login/challenge/verify", [200],
+                      dict(login, challengeId=challenge["challengeId"], otpCode=otp))
+    project = request(page, "/api/projects", [200, 201],
+                      {"name": "Isolated session project", "description": "Session fixture"},
+                      bearer=session["accessToken"])
+    return project["id"]
+
+
+def exercise(playwright, profile):
+    def launch():
+        return playwright.chromium.launch_persistent_context(
+            profile, channel="chrome", locale="en-US", service_workers="block",
+            args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+        )
+
+    with launch() as context:
+        first = open_page(context, "/login")
+        second = open_page(context, "/login")
+        wait_route(first, "/login")
+        wait_route(second, "/login")
+        project = authenticate(first)
+        signal(first, "login")
+        wait_route(second, "/projects")
+        sleep(61)
+        review = f"/projects/{project}/studio/8"
+        builder = f"/projects/{project}/studio/2"
+        first.goto(ORIGIN + review)
+        wait_route(first, review)
+        second.goto(ORIGIN + builder)
+        wait_route(second, builder)
+        print("Shared HttpOnly cookies restored the project routes after login", flush=True)
+
+        # Leave the unchanged authentication rate-limit window before exercising
+        # simultaneous renewal and the persistent browser profile.
+        for page in (first, second):
+            page.evaluate("window.reqvioraPainted = false; setTimeout(() => location.reload(), 150)")
+        wait_route(first, review)
+        wait_route(second, builder)
+        print("Two physical reloads preserved separate Builder steps", flush=True)
+        sleep(61)
+
+    with launch() as context:
+        reopened = open_page(context, review)
+        wait_route(reopened, review)
+        peer = open_page(context, builder)
+        wait_route(peer, builder)
+        csrf = request(reopened, "/api/auth/browser/csrf", [200])["csrfToken"]
+        request(reopened, "/api/auth/browser/logout", [204], {}, csrf=csrf)
+        signal(reopened, "logout")
+        wait_route(peer, "/login")
+        peer.goto(ORIGIN + builder)
+        wait_route(peer, "/login")
+        if parse_qs(urlparse(peer.url).query).get("from") != [builder]:
+            raise RuntimeError("Logout did not preserve the protected destination")
+        print("Browser restart restored the project, and logout invalidated the other tab", flush=True)
+
+
+if __name__ == "__main__":
+    with ThreadingHTTPServer(
+        ("127.0.0.1", 3011), partial(SessionHandler, directory=Path("build/browser-session"))
+    ) as server, TemporaryDirectory(prefix="reqviora-browser-session-") as profile:
+        server_thread = Thread(target=server.serve_forever)
+        server_thread.start()
+        try:
+            with sync_playwright() as playwright:
+                exercise(playwright, profile)
+        finally:
+            server.shutdown()
+            server_thread.join()

@@ -11,6 +11,8 @@ import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/core/network/session_http_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
+import 'package:reqviora_frontend/features/billing/data/billing_repository.dart';
+import 'package:uuid/uuid.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 
 typedef AdminFixtureReadMail =
@@ -242,6 +244,24 @@ void registerAdminMfaCheck(
       final targetId = authSession.browserUserId;
       expect(targetId, isNotNull);
       expect(targetId != supervisorId, isTrue);
+
+      final seededProject =
+          await api.post('/api/projects', {
+                'name': 'Isolated admin billing project',
+                'description': 'Disposable simulated billing fixture',
+              })
+              as Map;
+      final payment = await BillingRepository(
+        api,
+      ).simulate(seededProject['id'] as String, const Uuid().v4(), 'approved');
+      appRouter.go('/administration/billing');
+      await enter('admin-billing-code', _totp(newKey, _period()));
+      await tap(tester, field('admin-billing-load'));
+      await wait(
+        tester,
+        find.textContaining('Simulated · ${payment.reference}'),
+      );
+
       await browserRepository.logout();
       await wait(tester, field('auth-email'));
     },
