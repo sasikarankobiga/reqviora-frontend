@@ -89,6 +89,41 @@ void main() {
     );
   });
 
+  test('Rejects malformed concurrency tokens before HTTP', () async {
+    final repo = repository((_) async {
+      fail('Invalid approval must not reach the server');
+    });
+    for (final invalid in [
+      'not-a-guid',
+      '00000000-0000-0000-0000-000000000000',
+    ]) {
+      await expectLater(
+        repo.approve(
+          projectId: projectId,
+          expectedConcurrencyToken: invalid,
+          validationRunId: validationId,
+          explicitlyConfirmed: true,
+        ),
+        throwsArgumentError,
+      );
+    }
+  });
+
+  test('Rejects duplicate revision and export identifiers', () async {
+    final repo = repository((request) async {
+      final field = request.url.path.endsWith('/approvals')
+          ? 'revisionId'
+          : 'exportId';
+      const duplicate = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      return jsonResponse([
+        {field: duplicate},
+        {field: duplicate.toUpperCase()},
+      ]);
+    });
+    await expectLater(repo.getRevisions(projectId), throwsFormatException);
+    await expectLater(repo.getExports(projectId), throwsFormatException);
+  });
+
   test('Rejects invalid project identifier', () async {
     final repo = repository((_) async {
       fail('Invalid project must not reach the server');

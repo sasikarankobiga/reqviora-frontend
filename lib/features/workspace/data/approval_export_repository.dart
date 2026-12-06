@@ -69,9 +69,7 @@ class ApprovalExportRepository {
       throw ArgumentError('Explicit approval is required');
     }
 
-    if (expectedConcurrencyToken.trim().isEmpty) {
-      throw ArgumentError('Concurrency token is required');
-    }
+    _requireGuid(expectedConcurrencyToken, 'concurrency token');
 
     final generation = authSession.generation;
     final result = _object(
@@ -101,8 +99,12 @@ class ApprovalExportRepository {
     final generation = authSession.generation;
     final result = _list(await api.get('${_project(projectId)}/approvals'));
 
+    final seen = <String>{};
     for (final item in result) {
       _validateResponseId(item['revisionId'], 'revision ID');
+      if (!seen.add((item['revisionId'] as String).toLowerCase())) {
+        throw const FormatException('Duplicate revision ID in server response.');
+      }
       if (item.containsKey('projectId')) {
         _requireMatchingId(item['projectId'], projectId, 'project ID');
       }
@@ -165,8 +167,12 @@ class ApprovalExportRepository {
     final generation = authSession.generation;
     final result = _list(await api.get('${_project(projectId)}/exports'));
 
+    final seen = <String>{};
     for (final item in result) {
       _validateResponseId(item['exportId'], 'export ID');
+      if (!seen.add((item['exportId'] as String).toLowerCase())) {
+        throw const FormatException('Duplicate export ID in server response.');
+      }
       if (item.containsKey('approvedRevisionId')) {
         _validateResponseId(item['approvedRevisionId'], 'approved revision ID');
       }
