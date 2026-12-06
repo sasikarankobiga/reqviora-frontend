@@ -11,11 +11,13 @@ part 'studio_pending_submission.dart';
 class StudioJobRecovery {
   StudioJobRecovery(String? account, String projectId, int generation)
     : _scope = _receiptScope(account, projectId),
-      _submissionKey = '$generation:${projectId.toLowerCase()}';
+      _submissionKey = '$generation:${_receiptScope(account, projectId)}';
 
   static final _guid = RegExp(
     r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
   );
+  static bool _validId(String value) =>
+      _guid.hasMatch(value) && value != '00000000-0000-0000-0000-000000000000';
   static const _lifetime = Duration(hours: 24);
   static final _submissions = <String>{};
 
@@ -23,18 +25,23 @@ class StudioJobRecovery {
   final String _submissionKey;
 
   static String? _receiptScope(String? account, String projectId) =>
-      account != null && _guid.hasMatch(account) && _guid.hasMatch(projectId)
+      account != null && _validId(account) && _validId(projectId)
           ? '${account.toLowerCase()}:${projectId.toLowerCase()}'
           : null;
 
   String get _key => 'reqviora:builder-job:v1:$_scope';
   String get _legacyKey => 'reqviora.studio.job.v1:$_scope';
 
-  bool beginSubmission() => _submissions.add(_submissionKey);
-  void endSubmission() => _submissions.remove(_submissionKey);
+  bool beginSubmission() =>
+      _scope != null && _submissions.add(_submissionKey);
+  void endSubmission() {
+    if (_scope != null) _submissions.remove(_submissionKey);
+  }
 
   Future<bool?> withBrowserLock(Future<void> Function() action) =>
-      storage.withLock('reqviora:builder-lock:v1:$_scope', action);
+      _scope == null
+          ? Future<bool?>.value(null)
+          : storage.withLock('reqviora:builder-lock:v1:$_scope', action);
 
   Stream<void> get changes =>
       _scope == null ? const Stream.empty() : storage.watch(_key, _pendingKey);
@@ -46,7 +53,7 @@ class StudioJobRecovery {
       if (raw == null) {
         final legacy = storage.read(_legacyKey);
         if (legacy == null) return null;
-        if (!_guid.hasMatch(legacy)) {
+        if (!_validId(legacy)) {
           storage.remove(_legacyKey);
           return null;
         }
@@ -58,7 +65,7 @@ class StudioJobRecovery {
       try {
         if (jsonDecode(raw)
             case {'id': final String id, 'expires': final int expires}
-            when _guid.hasMatch(id) &&
+            when _validId(id) &&
                 expires > now &&
                 expires - now <= _lifetime.inMilliseconds) {
           return id;
@@ -74,7 +81,7 @@ class StudioJobRecovery {
   }
 
   void remember(String id) {
-    if (_scope == null || !_guid.hasMatch(id)) return;
+    if (_scope == null || !_validId(id)) return;
     try {
       _write(id);
     } catch (_) {
