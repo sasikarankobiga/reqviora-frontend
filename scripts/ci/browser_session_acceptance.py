@@ -49,13 +49,13 @@ class SessionHandler(ReleaseHandler):
         super().do_GET()
 
 
-def mailbox(subject):
+def mailbox(subject, address):
     for _ in range(45):
         with urlopen(f"{MAILPIT}/messages", timeout=5) as response:
             messages = json.load(response)["messages"]
         for message in messages:
             if message["Subject"] != subject or not any(
-                recipient["Address"] == ADDRESS for recipient in message["To"]
+                recipient["Address"] == address for recipient in message["To"]
             ):
                 continue
             message_id = message["ID"]
@@ -136,19 +136,22 @@ def open_page(context, path):
     return page
 
 
-def authenticate(page):
-    login = dict(email=ADDRESS, password=PASSWORD)
+def authenticate(page, address):
+    login = dict(email=address, password=PASSWORD)
     registration = request(page, "/api/auth/register", [201, 200],
                            dict(login, displayName="Isolated browser session"))
     if not registration["verificationEmailSent"]:
         raise RuntimeError("Fixture registration email was not accepted")
-    link = mailbox("Verify your REQVIORA email")
+    link = mailbox("Verify your REQVIORA email", address)
     token = parse_qs(urlparse(link).query)["token"][0]
     request(page, "/api/account-security/email-verification/confirm", [204], {"token": token})
     challenge = request(page, "/api/auth/login/challenge", [200, 202], login)
-    otp = mailbox("REQVIORA login verification")
-    session = request(page, "/api/auth/browser/login/challenge/verify", [200],
-                      dict(login, challengeId=challenge["challengeId"], otpCode=otp))
+    otp = mailbox("REQVIORA login verification", address)
+    return request(page, "/api/auth/browser/login/challenge/verify", [200],
+                   dict(login, challengeId=challenge["challengeId"], otpCode=otp))
+
+
+def create_project(page, session):
     project = request(page, "/api/projects", [200, 201],
                       {"name": PROJECT_NAME, "description": "Session fixture"},
                       bearer=session["accessToken"])
@@ -186,6 +189,25 @@ def check_cookie_security(page):
           flush=True)
 
 
+def check_project_isolation(page, project, owner_id):
+    session = authenticate(page, "browser-session-second@example.test")
+    if session["userId"] == owner_id:
+        raise RuntimeError("Project isolation requires two distinct accounts")
+    path = f"/api/projects/{project}"
+    overview = f"/projects/{project}/overview"
+    with page.expect_response(
+        lambda response: urlparse(response.url).path == path and response.request.method == "GET",
+        timeout=45000,
+    ) as project_read:
+        page.goto(ORIGIN + overview, wait_until="domcontentloaded")
+    denied = project_read.value
+    if denied.status != 404 or PROJECT_NAME in denied.text():
+        raise RuntimeError(f"Second account did not receive a private project denial (HTTP {denied.status})")
+    wait_route(page, overview)
+    print("U06 PASS: second verified account opened the first account's project; HTTP 404 with no project name",
+          flush=True)
+
+
 def exercise(playwright, profile):
     def launch():
         return playwright.chromium.launch_persistent_context(
@@ -198,7 +220,8 @@ def exercise(playwright, profile):
         second = open_page(context, "/login")
         wait_route(first, "/login")
         wait_route(second, "/login")
-        project = authenticate(first)
+        owner = authenticate(first, ADDRESS)
+        project = create_project(first, owner)
         check_cookie_security(first)
         # Start the second tab's restore in its own unchanged auth budget.
         sleep(61)
@@ -259,6 +282,9 @@ def exercise(playwright, profile):
         if parse_qs(urlparse(peer.url).query).get("from") != [builder]:
             raise RuntimeError("Logout did not preserve the protected destination")
         print("Browser restart restored the project, and logout invalidated the other tab", flush=True)
+        # This distinct account uses the same browser after logout and its own auth budget.
+        sleep(61)
+        check_project_isolation(peer, project, owner["userId"])
 
 
 if __name__ == "__main__":

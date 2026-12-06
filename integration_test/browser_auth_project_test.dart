@@ -10,6 +10,7 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/core/network/session_http_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/billing/data/billing_repository.dart';
+import 'package:reqviora_frontend/features/privacy/data/policy_center_repository.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 
@@ -229,6 +230,29 @@ void main() {
       await _waitFor(tester, find.text('Review Summary'));
       await verifyBuilderReadback(transport, id);
     } else {
+    appRouter.go('/policies/external-ai');
+    await _waitFor(tester, find.text('External AI Policy'));
+    final policies = PolicyCenterRepository(transport);
+    final published = (await policies.published()).singleWhere(
+      (policy) => policy.key == 'external-ai',
+    );
+    expect(find.text('Version ${published.version}'), findsOneWidget);
+    final accept = find.text('Accept this version');
+    final withdraw = find.text('Withdraw external AI consent');
+    Future<void> verifyDecision(bool accepted) async {
+      final current = (await policies.current()).singleWhere(
+        (decision) => PolicyCenterRepository.matches(published, decision),
+      );
+      expect(current.accepted, accepted);
+      expect(current.decidedAt, isNotNull);
+    }
+    await _tap(tester, accept);
+    await _waitFor(tester, withdraw);
+    await verifyDecision(true);
+    await _tap(tester, withdraw);
+    await _waitFor(tester, accept);
+    await verifyDecision(false);
+
     appRouter.go('/privacy');
     await _tap(tester, find.text('Request account deletion'));
     final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
@@ -243,6 +267,7 @@ void main() {
       of: find.byType(AlertDialog), matching: find.text('Cancel request'),
     ));
     await _waitFor(tester, find.text('Cancelled'));
+    debugPrint('U07 PASS: published policy version, consent readback, withdrawal and privacy request status');
 
     appRouter.go('/administration/privacy');
     await _waitFor(tester, find.text('Administrator MFA authorization is required.'));
