@@ -1,5 +1,11 @@
 # REQVIORA V10 release acceptance checkpoint
 
+## 2026-12-06 password reset and live provider verification
+
+The password reset page closes the form after the backend accepts the credential. The separate Chrome job follows an emailed verification link, requests and completes a password reset, and requires a new email OTP before the replacement password opens a session. The jobs require liveness and readiness on port 5266, with a disposable PostgreSQL database and Mailpit. The exact backend pin is `6ddf1783474ef09d615cac410f6cf5ce95f75ef3`, which claims reset credentials in the same transaction as the password update and session revocation.
+
+The latest protected backend provider run executed and passed both Gemini structured output and Stitch generation, screen retrieval and editable HTML import. It used backend `develop` commit `21489231cfa02ee66240dfadd0f3458dc8a71a14`. The frontend browser workflows use isolated mail and keep external AI and billing disabled. Provider-enabled browser journeys, hosted input and storage tests, and PayHere sandbox acceptance remain separate release gates. [Live provider results](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47607929668)
+
 ## 2026-12-05 frontend completion follow-up
 
 The starting point is frontend `4a050bdff5e4e2f4627d98774a5762be096cbaae` on [PR #63](https://github.com/sasikarankobiga/reqviora-frontend/pull/63). Its [push CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47510368260), [PR CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47510370697), and all five [isolated acceptance jobs](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47510368287) passed. The isolated baseline includes wrong email OTP rejection and resend, locally rendered administrator MFA QR enrollment and overview, authenticated PDF/DOCX/TXT retrieval, exact revision and ZIP checks, and one- and two-screen Builder journeys.

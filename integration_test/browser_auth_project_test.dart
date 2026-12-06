@@ -14,6 +14,7 @@ import 'package:reqviora_frontend/app/reqviora_app.dart';
 
 import 'browser_audio_picker_checks.dart';
 import 'browser_admin_mfa_checks.dart';
+import 'browser_password_reset_checks.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
@@ -69,6 +70,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  if (const bool.fromEnvironment('REQVIORA_PASSWORD_RESET_SMOKE')) {
+    registerPasswordResetCheck(_mail, _waitFor, _tap);
+    return;
+  }
   if (const bool.fromEnvironment('REQVIORA_ADMIN_SMOKE')) {
     registerAdminMfaCheck(_mail, _waitFor, _tap);
     return;

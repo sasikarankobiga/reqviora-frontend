@@ -510,6 +510,36 @@ void main() {
     expect(find.textContaining('expired-token'), findsNothing);
   });
 
+  testWidgets('Successful password reset closes the form', (tester) async {
+    var requests = 0;
+    await openPage(
+      tester,
+      const AccountSecurityPage(
+        action: AccountAction.resetPassword,
+        token: 'isolated-reset-fixture',
+      ),
+      MockClient((request) async {
+        requests++;
+        expect(request.url.path, '/api/account-security/password/reset');
+        return http.Response('', 204);
+      }),
+    );
+
+    for (final key in ['security-password', 'security-confirm-password']) {
+      await tester.enterText(find.byKey(ValueKey(key)), 'Replacement123!');
+    }
+    final submit = find.byKey(const ValueKey('security-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Password changed. Sign in using your new password.'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(requests, 1);
+    expect(authSession.authenticated, isFalse);
+  });
+
   testWidgets('Password reset without a token is disabled', (tester) async {
     var requests = 0;
 

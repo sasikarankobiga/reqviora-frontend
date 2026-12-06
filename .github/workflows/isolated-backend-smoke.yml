@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [http, browser, builder, multi-builder, admin]
+        suite: [http, browser, builder, multi-builder, admin, password-reset]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: ee3d82c403f21cfe1a9f85cbe93c0109db7790c1
+          ref: 6ddf1783474ef09d615cac410f6cf5ce95f75ef3
           path: .backend
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -78,12 +78,14 @@ jobs:
             -f database/reqviora_review/002_create_clarifications.sql
           dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls http://127.0.0.1:5266 > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
           for i in {1..60}; do
-            if curl -fsS http://127.0.0.1:5266/health/live >/dev/null && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
+            if curl -fsS --max-time 4 http://127.0.0.1:5266/health/live >/dev/null &&
+               curl -fsS --max-time 4 http://127.0.0.1:5266/health/ready >/dev/null &&
+               curl -fsS --max-time 4 http://127.0.0.1:8025/api/v1/messages >/dev/null; then
               exit 0
             fi
             sleep 2
           done
-          echo 'Isolated services did not start.'
+          echo 'Isolated services did not become live and ready.'
           exit 1
       - name: Run actual Flutter repository HTTP integration
         if: matrix.suite == 'http'
@@ -112,7 +114,7 @@ jobs:
           curl -fsS -D - -o /dev/null -H 'Origin: http://127.0.0.1:3011' http://127.0.0.1:8026/api/v1/messages | grep -i '^Access-Control-Allow-Origin: http://127.0.0.1:3011'
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_PASSWORD_RESET_SMOKE=${{ matrix.suite == 'password-reset' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
           if [ "${{ matrix.suite }}" = "browser" ]; then
             python3 -m json.tool build/integration_response_data.json
           fi
