@@ -159,3 +159,10 @@ jobs:
         run: |
           sed -nE 's@.*Request finished .* (POST) http://127\.0\.0\.1:5266(/api/(security/admin-mfa/[^ ?]+|auth/[^ ?]+|admin/overview)) - ([0-9]{3}) .*@\1 \2 \4@p' \
             "$RUNNER_TEMP/reqviora-smoke.log"
+
+      - name: Report password recovery HTTP outcomes on failure
+        if: failure() && matrix.suite == 'password-reset'
+        shell: bash
+        run: |
+          sed -nE 's@.*Request finished .* (POST) http://127\.0\.0\.1:5266(/api/account-security/(password/(forgot|reset)|email-verification/confirm)) - ([0-9]{3}) .*@\1 \2 \5@p' \
+            "$RUNNER_TEMP/reqviora-smoke.log"

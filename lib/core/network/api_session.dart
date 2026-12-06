@@ -74,17 +74,10 @@ mixin _ApiSession on _ApiTransport {
 
   Future<bool> _exchangeRefresh(_SessionSnapshot snapshot) async {
     if (browserSessions) {
-      final cooldown = _browserRefreshCooldown;
-      final now = DateTime.now();
-      if (cooldown != null &&
-          cooldown.generation == snapshot.generation &&
-          cooldown.until.isAfter(now)) {
-        throw ApiException(
-          429,
-          'Session refresh is rate limited. Try again shortly.',
-          retryAfter: cooldown.until.difference(now),
-        );
-      }
+      _ensureBrowserRefreshCooldown(
+        _browserRefreshCooldown,
+        snapshot.generation,
+      );
       try {
         final result = await withBrowserCookieLock(() async {
           _ensureSession(snapshot.generation);
@@ -242,6 +235,7 @@ mixin _ApiSession on _ApiTransport {
       );
       _ensureSession(generation);
       _parse(response);
+      authSession.confirmBrowserLogout(generation);
       notifyBrowserSession(signedIn: false);
     });
   }
@@ -258,7 +252,7 @@ mixin _ApiSession on _ApiTransport {
       ),
     );
     _ensureSession(generation);
-    return parseBrowserSession(_parse(response));
+    return _parseBrowserCredentials(_parse(response));
   }
 
   Future<String> _browserCsrf(int generation) async {
@@ -270,35 +264,7 @@ mixin _ApiSession on _ApiTransport {
       ),
     );
     _ensureSession(generation);
-    return _readCsrf(_parse(response));
-  }
-
-  static String _readCsrf(Object? data) {
-    final csrf = data is Map ? data['csrfToken'] : null;
-    if (csrf is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(csrf)) {
-      throw const ApiException(502, 'Invalid browser session response.');
-    }
-    return csrf;
-  }
-
-  static BrowserCredentials parseBrowserSession(Object? data) {
-    final csrf = _readCsrf(data);
-    final response = data as Map;
-    final token = response['accessToken'];
-    final userId = response['userId'];
-    final rawExpiry = response['accessTokenExpiresAt'];
-    final expiry = rawExpiry is String ? DateTime.tryParse(rawExpiry) : null;
-    if (userId is! String ||
-        !RegExp(
-          r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
-        ).hasMatch(userId) ||
-        token is! String ||
-        token.trim().isEmpty ||
-        expiry == null ||
-        !expiry.isAfter(DateTime.now().toUtc())) {
-      throw const ApiException(502, 'Invalid browser session credentials.');
-    }
-    return (userId: userId, token: token, expiresAt: expiry, csrf: csrf);
+    return _readBrowserCsrf(_parse(response));
   }
 
   Future<http.Response> _sendAuthenticated(
