@@ -3192,7 +3192,9 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
   String? error;
   String? message;
   String? validationToken;
-  String? approvedRevisionId;
+  String? _recentApprovalId;
+  String? get approvedRevisionId =>
+      widget.workspace.approvedRevisionId ?? _recentApprovalId;
 
   Map<String, dynamic>? result;
 
@@ -3204,7 +3206,7 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
   @override
   void initState() {
     super.initState();
-    approvedRevisionId = approvedRevisionSession.read(
+    _recentApprovalId = approvedRevisionSession.read(
       projectId,
       widget.workspace.version,
     );
@@ -3222,6 +3224,10 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
         oldWidget.workspace.projectId != projectId) {
       result = null;
       validationToken = null;
+      _recentApprovalId = approvedRevisionSession.read(
+        projectId,
+        widget.workspace.version,
+      );
     }
 
     if (oldWidget.workspace.projectId != projectId) {
@@ -3250,6 +3256,8 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
           return 'The draft has changed or is already approved. Reload and retry.';
         case 404:
           return 'The requested revision or draft was not found.';
+        case 410:
+          return 'This download has expired. Retry from the approved revision.';
       }
     }
 
@@ -3448,7 +3456,7 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
 
     setState(() {
       validationToken = null;
-      approvedRevisionId = receipt['revisionId'] as String;
+      _recentApprovalId = receipt['revisionId'] as String;
       message = 'Approved revision created successfully.';
     });
 
@@ -3478,25 +3486,31 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
       throw StateError('Approve a validated revision before exporting.');
     }
 
-    final repository = ref.read(workspaceRepositoryProvider);
-    final receipt = await repository.createOfficialExport(
-      projectId,
+    final exportProjectId = projectId;
+    final generation = authSession.generation;
+    bool current() =>
+        mounted &&
+        exportProjectId == projectId &&
+        revisionId == approvedRevisionId &&
+        generation == authSession.generation &&
+        widget.role == ProjectMemberRole.owner;
+
+    final repository = ref.read(approvalExportRepositoryProvider);
+    final receipt = await repository.createExport(
+      exportProjectId,
       revisionId,
     );
-    final exportId = receipt['exportId'];
-    if (exportId is! String || exportId.isEmpty) {
-      throw const FormatException('Backend returned no official export ID.');
-    }
-
-    final bytes = await repository.downloadOfficialExport(projectId, exportId);
+    if (!current()) return;
+    final exportId = receipt['exportId'] as String;
+    final bytes = await repository.downloadExport(exportProjectId, exportId);
     if (!isStructurallyValidZip(bytes)) {
       throw const FormatException('Official export has no valid ZIP header.');
     }
-    if (!mounted) return;
+    if (!current()) return;
 
     ref
         .read(downloadPortProvider)
-        .saveZip('reqviora-$projectId-$revisionId.zip', bytes);
+        .saveZip('reqviora-$exportProjectId-$revisionId.zip', bytes);
     setState(() => message = 'Official archive sent to browser download.');
   });
 

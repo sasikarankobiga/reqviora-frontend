@@ -36,6 +36,36 @@ void main() {
     },
   );
 
+  test('Matching legacy sources retain IDs and are not duplicated', () {
+    final studio = StudioDraft()..typedBrief = 'Track orders';
+    studio.sourceTexts['orders.pdf'] = 'Export totals';
+    final draft = <String, dynamic>{
+      'sources': [
+        {
+          'id': 'legacy-brief',
+          'type': 'text',
+          'label': 'Studio project brief',
+          'text': 'Track orders',
+        },
+        {
+          'id': 'legacy-document',
+          'type': 'text',
+          'label': 'orders.pdf',
+          'text': 'Export totals',
+        },
+      ],
+    };
+    appendStudioReviewSources(draft, studio);
+    appendStudioReviewSources(draft, studio);
+    final rows = (draft['sources'] as List).cast<Map>();
+    expect(rows.map((row) => row['id']), ['legacy-brief', 'legacy-document']);
+    expect(rows.map((row) => row['studioSourceKey']), [
+      'brief',
+      'document:orders.pdf',
+    ]);
+    expect(rows.every((row) => row['superseded'] == false), isTrue);
+  });
+
   test('Document IDs survive draft restoration', () {
     final studio = StudioDraft();
     studio.sourceNames.add('orders.pdf');
@@ -44,4 +74,61 @@ void main() {
     expect(restored.documentIds, studio.documentIds);
     expect(StudioDraft.fromJson({}).documentIds, isEmpty);
   });
+
+  test(
+    'Server transcript is published only after review and survives reopening',
+    () {
+      final draft = <String, dynamic>{};
+      final studio = StudioDraft()..voiceTranscript = 'Reviewed earlier';
+      appendStudioReviewSources(draft, studio);
+      studio
+        ..voiceTranscript = 'Pending transcript'
+        ..voiceTranscriptId = '11111111-1111-4111-8111-111111111111';
+      final reopened = StudioDraft.fromJson(studio.toJson());
+      expect(reopened.hasUnreviewedVoice, isTrue);
+      appendStudioReviewSources(draft, reopened);
+      expect((draft['sources'] as List).single['text'], 'Reviewed earlier');
+      expect((draft['sources'] as List).single['superseded'], isFalse);
+
+      reopened.voiceTranscriptReviewed = true;
+      appendStudioReviewSources(draft, reopened);
+      expect((draft['sources'] as List).first['superseded'], isTrue);
+      expect((draft['sources'] as List).last['text'], 'Pending transcript');
+      expect(
+        StudioDraft.fromJson(reopened.toJson()).hasUnreviewedVoice,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'Editing and removing Studio sources preserves evidence but retires old input',
+    () {
+      final studio = StudioDraft();
+      studio.sourceTexts['orders.pdf'] = 'Old text';
+      final draft = <String, dynamic>{};
+      appendStudioReviewSources(draft, studio);
+      final original = Map.of((draft['sources'] as List).single as Map);
+
+      studio.sourceTexts['orders.pdf'] = 'Reviewed text';
+      appendStudioReviewSources(draft, studio);
+      final rows = (draft['sources'] as List).cast<Map>();
+      expect(rows.first, containsPair('id', original['id']));
+      expect(rows.first, containsPair('text', 'Old text'));
+      expect(rows.first['superseded'], isTrue);
+      expect(
+        rows.where((row) => row['superseded'] != true).single['text'],
+        'Reviewed text',
+      );
+
+      studio.sourceTexts.clear();
+      appendStudioReviewSources(draft, studio);
+      expect(
+        (draft['sources'] as List).cast<Map>().every(
+          (row) => row['superseded'] == true,
+        ),
+        isTrue,
+      );
+    },
+  );
 }

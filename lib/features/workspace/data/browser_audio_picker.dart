@@ -1,55 +1,12 @@
-import 'dart:async';
-import 'dart:js_interop';
-
 import 'package:web/web.dart' as web;
 
 import '../domain/source_picker.dart';
+import 'browser_file_picker.dart';
 
-Future<SourceFile?> pickAudioFile({web.HTMLInputElement? picker}) async {
-  final input =
-      (picker ?? web.HTMLInputElement())
-        ..type = 'file'
-        ..accept = '.wav,.mp3,.m4a,.mp4,.webm';
-  final selection = Completer<SourceFile?>();
-
-  void finish([SourceFile? result]) {
-    if (!selection.isCompleted) selection.complete(result);
-  }
-
-  Future<void> readFile() async {
-    try {
-      final file = input.files?.item(0);
-      if (file == null) {
-        finish();
-        return;
-      }
-      if (file.size <= 0 || file.size > 25000000) {
-        throw StateError('Audio must not exceed 25 MB');
-      }
-      final buffer = await file.arrayBuffer().toDart.timeout(
-        const Duration(seconds: 30),
-      );
-      finish(SourceFile(file.name, buffer.toDart.asUint8List()));
-    } catch (error, stack) {
-      if (!selection.isCompleted) selection.completeError(error, stack);
-    }
-  }
-
-  final change = ((web.Event _) => unawaited(readFile())).toJS;
-  final cancel = ((web.Event _) => finish()).toJS;
-  input.addEventListener('change', change);
-  input.addEventListener('cancel', cancel);
-  try {
-    input.click();
-    return await selection.future.timeout(
-      const Duration(minutes: 2),
-      onTimeout: () {
-        finish();
-        return null;
-      },
+Future<SourceFile?> pickAudioFile({web.HTMLInputElement? picker}) =>
+    pickBrowserFile(
+      accept: '.wav,.mp3,.m4a,.mp4,.webm',
+      maxBytes: 25000000,
+      sizeError: 'Audio must not exceed 25 MB',
+      picker: picker,
     );
-  } finally {
-    input.removeEventListener('change', change);
-    input.removeEventListener('cancel', cancel);
-  }
-}

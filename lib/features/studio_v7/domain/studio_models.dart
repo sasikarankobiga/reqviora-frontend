@@ -87,6 +87,9 @@ class StudioDraft {
   final Map<String,Map<String,String>> customPacks={};
   final Map<String,String> sourceTexts={};
   String voiceTranscript=''; String? typedBrief; final Map<String,String> screenStates={};
+  String? voiceTranscriptId;
+  bool voiceTranscriptReviewed = false;
+  bool get hasUnreviewedVoice => voiceTranscriptId != null && !voiceTranscriptReviewed;
   String componentPack = 'Aurora';
   final Map<String, String> overrides = {};
   final List<Map<String, String>> assets = [];
@@ -118,6 +121,10 @@ class StudioDraft {
     'primaryColor': primaryColor, 'accentColor': accentColor, 'backgroundColor': backgroundColor,
     'surfaceColor':surfaceColor,'textColor':textColor,'borderColor':borderColor,'gradientEnabled':gradientEnabled,'gradientEnd':gradientEnd,'gradientAngle':gradientAngle,
     'framePositions':framePositions,'customPacks':customPacks,'sourceTexts':sourceTexts,'voiceTranscript':voiceTranscript,'typedBrief':typedBrief,'screenStates':screenStates,
+    if (voiceTranscriptId != null) ...{
+      'voiceTranscriptId': voiceTranscriptId,
+      'voiceTranscriptReviewed': voiceTranscriptReviewed,
+    },
     'componentPack': componentPack, 'overrides': overrides, 'assets': assets,
     'snapToGrid': snapToGrid, 'showCanvasGuides': showCanvasGuides, 'compactEditor': compactEditor,
     'screens': screens.map((e) => e.toJson()).toList(),
@@ -221,6 +228,10 @@ class StudioDraft {
     if(json['customPacks'] is Map)for(final e in (json['customPacks'] as Map).entries){if(e.value is Map)m.customPacks['${e.key}']=(e.value as Map).map((k,v)=>MapEntry('$k','$v'));}
     if(json['sourceTexts'] is Map)m.sourceTexts.addAll((json['sourceTexts'] as Map).map((k,v)=>MapEntry('$k','$v')));
     m.voiceTranscript='${json['voiceTranscript']??''}';m.typedBrief=json['typedBrief']?.toString();if(json['screenStates'] is Map)m.screenStates.addAll((json['screenStates'] as Map).map((k,v)=>MapEntry('$k','$v')));
+    if (json['voiceTranscriptId'] case final String id when id.isNotEmpty) {
+      m.voiceTranscriptId = id;
+      m.voiceTranscriptReviewed = json['voiceTranscriptReviewed'] == true;
+    }
     m.componentPack = '${json['componentPack'] ?? m.componentPack}';
     if (json['overrides'] is Map) m.overrides.addAll((json['overrides'] as Map).map((k,v) => MapEntry('$k','$v')));
     if (json['assets'] is List) {

@@ -22,7 +22,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
   final canvasKey=GlobalKey();
   final Map<String,Map<String,GlobalKey>> elementKeys={};
   Map<String,Offset> anchorOffsets={};
-  Map<String,GlobalKey> keysFor(StudioScreen screen){final keys=elementKeys.putIfAbsent(screen.id,()=>{});for(final name in screen.elements){keys.putIfAbsent(name,()=>GlobalKey());}return keys;}
+  Map<String,GlobalKey> keysFor(StudioScreen screen){final keys=elementKeys.putIfAbsent(screen.id,()=>{});keys.removeWhere((name, _) => !screen.elements.contains(name));for(final name in screen.elements){keys.putIfAbsent(name,()=>GlobalKey());}return keys;}
   void measureAnchors(Map<String,Offset> positions){
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted)return;final box=canvasKey.currentContext?.findRenderObject();if(box is! RenderBox||!box.hasSize)return;
@@ -262,6 +262,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     widget.controller.change((){if(result=='delete'){d.rules.remove(r);}else{target=result;r.target=target;}});}
   @override Widget build(BuildContext context){final c=widget.controller;return AnimatedBuilder(animation:c,builder:(context,_){
     final positions={for(int i=0;i<d.screens.length;i++)d.screens[i].id:position(i)};
+    elementKeys.removeWhere((id, _) => !positions.containsKey(id));
     final w=positions.values.fold<double>(1400,(a,p)=>p.dx+frameWidth+100>a?p.dx+frameWidth+100:a);
     final h=positions.values.fold<double>(850,(a,p)=>p.dy+frameHeight+100>a?p.dy+frameHeight+100:a);
     measureAnchors(positions);

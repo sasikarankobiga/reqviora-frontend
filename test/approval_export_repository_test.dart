@@ -182,6 +182,30 @@ void main() {
     expect(result['approvedRevisionId'], revisionId);
   });
 
+  test('Rejects exports explicitly belonging to a different project', () async {
+    const otherProject = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    final repo = repository((request) async {
+      final item = {
+        'exportId': exportId,
+        'approvedRevisionId': revisionId,
+        'projectId': otherProject,
+      };
+      return jsonResponse(
+        request.url.path.endsWith('/exports') ? [item] : item,
+      );
+    });
+
+    await expectLater(
+      repo.createExport(projectId, revisionId),
+      throwsFormatException,
+    );
+    await expectLater(repo.getExports(projectId), throwsFormatException);
+    await expectLater(
+      repo.getExport(projectId, exportId),
+      throwsFormatException,
+    );
+  });
+
   test('Loads export history', () async {
     final repo = repository((request) async {
       expect(request.url.path, '/api/projects/$projectId/exports');

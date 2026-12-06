@@ -269,6 +269,7 @@ class WorkspaceRepository {
     final batchId = DateTime.now().microsecondsSinceEpoch;
 
     for (final source in sources) {
+      if (source['superseded'] == true) continue;
       final sourceText = (source['text'] ?? '').toString();
 
       // Deterministic local rules, not AI extraction.
@@ -299,6 +300,7 @@ class WorkspaceRepository {
                   : sentence,
           'description': sentence,
           'sourceId': (source['id'] ?? '').toString(),
+          'sourceQuote': sentence,
           'status': 'suggested',
           'origin': 'local-rule',
         });

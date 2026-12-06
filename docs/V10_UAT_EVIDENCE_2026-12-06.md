@@ -11,10 +11,25 @@ This record maps available evidence to the [42-scenario checklist](UAT_CHECKLIST
 | PASS | R01–R06 | Chrome exercised 45 physical reloads, same-account concurrent tabs, browser restart and peer-tab logout. Server-side tests covered expiry and revocation. [Session](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839504) · [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280) |
 | PASS | P01–P03 | Chrome verified simulated checkout, history, receipt and entitlement persistence. Backend tests verified attempt idempotency and rejected receipt access from another account. [Payment](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839517) · [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280) |
 | PASS | A01–A02 | Chrome verified administrator MFA enrollment and sign-in and denied ordinary-user access to administration. [Administrator](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839524) · [Browser](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839546) |
-| NOT RUN | U06–U07, S01–S03, S10–S11, S14, R07, A03–A04 | Complete these browser scenarios as written. Existing API, unit and isolated checks cover portions of the requested behavior, including project access, approval, isolated OCR, simulated transaction review, and storage inventory. |
+| PASS | U06–U07 | Chrome denied a second verified account access to the first account's project. Chrome also verified policy consent, withdrawal and privacy request cancellation. [U06](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47622826215/job/145997524106) · [U07](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47622826215/job/145997523963) |
+| PASS | S01 | Chrome saved a typed source, edited and accepted one local-rule candidate, rejected another, and confirmed both decisions on server readback after entering the Builder. [Typed-source review](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746972/job/146019307383) |
+| NOT RUN | S02–S03, S10–S11, S14, R07, A03–A04 | Partial evidence and remaining checks are recorded below. |
 | BLOCKED | L01–L07 | The missing prerequisites and browser checkpoints are below. [Live backend provider results](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615158253) |
 
-**Totals** — 24 PASS, 0 FAIL, 7 BLOCKED, 11 NOT RUN, 0 N/A.
+**Verified totals** — 27 PASS, 0 FAIL, 7 BLOCKED, 8 NOT RUN, 0 N/A.
+
+## Remaining scenario coverage
+
+The application and test revisions for the follow-up checks are frontend `647d5d4ba2622756b50732598617cab3cf422eeb` and backend `ed0ab4c7b490db99c5851a7005661e0ec5094ad7`.
+
+| Scenario | Added checks and remaining evidence |
+|---|---|
+| S03 | Full voice and transcript review, including confirmation and rejection from recorded sources, remains open. |
+| S02 | Isolated Chrome passed document picker cancellation and retry. The browser API client sent synthetic TXT, DOCX and PDF to the real backend and checked parsed evidence, authenticated byte-for-byte download, unsupported input and project scope. Source editor and requirement extraction review remain open. [Browser job](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746972/job/146019307383) |
+| S10, S11 | The Builder passed screen-frame drag, undo and redo, saved-position readback and working-draft ZIP export. Component property editing and authenticated approved-revision export remain open. [Builder job](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746972/job/146019307256) · [Multi-screen job](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746972/job/146019307358) |
+| S14 | Approval and revision lifecycle still require combined browser evidence. |
+| R07 | Release login checks include 320, 768 and 1440 pixel viewports and page-level horizontal overflow. Chrome verified that Tab moves focus from email to password at login. Full keyboard and responsive Builder acceptance remain open. [Release CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746934) · [Browser job](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746972/job/146019307383) |
+| A03, A04 | Chrome showed simulated legacy reconciliation as read-only, loaded the empty AI usage report, ran storage inspection without quarantine or deletion, and displayed the empty pending privacy queue. Settlement and refund histories and populated monitoring still require browser evidence. [Administrator job](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47629746972/job/146019307373) |
 
 ## Follow-up checks for U06 and U07
 

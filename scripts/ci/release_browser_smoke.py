@@ -77,7 +77,7 @@ def verify_build(browser, directory, entrypoint):
                 )
                 origin = f"http://127.0.0.1:{server.server_port}"
                 url = origin + "/login"
-                for width in (320, 1440):
+                for width in (320, 768, 1440):
                     page.set_viewport_size({"width": width, "height": 800})
                     started = perf_counter()
                     with page.expect_response(
@@ -94,6 +94,8 @@ def verify_build(browser, directory, entrypoint):
                             raise RuntimeError(f"Unable to serve the login route: {status}")
                     page.wait_for_function("window.reqvioraPainted === true", timeout=45000)
                     page.wait_for_url(url)
+                    if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+                        raise RuntimeError(f"The login page overflows horizontally at {width}px")
                     elapsed_ms = (perf_counter() - started) * 1000
                     print(f"{entrypoint} at {width}px: {elapsed_ms:.0f} ms to first frame", flush=True)
                 verify_signed_out_studio_link(page, origin)
