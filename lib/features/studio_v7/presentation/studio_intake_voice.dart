@@ -20,7 +20,10 @@ extension _IntakePart2 on _StudioIntakePageState {
         widget.projectId == projectId &&
         identical(c.draft, originalDraft);
     final originalLanguage = language;
-    _refreshIntake(() => busy = true);
+    _refreshIntake(() {
+      busy = true;
+      notice = null;
+    });
     try {
       final consent = await confirmAction(
         context,

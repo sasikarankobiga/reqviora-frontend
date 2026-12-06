@@ -28,6 +28,38 @@ Future<void> exerciseVoiceReview(
   final voiceMode = find.widgetWithText(ChoiceChip, 'Voice');
   await tap(tester, voiceMode);
 
+  final record = find.text('Record audio');
+  final pause = find.text('Pause');
+  final resume = find.text('Resume');
+  final stop = find.text('Stop recording');
+  await tap(tester, record);
+  await wait(tester, pause);
+  await tap(tester, pause);
+  await wait(tester, resume);
+  await tap(tester, resume);
+  await wait(tester, pause);
+  await tap(tester, find.text('Cancel recording'));
+  await wait(tester, find.text('Recording cancelled.'));
+  expect(find.text('Play recording'), findsNothing);
+
+  await tap(tester, record);
+  await wait(tester, stop);
+  // Let the actual browser recorder receive input from Chrome's synthetic mic.
+  await Future<void>.delayed(const Duration(milliseconds: 1400));
+  await tap(tester, stop);
+  await wait(tester, find.text('Recording ready for review.'));
+  await tap(tester, find.text('Play recording'));
+  await wait(
+    tester,
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is OutlinedButton &&
+          widget.key == const ValueKey('studio-upload-audio') &&
+          widget.onPressed != null,
+    ),
+  );
+  expect(find.text('Unable to play this audio file.'), findsNothing);
+
   final upload = find.byKey(const ValueKey('studio-upload-audio'));
   await chooseBrowserFile(
     () => tap(tester, upload),
@@ -46,7 +78,14 @@ Future<void> exerciseVoiceReview(
 
   final transcribe = find.text('Transcribe with server');
   Future<void> submit() async {
-    await tap(tester, transcribe);
+    final enabledTranscribe = find.byWidgetPredicate(
+      (widget) =>
+          widget is OutlinedButton &&
+          widget.onPressed != null &&
+          widget.child is Text &&
+          (widget.child as Text).data == 'Transcribe with server',
+    );
+    await tap(tester, enabledTranscribe);
     await wait(tester, find.text('Transcribe recording?'));
     await tap(tester, confirm);
   }
