@@ -45,6 +45,9 @@ Future<SourceFile?> pickBrowserFile({
   input.addEventListener('change', change);
   input.addEventListener('cancel', cancel);
   try {
+    // A reused input must not retain the previous selection: choosing the
+    // same file again otherwise fires cancel rather than change in browsers.
+    input.value = '';
     input.click();
     return await selection.future.timeout(
       const Duration(minutes: 2),
