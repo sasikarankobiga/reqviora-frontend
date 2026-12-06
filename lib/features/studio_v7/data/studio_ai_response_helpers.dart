@@ -25,7 +25,7 @@ List<Map<String, String>> parseStudioBuilderSuggestions(String json) {
       item is String &&
       item.trim().isNotEmpty &&
       item.length <= 200 &&
-      !RegExp(r'[\x00-\x1f\x7f]').hasMatch(item);
+      !RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(item);
   const fields = {
     'audiences': 'audience',
     'roles': 'role',
@@ -50,12 +50,18 @@ List<Map<String, String>> parseStudioBuilderSuggestions(String json) {
   if (routes is! List || routes.length > 30) {
     throw const FormatException('Invalid navigation suggestions.');
   }
+  final seenRoutes = <(String, String, String)>{};
   for (final route in routes) {
     if (route is! Map ||
         route.length != 3 ||
         !screens.contains(route['from']) ||
         !screens.contains(route['to']) ||
-        !valid(route['trigger'])) {
+        !valid(route['trigger']) ||
+        !seenRoutes.add((
+          route['from'] as String,
+          route['to'] as String,
+          route['trigger'] as String,
+        ))) {
       throw const FormatException('Invalid navigation suggestion.');
     }
     add(
