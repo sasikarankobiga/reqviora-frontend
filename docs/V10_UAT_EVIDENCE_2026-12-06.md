@@ -25,6 +25,8 @@ The [isolated integration workflow](../.github/workflows/isolated-backend-smoke.
 | U06 | Session | After the owner signs out, verify and sign in a distinct disposable account in the same browser. Open the project overview and require the application's project request to return HTTP 404 without the fixture project name. |
 | U07 | Browser | Review the published external AI policy version, accept and withdraw consent, and verify server readback after each decision. Submit and cancel a disposable privacy request and verify the displayed status. No AI call is needed for this check. |
 
+The first U07 run found no published policy on the disposable backend. The browser job now publishes a synthetic External AI policy for this test and keeps live providers disabled. [Initial U07 fixture failure](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47622313147/job/145995929906)
+
 ## Live browser acceptance
 
 Use a fresh database, unique synthetic projects, disposable ordinary and administrator accounts, and an approved HTTPS origin. Sign in using the configured email OTP or administrator MFA. Keep provider credentials in the backend secret store. The existing live backend workflow exercises the adapters on `develop`. Browser acceptance needs an owner-approved isolated stack or an approved change to the credential-bearing workflow.
