@@ -62,7 +62,10 @@ void expectComponentPreviewLayout(
   String label,
   Map<String, dynamic> properties,
 ) {
-  final text = find.text(label);
+  final panel = find.byKey(const ValueKey('studio-preview-panel'));
+  expect(panel, findsOneWidget);
+  final text = find.descendant(of: panel, matching: find.text(label));
+  expect(text, findsOneWidget);
   final width = (properties['width'] as num) / 100;
   final opacity = (properties['opacity'] as num) / 100;
   final spacing = (properties['spacing'] as num).toDouble();
