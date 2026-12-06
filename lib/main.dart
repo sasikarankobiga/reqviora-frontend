@@ -9,7 +9,6 @@ import 'core/auth/auth_session.dart';
 import 'core/auth/browser_session_sync.dart';
 import 'core/network/api_client.dart';
 import 'core/network/session_http_client.dart';
-import 'core/auth/session_tab_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,23 +17,11 @@ Future<void> main() async {
   // Production hosts must rewrite unknown paths to index.html.
   usePathUrlStrategy();
   if (kIsWeb && !isLocalDemo) {
- feature/thikal-v4-frontend-development
-    final api = ApiClient(
-      createSessionHttpClient(),
-      requestTimeout: const Duration(seconds: 5),
-    );
-    try {
-      await restoreWithSessionTabSync(api.restoreBrowserSession);
-    } finally {
-      api.dispose();
-    }
-
     watchBrowserSession((signedIn) {
       authSession.signOut();
       if (signedIn) _restoreSession();
     });
     await _restoreSession();
- develop
   }
 
   runApp(const SessionProviderScope(child: ReqvioraApp()));

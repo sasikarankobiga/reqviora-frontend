@@ -145,7 +145,6 @@ void main() {
     expect(authSession.authenticated, isFalse);
   });
 
- feature/thikal-v4-frontend-development
   for (final status in [204, 503]) {
     test('Browser logout publication follows HTTP $status', () async {
       authSession.startBrowserSession(
@@ -256,5 +255,4 @@ void main() {
       expect(authSession.token, 'new');
     },
   );
- develop
 }

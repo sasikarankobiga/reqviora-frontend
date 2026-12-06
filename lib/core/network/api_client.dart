@@ -13,14 +13,11 @@ import 'retry_after.dart';
 
 part 'api_transport.dart';
 part 'api_session.dart';
+part 'api_browser_credentials.dart';
 part 'api_files.dart';
 
-typedef BrowserCredentials = ({
-  String userId,
-  String token,
-  DateTime expiresAt,
-  String csrf,
-});
+typedef BrowserCredentials =
+    ({String userId, String token, DateTime expiresAt, String csrf});
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message, {this.retryAfter});
@@ -37,7 +34,7 @@ class ApiClient extends _ApiTransport with _ApiSession, _ApiFiles {
   ApiClient(super.httpClient, {super.requestTimeout, super.browserSessions});
 
   static BrowserCredentials parseBrowserSession(Object? data) =>
-      _ApiSession.parseBrowserSession(data);
+      _parseBrowserCredentials(data);
 
   // GET request.
   Future<dynamic> get(String path, {String? idempotencyKey}) async {
