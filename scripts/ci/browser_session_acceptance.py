@@ -86,6 +86,29 @@ def signal(page, value):
     )
 
 
+def logout(page):
+    # A page restoring a shared session can rotate the CSRF cookie between
+    # requests. Use the same lock as the Flutter application's logout.
+    page.evaluate(
+        """name => navigator.locks.request(name, async () => {
+          const auth = 'http://127.0.0.1:5266/api/auth/browser/';
+          const challenge = await fetch(auth + 'csrf', {credentials: 'include'});
+          if (challenge.status !== 200) throw Error('Browser CSRF returned HTTP ' + challenge.status);
+          const {csrfToken} = await challenge.json();
+          const result = await fetch(auth + 'logout', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {'X-CSRF-Token': csrfToken},
+          });
+          if (result.status !== 204) throw Error('Browser logout returned HTTP ' + result.status);
+          const channel = new BroadcastChannel(name);
+          channel.postMessage('logout');
+          channel.close();
+        })""",
+        CHANNEL,
+    )
+
+
 def wait_route(page, path):
     page.wait_for_url(lambda url: urlparse(url).path == path, timeout=45000)
     page.wait_for_function("window.reqvioraPainted === true", timeout=45000)
@@ -155,9 +178,7 @@ def exercise(playwright, profile):
         wait_route(reopened, review)
         peer = open_page(context, builder)
         wait_route(peer, builder)
-        csrf = request(reopened, "/api/auth/browser/csrf", [200])["csrfToken"]
-        request(reopened, "/api/auth/browser/logout", [204], {}, csrf=csrf)
-        signal(reopened, "logout")
+        logout(reopened)
         wait_route(peer, "/login")
         peer.goto(ORIGIN + builder)
         wait_route(peer, "/login")
