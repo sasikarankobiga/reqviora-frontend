@@ -24,8 +24,8 @@ void main() {
 
   test('Rejects duplicate navigation suggestions', () {
     final raw = suggestions();
-    final routes = raw['navigation'] as List;
-    routes.add(Map<String, dynamic>.from(routes.first as Map));
+    final routes = raw['navigation'] as List<Map<String, String>>;
+    routes.add(Map<String, String>.of(routes.first));
     expect(
       () => parseStudioBuilderSuggestions(jsonEncode(raw)),
       throwsFormatException,
