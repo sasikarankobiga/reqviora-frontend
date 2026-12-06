@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   analyze-test-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
@@ -28,11 +28,28 @@ jobs:
       - name: Run tests
         run: flutter test --no-pub
 
+      - name: Install release browser tooling
+        run: |
+          python3 -m pip install playwright==1.60.0
+          python3 -m playwright install --with-deps firefox
+
       - name: Build Web
-        run: flutter build web --release --no-pub --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
+        run: flutter build web --release --no-pub --no-web-resources-cdn --output=build/release-check-js --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
+
+      - name: Launch JavaScript release in Chrome, Firefox and Edge
+        run: |
+          python3 scripts/ci/release_browser_smoke.py chrome js build/release-check-js
+          python3 scripts/ci/release_browser_smoke.py firefox js build/release-check-js
+          python3 scripts/ci/release_browser_smoke.py msedge js build/release-check-js
 
       - name: Build Wasm Web
-        run: flutter build web --wasm --release --no-pub --output=build/web-wasm --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
+        run: flutter build web --wasm --release --no-pub --no-web-resources-cdn --output=build/release-check-wasm --dart-define=REQVIORA_API_BASE_URL=https://api.example.invalid --dart-define=REQVIORA_LOCAL_DEMO=false
+
+      - name: Launch Wasm in Chrome and Edge and verify the Firefox fallback
+        run: |
+          python3 scripts/ci/release_browser_smoke.py chrome wasm build/release-check-wasm
+          python3 scripts/ci/release_browser_smoke.py msedge wasm build/release-check-wasm
+          python3 scripts/ci/release_browser_smoke.py firefox js build/release-check-wasm
 
       - name: G1 contract fixture checks
         run: |

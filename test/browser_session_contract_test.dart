@@ -145,6 +145,7 @@ void main() {
     expect(authSession.authenticated, isFalse);
   });
 
+ feature/thikal-v4-frontend-development
   for (final status in [204, 503]) {
     test('Browser logout publication follows HTTP $status', () async {
       authSession.startBrowserSession(
@@ -193,4 +194,67 @@ void main() {
       expect(authSession.token, isNull);
     });
   }
+
+  test(
+    'Refresh cooldown preserves the browser session and Retry-After',
+    () async {
+      authSession.startBrowserSession(userA, 'old', DateTime.now(), csrfA);
+      var refreshes = 0;
+      final api = client((request) async {
+        if (request.url.path == '/api/auth/browser/refresh') {
+          refreshes++;
+          return http.Response('', 429, headers: {'retry-after': '20'});
+        }
+        return http.Response('', 401);
+      });
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          api.get('/api/projects'),
+          throwsA(
+            isA<ApiException>()
+                .having((error) => error.statusCode, 'status', 429)
+                .having(
+                  (error) => error.retryAfter!.inSeconds,
+                  'retry seconds',
+                  inInclusiveRange(19, 20),
+                ),
+          ),
+        );
+      }
+      expect(refreshes, 1);
+      expect(authSession.browserUserId, userA);
+    },
+  );
+
+  test(
+    'Temporary refresh failure is visible and a later retry can recover',
+    () async {
+      authSession.startBrowserSession(userA, 'old', DateTime.now(), csrfA);
+      var refreshes = 0;
+      final api = client((request) async {
+        if (request.url.path == '/api/auth/browser/refresh') {
+          return ++refreshes == 1
+              ? http.Response('', 503)
+              : session(userA, 'new', csrfB);
+        }
+        return request.headers['authorization'] == 'Bearer new'
+            ? http.Response('{}', 200)
+            : http.Response('', 401);
+      });
+      await expectLater(
+        api.get('/api/projects'),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.statusCode,
+            'status',
+            503,
+          ),
+        ),
+      );
+      expect(authSession.browserUserId, userA);
+      expect(await api.get('/api/projects'), isEmpty);
+      expect(authSession.token, 'new');
+    },
+  );
+ develop
 }

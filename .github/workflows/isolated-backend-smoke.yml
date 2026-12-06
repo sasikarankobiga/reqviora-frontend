@@ -14,9 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [http, browser, builder, multi-builder, admin]
+        suite: [http, browser, builder, multi-builder, admin, password-reset, payment, session]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.suite == 'session' && 30 || 20 }}
     services:
       postgres:
         image: postgres:16
@@ -38,9 +38,10 @@ jobs:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ReqvioraDatabase: Host=127.0.0.1;Port=5432;Database=reqviora_isolated_smoke;Username=postgres;Password=isolated_smoke_fixture
       Jwt__Key: isolated-smoke-fixture-signing-key-not-for-production
-      AccountLinks__BaseUrl: http://127.0.0.1:3011
-      Cors__AllowedOrigins__0: http://127.0.0.1:3011
+      AccountLinks__BaseUrl: ${{ matrix.suite == 'session' && 'https://127.0.0.1:3011' || 'http://127.0.0.1:3011' }}
+      Cors__AllowedOrigins__0: ${{ matrix.suite == 'session' && 'https://127.0.0.1:3011' || 'http://127.0.0.1:3011' }}
       Security__AdminEmails__0: admin-smoke@example.test
+      Security__AdminEmails__1: admin-recovery-smoke@example.test
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Information
       Smtp__Host: 127.0.0.1
       Smtp__Port: 1025
@@ -49,14 +50,23 @@ jobs:
       AI__Enabled: 'false'
       Stitch__Enabled: 'false'
       Billing__Enabled: 'false'
+      Billing__SimulatedCheckoutEnabled: ${{ matrix.suite == 'payment' || matrix.suite == 'admin' }}
+      Billing__DefaultProjectPriceUsdMinor: '1299'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: ee3d82c403f21cfe1a9f85cbe93c0109db7790c1
+          ref: ed0ab4c7b490db99c5851a7005661e0ec5094ad7
           path: .backend
           persist-credentials: false
+      - name: Verify checked-out backend identity
+        working-directory: .backend
+        run: |
+          expected=ed0ab4c7b490db99c5851a7005661e0ec5094ad7
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$expected"
+          echo "Backend acceptance commit: $actual"
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: .backend/global.json
@@ -65,24 +75,45 @@ jobs:
           flutter-version: '3.47.6'
           channel: stable
           cache: true
+      - name: Set up trusted loopback HTTPS for Chrome
+        if: matrix.suite == 'session'
+        run: bash scripts/ci/prepare_browser_tls.sh
       - name: Start isolated real backend
         working-directory: .backend
         shell: bash
+        env:
+          RUN_POLICY_UAT: ${{ matrix.suite == 'browser' }}
         run: |
+          api=http://127.0.0.1:5266
+          curl_flags=(-fsS --max-time 4)
+          if [[ -n "${REQVIORA_BROWSER_TLS_DIR:-}" ]]; then
+            api=https://127.0.0.1:5266
+            curl_flags+=(--cacert "$REQVIORA_BROWSER_TLS_DIR/ca.crt")
+          fi
           dotnet tool restore
           dotnet build src/Reqviora.Api --configuration Debug
           dotnet ef database update --no-build --project src/Reqviora.Infrastructure --startup-project src/Reqviora.Api --context ReqvioraDbContext
           PGPASSWORD=isolated_smoke_fixture psql -h 127.0.0.1 -U postgres -d reqviora_isolated_smoke -v ON_ERROR_STOP=1 \
             -f database/reqviora_review/001_create_review_store.sql \
             -f database/reqviora_review/002_create_clarifications.sql
-          dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls http://127.0.0.1:5266 > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
+          policy_env=()
+          if [[ "$RUN_POLICY_UAT" == true ]]; then
+            policy_env+=(
+              'Policies__external-ai__Published=true'
+              'Policies__external-ai__Version=isolated-browser-uat-v1'
+              'Policies__external-ai__Text=Synthetic consent fixture for isolated browser acceptance. No provider calls are enabled.'
+            )
+          fi
+          env "${policy_env[@]}" dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls "$api" > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
           for i in {1..60}; do
-            if curl -fsS http://127.0.0.1:5266/health/live >/dev/null && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
+            if curl "${curl_flags[@]}" "$api/health/live" >/dev/null &&
+               curl "${curl_flags[@]}" "$api/health/ready" >/dev/null &&
+               curl -fsS --max-time 4 http://127.0.0.1:8025/api/v1/messages >/dev/null; then
               exit 0
             fi
             sleep 2
           done
-          echo 'Isolated services did not start.'
+          echo 'Isolated services did not become live and ready.'
           exit 1
       - name: Run actual Flutter repository HTTP integration
         if: matrix.suite == 'http'
@@ -100,7 +131,7 @@ jobs:
           exit "$status"
 
       - name: Run Chrome browser acceptance
-        if: matrix.suite != 'http'
+        if: matrix.suite != 'http' && matrix.suite != 'session'
         shell: bash
         run: |
           python3 scripts/ci/mailbox_bridge.py > "$RUNNER_TEMP/reqviora-mailbox-bridge.log" 2>&1 &
@@ -111,10 +142,17 @@ jobs:
           curl -fsS -D - -o /dev/null -H 'Origin: http://127.0.0.1:3011' http://127.0.0.1:8026/api/v1/messages | grep -i '^Access-Control-Allow-Origin: http://127.0.0.1:3011'
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_PASSWORD_RESET_SMOKE=${{ matrix.suite == 'password-reset' }} --dart-define=REQVIORA_PAYMENT_SMOKE=${{ matrix.suite == 'payment' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
           if [ "${{ matrix.suite }}" = "browser" ]; then
             python3 -m json.tool build/integration_response_data.json
           fi
+      - name: Verify HTTPS cookies, CSRF, browser restart and cross-tab sessions
+        if: matrix.suite == 'session'
+        run: |
+          python3 -m pip install playwright==1.60.0
+          flutter pub get
+          flutter build web --debug --no-pub --no-web-resources-cdn --output=build/browser-session --dart-define=REQVIORA_API_BASE_URL=https://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
+          python3 scripts/ci/browser_session_acceptance.py
       - name: Report administrator MFA HTTP outcomes on failure
         if: failure() && matrix.suite == 'admin'
         shell: bash

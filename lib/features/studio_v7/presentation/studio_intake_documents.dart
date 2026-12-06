@@ -100,14 +100,14 @@ extension _IntakePart1 on _StudioIntakePageState {
                       'ஆவண உரை பிரித்தெடுக்கப்பட்டது. பகுப்பாய்வுக்கு முன் சரிபார்க்கவும் அல்லது திருத்தவும்.',
                     ),
       );
-    } catch (e) {
+    } catch (_) {
       if (currentOperation()) {
         _refreshIntake(
           () =>
               notice = uiText(
                 context,
-                'Upload failed: $e',
-                'பதிவேற்றம் தோல்வியடைந்தது: $e',
+                'Upload failed. Check the document and try again.',
+                'பதிவேற்றம் தோல்வியடைந்தது. ஆவணத்தை சரிபார்த்து மீண்டும் முயலவும்.',
               ),
         );
       }
@@ -200,8 +200,10 @@ extension _IntakePart1 on _StudioIntakePageState {
           () =>
               notice = uiText(
                 context,
-                'Document is uploaded, but extraction failed: $e',
-                'ஆவணம் பதிவேற்றப்பட்டது. ஆனால் உரையைப் பிரித்தெடுக்க முடியவில்லை: $e',
+                isExternalAiConsentError(e)
+                    ? externalAiConsentMessage
+                    : 'Document is uploaded, but extraction failed. Try again.',
+                'ஆவணம் பதிவேற்றப்பட்டது. ஆனால் உரையைப் பிரித்தெடுக்க முடியவில்லை. மீண்டும் முயலவும்.',
               ),
         );
       }

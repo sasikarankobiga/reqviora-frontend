@@ -172,6 +172,39 @@ void main() {
     await expectLater(repo.getStatus(jobId), throwsA(isA<ApiException>()));
   });
 
+  test('Rejects a job owned by another authenticated browser account', () async {
+    authSession.startBrowserSession(
+      projectId,
+      'test-session',
+      DateTime.now().add(const Duration(minutes: 10)),
+      'test-csrf',
+    );
+    final repo = repository((request) async => jobResponse('running'));
+    await expectLater(repo.getStatus(jobId), throwsA(isA<ApiException>()));
+    await expectLater(repo.cancel(jobId), throwsA(isA<ApiException>()));
+  });
+
+  test('Accepts cancellation for the authenticated browser owner', () async {
+    authSession.startBrowserSession(
+      ownerId,
+      'test-session',
+      DateTime.now().add(const Duration(minutes: 10)),
+      'test-csrf',
+    );
+    final repo = repository((request) async => jobResponse('cancelled'));
+    final job = await repo.cancel(jobId);
+    expect(job.ownerId, ownerId);
+    expect(job.state, AiJobState.cancelled);
+  });
+
+  test('Rejects malformed cancellation owner without a type error', () async {
+    final repo = repository((request) async => http.Response(
+      jsonEncode({'id': jobId, 'ownerId': 42, 'state': 'cancelled'}),
+      200,
+    ));
+    await expectLater(repo.cancel(jobId), throwsA(isA<ApiException>()));
+  });
+
   test('Polling stops at its configured attempt limit', () async {
     var calls = 0;
 

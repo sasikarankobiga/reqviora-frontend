@@ -9,11 +9,15 @@ import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/core/network/session_http_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
+import 'package:reqviora_frontend/features/billing/data/billing_repository.dart';
+import 'package:reqviora_frontend/features/privacy/data/policy_center_repository.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 import 'package:reqviora_frontend/app/reqviora_app.dart';
 
 import 'browser_audio_picker_checks.dart';
 import 'browser_admin_mfa_checks.dart';
+import 'browser_password_reset_checks.dart';
+import 'browser_simulated_payment_checks.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
@@ -69,12 +73,17 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  if (const bool.fromEnvironment('REQVIORA_PASSWORD_RESET_SMOKE')) {
+    registerPasswordResetCheck(_mail, _waitFor, _tap);
+    return;
+  }
   if (const bool.fromEnvironment('REQVIORA_ADMIN_SMOKE')) {
     registerAdminMfaCheck(_mail, _waitFor, _tap);
     return;
   }
   const builderSuite = bool.fromEnvironment('REQVIORA_BUILDER_SMOKE');
-  if (!builderSuite) {
+  const paymentSuite = bool.fromEnvironment('REQVIORA_PAYMENT_SMOKE');
+  if (!builderSuite && !paymentSuite) {
     registerStudioRecoveryCheck();
     registerAudioPickerChecks();
   }
@@ -124,7 +133,7 @@ void main() {
     var otp = await _mail(mail, 'REQVIORA login verification');
     expect(RegExp(r'^\d{6}$').hasMatch(otp), isTrue);
     await tester.ensureVisible(otpField);
-    if (!builderSuite) {
+    if (!builderSuite && !paymentSuite) {
       // A different, well-formed code must not open an authenticated session.
       // Use the isolated mailbox value only to ensure the test code differs.
       final wrongCode = otp == '000000' ? '000001' : '000000';
@@ -181,6 +190,10 @@ void main() {
     addTearDown(transport.dispose);
     final project = await transport.get('/api/projects/$id') as Map;
     expect(project['name'], 'Browser CI project');
+    if (paymentSuite) {
+      await exerciseSimulatedPayment(tester, id, BillingRepository(transport), _waitFor, _tap);
+      return;
+    }
     appRouter.go('/account');
     await _tap(tester, find.byKey(const ValueKey('profile-edit')));
     final editName = find.byKey(const ValueKey('profile-edit-name'));
@@ -217,6 +230,29 @@ void main() {
       await _waitFor(tester, find.text('Review Summary'));
       await verifyBuilderReadback(transport, id);
     } else {
+    appRouter.go('/policies/external-ai');
+    await _waitFor(tester, find.text('External AI Policy'));
+    final policies = PolicyCenterRepository(transport);
+    final published = (await policies.published()).singleWhere(
+      (policy) => policy.key == 'external-ai',
+    );
+    expect(find.text('Version ${published.version}'), findsOneWidget);
+    final accept = find.text('Accept this version');
+    final withdraw = find.text('Withdraw external AI consent');
+    Future<void> verifyDecision(bool accepted) async {
+      final current = (await policies.current()).singleWhere(
+        (decision) => PolicyCenterRepository.matches(published, decision),
+      );
+      expect(current.accepted, accepted);
+      expect(current.decidedAt, isNotNull);
+    }
+    await _tap(tester, accept);
+    await _waitFor(tester, withdraw);
+    await verifyDecision(true);
+    await _tap(tester, withdraw);
+    await _waitFor(tester, accept);
+    await verifyDecision(false);
+
     appRouter.go('/privacy');
     await _tap(tester, find.text('Request account deletion'));
     final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
@@ -231,6 +267,7 @@ void main() {
       of: find.byType(AlertDialog), matching: find.text('Cancel request'),
     ));
     await _waitFor(tester, find.text('Cancelled'));
+    debugPrint('U07 PASS: published policy version, consent readback, withdrawal and privacy request status');
 
     appRouter.go('/administration/privacy');
     await _waitFor(tester, find.text('Administrator MFA authorization is required.'));
@@ -243,6 +280,15 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey('admin-load')));
     await _waitFor(tester, find.text('You are not authorized to access administration.'));
     expect(find.byKey(const ValueKey('admin-open-mfa-recovery')), findsNothing);
+    await expectLater(
+      transport.post('/api/security/admin-mfa/recovery/request', {
+        'adminEmail': 'admin-smoke@example.test',
+      }),
+      throwsA(isA<ApiException>().having(
+        (error) => error.statusCode, 'HTTP status', 403,
+      )),
+    );
+    expect(authSession.authenticated, isTrue);
     }
     await AuthRepository(browser).logout();
     await _waitFor(tester, email);

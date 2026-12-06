@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/auth/browser_session_sync.dart';
 import '../domain/registration_result.dart';
 import '../domain/login_challenge.dart';
 
@@ -78,14 +79,16 @@ class AuthRepository {
 
     final path =
         api.browserSessions ? '/api/auth/browser/login' : '/api/auth/login';
-    final result = await api.post(path, {
-      'email': email.trim(),
-      'password': password,
-      if (otpCode != null && otpCode.isNotEmpty) 'otpCode': otpCode,
-    });
-
-    _ensureCurrentLogin(attempt, generation);
-    _acceptSession(result);
+    await _submitSession(
+      path,
+      {
+        'email': email.trim(),
+        'password': password,
+        if (otpCode != null && otpCode.isNotEmpty) 'otpCode': otpCode,
+      },
+      attempt,
+      generation,
+    );
   }
 
   Future<LoginChallenge> startLoginChallenge(
@@ -117,14 +120,34 @@ class AuthRepository {
         api.browserSessions
             ? '/api/auth/browser/login/challenge/verify'
             : '/api/auth/login/challenge/verify';
-    final result = await api.post(path, {
-      'email': email.trim(),
-      'password': password,
-      'otpCode': otpCode.trim(),
-      'challengeId': challenge.id,
-    });
-    _ensureCurrentLogin(attempt, generation);
-    _acceptSession(result);
+    await _submitSession(
+      path,
+      {
+        'email': email.trim(),
+        'password': password,
+        'otpCode': otpCode.trim(),
+        'challengeId': challenge.id,
+      },
+      attempt,
+      generation,
+    );
+  }
+
+  Future<void> _submitSession(
+    String path,
+    Map<String, dynamic> body,
+    int attempt,
+    int generation,
+  ) {
+    Future<void> submit() async {
+      _ensureCurrentLogin(attempt, generation);
+      final result = await api.post(path, body);
+      _ensureCurrentLogin(attempt, generation);
+      _acceptSession(result);
+      if (api.browserSessions) notifyBrowserSession(signedIn: true);
+    }
+
+    return api.browserSessions ? withBrowserCookieLock(submit) : submit();
   }
 
   void _ensureCurrentLogin(int attempt, int generation) {

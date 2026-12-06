@@ -82,6 +82,13 @@ class AiJobRepository {
     }
   }
 
+  bool _matchesOwner(String ownerId) {
+    final currentOwner = authSession.browserUserId;
+    return _validGuid(ownerId) &&
+        (currentOwner == null ||
+            currentOwner.toLowerCase() == ownerId.toLowerCase());
+  }
+
   Future<AiJobStatus> submit(
     String prompt, {
     required String projectId,
@@ -152,7 +159,7 @@ class AiJobRepository {
     if (id is! String ||
         id.toLowerCase() != jobId.toLowerCase() ||
         ownerId is! String ||
-        !_validGuid(ownerId)) {
+        !_matchesOwner(ownerId)) {
       throw const ApiException(502, 'Invalid AI job identity.');
     }
 
@@ -183,13 +190,17 @@ class AiJobRepository {
     if (!_validGuid(jobId)) throw ArgumentError('Invalid AI job ID.');
     final raw = await api.post('$basePath/$jobId/cancel', const {});
     _checkSession(generation);
-    if (raw is! Map || raw['id'] != jobId) {
+    if (raw is! Map ||
+        raw['id'] is! String ||
+        (raw['id'] as String).toLowerCase() != jobId.toLowerCase() ||
+        raw['ownerId'] is! String ||
+        !_matchesOwner(raw['ownerId'] as String)) {
       throw const ApiException(502, 'Invalid AI job cancellation response.');
     }
     final state = _parseState(raw['state']);
     return AiJobStatus(
       id: jobId,
-      ownerId: raw['ownerId'] as String?,
+      ownerId: raw['ownerId'] as String,
       state: state,
       referenceId: readBusinessReference(raw['referenceId'], 'AIJ'),
     );

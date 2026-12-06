@@ -4,6 +4,7 @@ mixin _ApiSession on _ApiTransport {
   Future<bool>? _refreshInFlight;
   int? _refreshGeneration;
   int? _browserLogoutGeneration;
+  ({int generation, DateTime until})? _browserRefreshCooldown;
 
   bool _canRefresh(String path, _SessionSnapshot snapshot) =>
       !path.startsWith('/api/auth/') &&
@@ -73,10 +74,27 @@ mixin _ApiSession on _ApiTransport {
 
   Future<bool> _exchangeRefresh(_SessionSnapshot snapshot) async {
     if (browserSessions) {
+      final cooldown = _browserRefreshCooldown;
+      final now = DateTime.now();
+      if (cooldown != null &&
+          cooldown.generation == snapshot.generation &&
+          cooldown.until.isAfter(now)) {
+        throw ApiException(
+          429,
+          'Session refresh is rate limited. Try again shortly.',
+          retryAfter: cooldown.until.difference(now),
+        );
+      }
       try {
-        final csrf = authSession.csrfToken;
-        if (csrf == null) return false;
-        final result = await _browserRefresh(snapshot.generation, csrf);
+        final result = await withBrowserCookieLock(() async {
+          _ensureSession(snapshot.generation);
+          final csrf =
+              sharedBrowserCookieJar
+                  ? await _browserCsrf(snapshot.generation)
+                  : authSession.csrfToken;
+          if (csrf == null) throw const ApiException(401, 'Session expired.');
+          return _browserRefresh(snapshot.generation, csrf);
+        });
         if (authSession.generation != snapshot.generation) return false;
         if (result.userId != authSession.browserUserId) {
           authSession.signOut(expired: true);
@@ -89,9 +107,23 @@ mixin _ApiSession on _ApiTransport {
           result.csrf,
         );
       } on ApiException catch (error) {
+        _ensureSession(snapshot.generation);
         if (authSession.generation == snapshot.generation &&
             (error.statusCode == 401 || error.statusCode == 403)) {
           authSession.signOut(expired: true);
+        }
+        if (error.statusCode == 429) {
+          _browserRefreshCooldown = (
+            generation: snapshot.generation,
+            until: DateTime.now().add(
+              error.retryAfter ?? const Duration(seconds: 5),
+            ),
+          );
+        }
+        if (error.statusCode == 429 ||
+            error.statusCode == 0 ||
+            error.statusCode >= 500) {
+          rethrow;
         }
         return false;
       }
@@ -174,8 +206,10 @@ mixin _ApiSession on _ApiTransport {
     if (!browserSessions || authSession.authenticated) return;
     final generation = authSession.generation;
     try {
-      final csrf = await _browserCsrf(generation);
-      final result = await _browserRefresh(generation, csrf);
+      final result = await withBrowserCookieLock(() async {
+        final csrf = await _browserCsrf(generation);
+        return _browserRefresh(generation, csrf);
+      });
       if (authSession.generation == generation) {
         authSession.startBrowserSession(
           result.userId,
@@ -193,6 +227,7 @@ mixin _ApiSession on _ApiTransport {
     _browserLogoutGeneration = generation;
     await _refreshInFlight;
     _ensureSession(generation);
+ feature/thikal-v4-frontend-development
     final csrf = authSession.csrfToken;
     if (csrf == null) return;
     final response = await _network(
@@ -204,6 +239,25 @@ mixin _ApiSession on _ApiTransport {
     _ensureSession(generation);
     _parse(response);
     authSession.confirmBrowserLogout(generation);
+
+    await withBrowserCookieLock(() async {
+      _ensureSession(generation);
+      final csrf =
+          sharedBrowserCookieJar
+              ? await _browserCsrf(generation)
+              : authSession.csrfToken;
+      if (csrf == null) return;
+      final response = await _network(
+        () => _http.post(
+          _uri('/api/auth/browser/logout'),
+          headers: {'X-CSRF-Token': csrf},
+        ),
+      );
+      _ensureSession(generation);
+      _parse(response);
+      notifyBrowserSession(signedIn: false);
+    });
+ develop
   }
 
   Future<BrowserCredentials> _browserRefresh(

@@ -1,3 +1,50 @@
+# REQVIORA V10 — Connected Flutter Web frontend
+
+REQVIORA is a requirements and project design workspace with an eight-step Studio, interactive prototype, supported exports and authorized administration. The connected frontend uses the [.NET backend](https://github.com/sasikarankobiga/reqviora-backend) for authentication, authorization, persistence and provider integrations.
+
+## Start here
+
+| Task | Guide |
+|---|---|
+| Set up both repositories | [Developer onboarding](docs/DEVELOPER_ONBOARDING.md) |
+| Run connected development | [Frontend run guide](docs/REQVIORA_FRONTEND_RUN_GUIDE.md) |
+| Use the application | [User manual](docs/USER_MANUAL.md) |
+| Administer authorized resources | [Administrator manual](docs/ADMINISTRATOR_MANUAL.md) |
+| Record acceptance | [UAT checklist](docs/UAT_CHECKLIST.md) |
+| Review release evidence | [Release notes](docs/RELEASE_NOTES.md), [changelog](CHANGELOG.md) |
+| Transfer ownership | [Project handover](docs/PROJECT_HANDOVER.md) |
+
+## Development quick start
+
+Install the Flutter version pinned by current CI, Chrome, and the .NET SDK specified by the backend global.json. Run from the directory containing pubspec.yaml:
+
+```powershell
+flutter doctor
+flutter pub get
+flutter gen-l10n
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+Do not regenerate the existing project with flutter create. Follow the run guide for an isolated database, trusted HTTPS, exact CORS origins and a compatible backend revision. Use frontend port 3011 and backend port 5266; preserve protected demo ports 3001/5265 and their resources. Use REQVIORA_LOCAL_DEMO=false for connected acceptance. Browser session restoration uses server-managed HttpOnly cookies and CSRF exchange. Flutter Web is the application target; mobile and desktop design profiles are previews.
+
+## Application workflow
+
+Verified account and email OTP → My Projects → Create Project → Idea & Sources → Studio steps 1–8 → Preview → Validation and supported export.
+
+External AI, OCR, transcription and hosted storage require approved configuration. Simulated checkout is isolated and never accepts real card details. Administrator actions require server authorization and MFA. Review release notes for exact evidence and outstanding live browser/deployment gates.
+
+## Contribution
+
+Follow [CONTRIBUTING.md](CONTRIBUTING.md), preserve team changes, and verify the exact frontend/backend revision pair. Isolated acceptance does not establish production readiness.
+
+## Historical documentation
+
+The following historical V4/V9/V10 package notes are retained for reference only. Their commands, ports, local account behavior, and verification claims do not describe the current connected environment.
+
+<details>
+<summary>Historical source package notes</summary>
+
 # REQVIORA — Flutter Web Frontend V4 (Clean Architecture)
 
 Web workspace for the REQVIORA design/Second Brain project. Uses the **.NET SDK 10.0.400** backend REST API; Flutter is a separate Dart toolchain and is NOT built by Visual Studio's C# compiler.
@@ -104,3 +151,6 @@ Frontend-only local mode is the default. Source-compatible API/back-end mode (no
 
 ## V10 upgrade
 See V10_LOCKED_CHANGES_REPORT.md for all 12 approved corrections, limitations and verification status. Run RUN_V10_WINDOWS.bat; VERIFY_V10_WINDOWS.bat checks the build on an installed Flutter SDK.
+
+
+</details>

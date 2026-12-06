@@ -15,6 +15,7 @@ import '../domain/billing_models.dart';
 import '../domain/hosted_checkout_port.dart';
 import 'billing_checkout_dialog.dart';
 import 'billing_widgets.dart';
+import 'simulated_billing_section.dart';
 
 final billingRepositoryProvider = Provider(
   (ref) => BillingRepository(ref.watch(apiClientProvider)),
@@ -123,6 +124,16 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final actor = projectMemberActorId(authSession.token)?.toLowerCase();
       final pricing = await _repository.pricing(widget.projectId);
       if (!_isCurrent(operation)) return;
+      final owner = members.any(
+        (item) => item.isOwner && item.userId.toLowerCase() == actor,
+      );
+      if (pricing.simulatedCheckoutEnabled) {
+        setState(() {
+          _owner = owner;
+          _pricing = pricing;
+        });
+        return;
+      }
       PaymentDetails? status;
       try {
         status = await _repository.status(widget.projectId);
@@ -133,9 +144,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final history = await _repository.history(widget.projectId);
       if (!_isCurrent(operation)) return;
       setState(() {
-        _owner = members.any(
-          (item) => item.isOwner && item.userId.toLowerCase() == actor,
-        );
+        _owner = owner;
         _pricing = pricing;
         _status = status;
         _history = history.items;
@@ -199,7 +208,8 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   Widget build(BuildContext context) {
     final pricing = _pricing;
     final status = _status;
-    final access = ref.watch(projectAccessProvider(widget.projectId)).asData?.value;
+    final access =
+        ref.watch(projectAccessProvider(widget.projectId)).asData?.value;
     return AppShell(
       pageTitle: uiText(context, 'Project Billing', 'திட்ட கட்டணம்'),
       projectId: widget.projectId,
@@ -227,36 +237,55 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          if (pricing != null) ...[
+          if (pricing?.simulatedCheckoutEnabled == true && _owner)
+            SimulatedBillingSection(
+              key: ValueKey('simulated-${widget.projectId}-$_generation'),
+              projectId: widget.projectId,
+              price: pricing!.displayAmount,
+              repository: _repository,
+              entitled: access?.paid == true,
+              onRecorded:
+                  () => ref.invalidate(projectAccessProvider(widget.projectId)),
+            )
+          else if (pricing != null) ...[
             if (access != null) Chip(label: Text(projectAccessLabel(access))),
             BillingPricingCard(
               pricing: pricing,
               checkoutEnabled:
                   _owner &&
                   pricing.gatewayEnabled &&
-                  (access == null || !access.enabled || !(access.free || access.paid || access.pending)) &&
+                  (access == null ||
+                      !access.enabled ||
+                      !(access.free || access.paid || access.pending)) &&
                   status?.entitled != true &&
                   !_busy,
               onCheckout: _checkout,
             ),
           ],
           const SizedBox(height: 12),
-          BillingStatusCard(status: status, busy: _busy, onVerify: _poll),
+          if (pricing?.simulatedCheckoutEnabled != true)
+            BillingStatusCard(status: status, busy: _busy, onVerify: _poll),
           const SizedBox(height: 12),
-          BillingHistoryList(
-            projectId: widget.projectId,
-            items: _history,
-            repository: _repository,
-          ),
+          if (pricing?.simulatedCheckoutEnabled != true)
+            BillingHistoryList(
+              projectId: widget.projectId,
+              items: _history,
+              repository: _repository,
+            ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: _busy ? null : () {
-                  ref.invalidate(projectAccessProvider(widget.projectId));
-                  _load();
-                },
+                onPressed:
+                    _busy
+                        ? null
+                        : () {
+                          ref.invalidate(
+                            projectAccessProvider(widget.projectId),
+                          );
+                          _load();
+                        },
                 icon: const Icon(Icons.refresh),
                 label: const LocalizedUiText('Refresh'),
               ),

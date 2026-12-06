@@ -1,5 +1,10 @@
 import 'studio_models.dart';
 
+// Match the backend Stitch mapper's bounded, plain-text title and labels.
+bool _validImportedText(String value, int maxLength) =>
+    value.length <= maxLength &&
+    !RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(value);
+
 StudioScreen validateImportedStitchScreen(dynamic raw, String expectedId) {
   if (raw is! Map ||
       raw['id'] != expectedId ||
@@ -7,6 +12,7 @@ StudioScreen validateImportedStitchScreen(dynamic raw, String expectedId) {
       raw['generated'] != true ||
       raw['name'] is! String ||
       (raw['name'] as String).trim().isEmpty ||
+      !_validImportedText(raw['name'] as String, 120) ||
       raw['elements'] is! List ||
       raw['features'] is! List ||
       raw['properties'] is! Map) {
@@ -44,6 +50,8 @@ StudioScreen validateImportedStitchScreen(dynamic raw, String expectedId) {
     if (property is! Map ||
         property['kind'] is! String ||
         property['label'] is! String ||
+        !_validImportedText(property['label'] as String, 160) ||
+        property.keys.any((key) => key is! String) ||
         ![...componentKinds, 'Header'].contains(property['kind'])) {
       throw const FormatException('Unsupported imported component.');
     }

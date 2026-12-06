@@ -67,6 +67,7 @@ extension _BillingDirectory on _AdminBillingPageState {
                 '${item.amount.toStringAsFixed(2)} ${item.currency} · ${_billingStatus(item.status)}',
               ),
               subtitle: Text(
+                '${item.simulated ? '${_t('Simulated', 'உருவகம்')} · ' : ''}'
                 '${item.orderReference}\n${_t('Project', 'திட்டம்')}: ${item.projectId}',
               ),
               isThreeLine: true,

@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 
 import '../config/app_config.dart';
 import '../auth/auth_session.dart';
+import '../auth/browser_session_sync.dart';
 import 'backend_connection.dart';
 import 'retry_after.dart';
 

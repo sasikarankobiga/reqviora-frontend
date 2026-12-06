@@ -8,7 +8,7 @@ extension StudioPendingSubmission on StudioJobRecovery {
     try {
       final value = storage.read(_pendingKey);
       if (value == null) return null;
-      if (!StudioJobRecovery._guid.hasMatch(value)) {
+      if (!StudioJobRecovery._validId(value)) {
         return null;
       }
       return value;
@@ -18,7 +18,7 @@ extension StudioPendingSubmission on StudioJobRecovery {
   }
 
   bool rememberPendingKey(String key) {
-    if (_scope == null || !StudioJobRecovery._guid.hasMatch(key)) {
+    if (_scope == null || !StudioJobRecovery._validId(key)) {
       return false;
     }
     try {
@@ -34,7 +34,7 @@ extension StudioPendingSubmission on StudioJobRecovery {
   bool acknowledgePending(String key, String jobId) {
     if (_scope == null ||
         readPendingKey() != key ||
-        !StudioJobRecovery._guid.hasMatch(jobId)) {
+        !StudioJobRecovery._validId(jobId)) {
       return false;
     }
 

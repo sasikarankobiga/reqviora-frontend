@@ -1,6 +1,6 @@
 # REQVIORA Frontend Run Guide
 
-Updated: 2026-12-04 (Asia/Colombo)
+Updated: 2026-12-06 (Asia/Colombo)
 
 ## Prerequisites
 
@@ -30,6 +30,28 @@ dotnet run --project .\src\Reqviora.Api --no-launch-profile --urls https://local
 Build the connected frontend with `REQVIORA_API_BASE_URL=https://localhost:5266` and `REQVIORA_LOCAL_DEMO=false`, then serve `build/web` over trusted HTTPS on port 3011. Use the same host name for both origins. Keep ports 3001 and 5265 reserved for the protected demo.
 
 For a fresh SQL Server database, apply the backend EF migrations followed by `database/reqviora_review/001_create_review_store.sqlserver.sql` and `database/reqviora_review/002_create_clarifications.sqlserver.sql` from the backend repository. The review tables are provisioned independently of EF. Use the corresponding PostgreSQL scripts with a PostgreSQL database. A 200 from `/health/live` and a 503 from `/health/ready` can indicate a missing review schema. Consult the backend health logs to identify the failed dependency.
+
+## Isolated Windows LAN acceptance
+
+Confirm that the development host owns `192.168.1.200` with `Get-NetIPAddress -AddressFamily IPv4 -IPAddress 192.168.1.200`. Use an approved certificate with this IP as a subject alternative name and trust its issuer on each desktop and mobile test device. Keep demo listeners and databases separate.
+
+Set backend `Cors__AllowedOrigins__0=https://192.168.1.200:3011` and `AccountLinks__BaseUrl=https://192.168.1.200:3011`. Supply the isolated database connection, mail settings, and Kestrel certificate through the backend environment or secret store. With Kestrel's default HTTPS certificate configured, start the backend from its checkout:
+
+```powershell
+dotnet run --project .\src\Reqviora.Api --no-launch-profile --urls https://192.168.1.200:5266
+```
+
+Build the frontend against this API origin and serve `build/web` with an HTTPS site bound to `192.168.1.200:3011`. Configure SPA fallback for non-file routes and serve `.mjs` as `text/javascript` and `.wasm` as `application/wasm` when hosting a Wasm build.
+
+```powershell
+flutter build web --release --no-pub `
+  --dart-define=REQVIORA_API_BASE_URL=https://192.168.1.200:5266 `
+  --dart-define=REQVIORA_LOCAL_DEMO=false
+```
+
+An administrator can allow inbound TCP 3011 and 5266 on the Windows Private firewall profile, scoped to the approved test subnet. Validate both listeners from a separate LAN device with `Test-NetConnection 192.168.1.200 -Port 3011` and the corresponding 5266 check. Request `/health/live` and `/health/ready` on the API and require HTTP 200. In an actual browser, sign in with a disposable account, refresh a project deep link, and verify that a second tab returns to sign-in after logout. Confirm CORS returns the exact frontend origin and that the session cookies carry the Secure and HttpOnly flags. Administrators must complete MFA again after a cold reload.
+
+The simulated checkout is verified on loopback through its isolated guard. Keep it disabled on this LAN configuration.
 
 ## Verification
 

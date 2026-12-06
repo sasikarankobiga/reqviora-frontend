@@ -68,6 +68,16 @@ void main() {
     expect(recovery.readPendingKey(), isNull);
   });
 
+  test('Empty GUID cannot become a request or job receipt', () {
+    const empty = '00000000-0000-0000-0000-000000000000';
+    expect(recovery.rememberPendingKey(empty), isFalse);
+    expect(recovery.rememberPendingKey(request), isTrue);
+    expect(recovery.acknowledgePending(request, empty), isFalse);
+    expect(recovery.readPendingKey(), request);
+    recovery.remember(empty);
+    expect(recovery.read(), isNull);
+  });
+
   test('Pending storage contains only the request identity', () {
     recovery.rememberPendingKey(request);
     expect(
