@@ -1,7 +1,9 @@
 """Exercise real cookies, simultaneous reloads and restart on isolated Chrome."""
 
 import json
+import os
 import re
+import ssl
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -15,7 +17,8 @@ from playwright.sync_api import sync_playwright
 from release_browser_smoke import ReleaseHandler
 
 
-ORIGIN = "http://127.0.0.1:3011"
+ORIGIN = "https://127.0.0.1:3011"
+API = "https://127.0.0.1:5266"
 MAILPIT = "http://127.0.0.1:8025/api/v1"
 ADDRESS = "browser-session@example.test"
 PASSWORD = "IsolatedBrowserSession123!"
@@ -66,12 +69,12 @@ def mailbox(subject):
 
 def request(page, path, expected, data=None, bearer=None, csrf=None):
     result = page.evaluate(
-        """async ({path, expected, data, bearer, csrf}) => {
+        """async ({origin, path, expected, data, bearer, csrf}) => {
           const headers = {Accept: 'application/json'};
           if (data !== null) headers['Content-Type'] = 'application/json';
           if (bearer) headers.Authorization = 'Bearer ' + bearer;
           if (csrf) headers['X-CSRF-Token'] = csrf;
-          const response = await fetch('http://127.0.0.1:5266' + path, {
+          const response = await fetch(origin + path, {
             credentials: 'include',
             method: data === null ? 'GET' : 'POST',
             body: data === null ? null : JSON.stringify(data),
@@ -80,9 +83,9 @@ def request(page, path, expected, data=None, bearer=None, csrf=None):
           if (!expected.includes(response.status)) {
             throw Error(path + ' returned HTTP ' + response.status);
           }
-          return response.status === 204 ? null : response.json();
+          return response.ok && response.status !== 204 ? response.json() : null;
         }""",
-        dict(path=path, expected=expected, data=data, bearer=bearer, csrf=csrf),
+        dict(origin=API, path=path, expected=expected, data=data, bearer=bearer, csrf=csrf),
     )
     return result
 
@@ -102,8 +105,8 @@ def logout(page):
     # A page restoring a shared session can rotate the CSRF cookie between
     # requests. Use the same lock as the Flutter application's logout.
     page.evaluate(
-        """name => navigator.locks.request(name, async () => {
-          const auth = 'http://127.0.0.1:5266/api/auth/browser/';
+        """([name, origin]) => navigator.locks.request(name, async () => {
+          const auth = origin + '/api/auth/browser/';
           const challenge = await fetch(auth + 'csrf', {credentials: 'include'});
           if (challenge.status !== 200) throw Error('Browser CSRF returned HTTP ' + challenge.status);
           const {csrfToken} = await challenge.json();
@@ -117,7 +120,7 @@ def logout(page):
           channel.postMessage('logout');
           channel.close();
         })""",
-        CHANNEL,
+        [CHANNEL, API],
     )
 
 
@@ -172,6 +175,17 @@ def check_authenticated_reloads(page, project):
     print(f"{len(routes)} physical route reloads preserved an ordinary-user session", flush=True)
 
 
+def check_cookie_security(page):
+    cookies = {cookie["name"]: cookie for cookie in page.context.cookies(API)}
+    for name in ("__Host-reqviora.refresh", "__Host-reqviora.csrf"):
+        cookie = cookies.get(name)
+        if not cookie or not cookie["secure"] or not cookie["httpOnly"] or cookie["sameSite"] != "Lax":
+            raise RuntimeError("The HTTPS browser session cookie has incorrect security attributes")
+    request(page, "/api/auth/browser/refresh", [401], {})
+    print("Chrome accepted the trusted HTTPS origin and protected cookies; refresh without CSRF was denied",
+          flush=True)
+
+
 def exercise(playwright, profile):
     def launch():
         return playwright.chromium.launch_persistent_context(
@@ -185,6 +199,7 @@ def exercise(playwright, profile):
         wait_route(first, "/login")
         wait_route(second, "/login")
         project = authenticate(first)
+        check_cookie_security(first)
         signal(first, "login")
         wait_route(second, "/projects")
         sleep(61)
@@ -233,9 +248,14 @@ def exercise(playwright, profile):
 
 
 if __name__ == "__main__":
+    tls_directory = Path(os.environ["REQVIORA_BROWSER_TLS_DIR"])
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(tls_directory / "server.crt", tls_directory / "server.key")
     with ThreadingHTTPServer(
         ("127.0.0.1", 3011), partial(SessionHandler, directory=Path("build/browser-session"))
     ) as server, TemporaryDirectory(prefix="reqviora-browser-session-") as profile:
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
         server_thread = Thread(target=server.serve_forever)
         server_thread.start()
         try:
