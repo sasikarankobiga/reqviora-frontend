@@ -4,6 +4,7 @@ mixin _ApiSession on _ApiTransport {
   Future<bool>? _refreshInFlight;
   int? _refreshGeneration;
   int? _browserLogoutGeneration;
+  ({int generation, DateTime until})? _browserRefreshCooldown;
 
   bool _canRefresh(String path, _SessionSnapshot snapshot) =>
       !path.startsWith('/api/auth/') &&
@@ -73,6 +74,17 @@ mixin _ApiSession on _ApiTransport {
 
   Future<bool> _exchangeRefresh(_SessionSnapshot snapshot) async {
     if (browserSessions) {
+      final cooldown = _browserRefreshCooldown;
+      final now = DateTime.now();
+      if (cooldown != null &&
+          cooldown.generation == snapshot.generation &&
+          cooldown.until.isAfter(now)) {
+        throw ApiException(
+          429,
+          'Session refresh is rate limited. Try again shortly.',
+          retryAfter: cooldown.until.difference(now),
+        );
+      }
       try {
         final result = await withBrowserCookieLock(() async {
           _ensureSession(snapshot.generation);
@@ -95,9 +107,23 @@ mixin _ApiSession on _ApiTransport {
           result.csrf,
         );
       } on ApiException catch (error) {
+        _ensureSession(snapshot.generation);
         if (authSession.generation == snapshot.generation &&
             (error.statusCode == 401 || error.statusCode == 403)) {
           authSession.signOut(expired: true);
+        }
+        if (error.statusCode == 429) {
+          _browserRefreshCooldown = (
+            generation: snapshot.generation,
+            until: DateTime.now().add(
+              error.retryAfter ?? const Duration(seconds: 5),
+            ),
+          );
+        }
+        if (error.statusCode == 429 ||
+            error.statusCode == 0 ||
+            error.statusCode >= 500) {
+          rethrow;
         }
         return false;
       }

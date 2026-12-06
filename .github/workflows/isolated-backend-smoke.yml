@@ -16,7 +16,7 @@ jobs:
       matrix:
         suite: [http, browser, builder, multi-builder, admin, password-reset, payment, session]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.suite == 'session' && 30 || 20 }}
     services:
       postgres:
         image: postgres:16
@@ -57,13 +57,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: dbf3567d40dd6588f1620a04872861ed92d3f8c1
+          ref: 7be67457a120f4d5b485f9812d1354ca449895fc
           path: .backend
           persist-credentials: false
       - name: Verify checked-out backend identity
         working-directory: .backend
         run: |
-          expected=dbf3567d40dd6588f1620a04872861ed92d3f8c1
+          expected=7be67457a120f4d5b485f9812d1354ca449895fc
           actual=$(git rev-parse HEAD)
           test "$actual" = "$expected"
           echo "Backend acceptance commit: $actual"

@@ -19,7 +19,19 @@ ORIGIN = "http://127.0.0.1:3011"
 MAILPIT = "http://127.0.0.1:8025/api/v1"
 ADDRESS = "browser-session@example.test"
 PASSWORD = "IsolatedBrowserSession123!"
+PROJECT_NAME = "Isolated session project"
 CHANNEL = "reqviora-browser-session-v1"
+ACCOUNT_ROUTES = ("/projects", "/projects/new", "/account", "/settings", "/privacy",
+                  "/security/mfa", "/ai-jobs", "/project-invitations/respond")
+ADMIN_ROUTES = ("/admin", "/admin/mcp-grants", "/admin/export-diagnostics",
+                "/administration", "/administration/validation-health",
+                "/administration/ai-queue", "/administration/settings-incidents",
+                "/administration/profile-sessions", "/administration/billing",
+                "/administration/privacy", "/administration/ai-usage",
+                "/administration/reconciliation", "/administration/storage-review")
+PROJECT_ROUTES = ("overview", "studio/input", "studio/settings", "billing",
+                  "ai-usage", "sources", "review-input", "preview",
+                  *(f"{route}/{step}" for route in ("studio", "builder") for step in range(1, 9)))
 FRAME_HOOK = """window.addEventListener('flutter-first-frame',
     () => { window.reqvioraPainted = true; }, {once: true});"""
 
@@ -27,9 +39,9 @@ FRAME_HOOK = """window.addEventListener('flutter-first-frame',
 class SessionHandler(ReleaseHandler):
     def do_GET(self):
         path = urlparse(self.path).path
-        if path == "/projects" or re.fullmatch(
-            r"/projects/[0-9a-f-]{36}/(?:studio/(?:2|8)|overview|billing)", path
-        ):
+        project_path = re.fullmatch(r"/projects/[0-9a-f-]{36}/(.+)", path)
+        if (path in ACCOUNT_ROUTES or path in ADMIN_ROUTES or
+                (project_path and project_path[1] in PROJECT_ROUTES)):
             self.path = "/index.html"
         super().do_GET()
 
@@ -135,9 +147,29 @@ def authenticate(page):
     session = request(page, "/api/auth/browser/login/challenge/verify", [200],
                       dict(login, challengeId=challenge["challengeId"], otpCode=otp))
     project = request(page, "/api/projects", [200, 201],
-                      {"name": "Isolated session project", "description": "Session fixture"},
+                      {"name": PROJECT_NAME, "description": "Session fixture"},
                       bearer=session["accessToken"])
     return project["id"]
+
+
+def check_authenticated_reloads(page, project):
+    routes = (*ACCOUNT_ROUTES, *(f"/projects/{project}/{route}" for route in PROJECT_ROUTES),
+              *ADMIN_ROUTES)
+    # Each cold start makes two authenticated-cookie endpoint requests. Keep
+    # the real limit and let its window renew between batches.
+    for index, route in enumerate(routes):
+        if index % 4 == 0:
+            sleep(61)
+        page.evaluate("path => history.replaceState(null, '', path)", route)
+        with page.expect_response(
+            lambda response: urlparse(response.url).path == "/api/auth/browser/refresh",
+            timeout=45000,
+        ) as refresh:
+            page.reload(wait_until="domcontentloaded")
+        if refresh.value.status != 200:
+            raise RuntimeError(f"Browser refresh at {route} returned HTTP {refresh.value.status}")
+        wait_route(page, route)
+    print(f"{len(routes)} physical route reloads preserved an ordinary-user session", flush=True)
 
 
 def exercise(playwright, profile):
@@ -174,10 +206,23 @@ def exercise(playwright, profile):
         sleep(61)
 
     with launch() as context:
-        reopened = open_page(context, review)
+        reopened = context.new_page()
+        reopened.add_init_script(FRAME_HOOK)
+        with reopened.expect_response(
+            lambda response: urlparse(response.url).path == f"/api/projects/{project}"
+            and response.request.method == "GET",
+            timeout=45000,
+        ) as project_response:
+            reopened.goto(ORIGIN + review, wait_until="domcontentloaded")
+        saved_project = project_response.value
+        if saved_project.status != 200 or saved_project.json().get("name") != PROJECT_NAME:
+            raise RuntimeError("Browser restart did not retrieve the saved project")
         wait_route(reopened, review)
         peer = open_page(context, builder)
         wait_route(peer, builder)
+        check_authenticated_reloads(reopened, project)
+        # Preserve the current cookie budget for the real logout.
+        sleep(61)
         logout(reopened)
         wait_route(peer, "/login")
         peer.goto(ORIGIN + builder)
