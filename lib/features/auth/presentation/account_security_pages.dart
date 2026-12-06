@@ -192,6 +192,7 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
           _password.clear();
           _confirm.clear();
 
+          _actionCompleted = true;
           _notice = uiText(
             context,
             'Password changed. Sign in using your new password.',
@@ -473,7 +474,8 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
                         ),
 
                       if (action == AccountAction.resetPassword &&
-                          !requiresLink) ...[
+                          !requiresLink &&
+                          !_actionCompleted) ...[
                         TextFormField(
                           key: const ValueKey('security-password'),
 
