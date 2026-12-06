@@ -262,6 +262,40 @@ void registerAdminMfaCheck(
         find.textContaining('Simulated · ${payment.reference}'),
       );
 
+      appRouter.go('/administration/reconciliation');
+      await tap(tester, find.text('Legacy read-only'));
+      await tap(tester, find.text('Load reports'));
+      await wait(tester, find.textContaining(payment.reference));
+      final report = find.ancestor(
+        of: find.textContaining(payment.reference),
+        matching: find.byType(Card),
+      );
+      expect(
+        find.descendant(
+          of: report,
+          matching: find.text('Read-only legacy evidence'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: report, matching: find.byType(FilledButton)),
+        findsNothing,
+      );
+
+      appRouter.go('/administration/ai-usage');
+      await tap(tester, find.text('Load'));
+      await wait(tester, find.text('Provider and operation summary'));
+      expect(find.text('No attempts in this period.'), findsOneWidget);
+
+      appRouter.go('/administration/storage-review');
+      await tap(tester, find.text('Start inspection'));
+      await wait(tester, find.text('Deletion enabled: No'));
+      expect(find.text('Quarantine recorded: No'), findsOneWidget);
+
+      appRouter.go('/administration/privacy');
+      await wait(tester, find.text('No pending deletion requests.'));
+      expect(find.text('Approve request'), findsNothing);
+
       await browserRepository.logout();
       await wait(tester, field('auth-email'));
     },

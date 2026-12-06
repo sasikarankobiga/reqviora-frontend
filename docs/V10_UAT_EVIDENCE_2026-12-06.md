@@ -11,10 +11,22 @@ This record maps available evidence to the [42-scenario checklist](UAT_CHECKLIST
 | PASS | R01–R06 | Chrome exercised 45 physical reloads, same-account concurrent tabs, browser restart and peer-tab logout. Server-side tests covered expiry and revocation. [Session](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839504) · [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280) |
 | PASS | P01–P03 | Chrome verified simulated checkout, history, receipt and entitlement persistence. Backend tests verified attempt idempotency and rejected receipt access from another account. [Payment](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839517) · [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615491280) |
 | PASS | A01–A02 | Chrome verified administrator MFA enrollment and sign-in and denied ordinary-user access to administration. [Administrator](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839524) · [Browser](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47615577165/job/145974839546) |
-| NOT RUN | U06–U07, S01–S03, S10–S11, S14, R07, A03–A04 | Complete these browser scenarios as written. Existing API, unit and isolated checks cover portions of the requested behavior, including project access, approval, isolated OCR, simulated transaction review, and storage inventory. |
+| PASS | U06–U07 | Chrome denied a second verified account access to the first account's project. Chrome also verified policy consent, withdrawal and privacy request cancellation. [U06](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47622826215/job/145997524106) · [U07](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/47622826215/job/145997523963) |
+| NOT RUN | S01–S03, S10–S11, S14, R07, A03–A04 | Full scenario results require the remaining checks below. |
 | BLOCKED | L01–L07 | The missing prerequisites and browser checkpoints are below. [Live backend provider results](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/47615158253) |
 
-**Totals** — 24 PASS, 0 FAIL, 7 BLOCKED, 11 NOT RUN, 0 N/A.
+**Verified baseline totals** — 26 PASS, 0 FAIL, 7 BLOCKED, 9 NOT RUN, 0 N/A.
+
+## Remaining scenario coverage
+
+| Scenario | Added checks and remaining evidence |
+|---|---|
+| S01, S03 | Full requirements review, including confirmation and rejection from typed and recorded sources, remains open. |
+| S02 | Isolated Chrome covers document picker cancellation and retry. The browser API client sends synthetic TXT, DOCX and PDF to the real backend and checks parsed evidence, unsupported input, and project scope. Source editor and requirement extraction review remain open. |
+| S10, S11 | The Builder check drags a screen frame, tests undo and redo, checks saved-position readback and exercises the working-draft ZIP button. Component property editing and authenticated approved-revision export remain open. |
+| S14 | Approval and revision lifecycle still require combined browser evidence. |
+| R07 | Release login checks include 320, 768 and 1440 pixel viewports and page-level horizontal overflow. Full keyboard and responsive Builder acceptance remain open. |
+| A03, A04 | The administrator job checks simulated legacy reconciliation as read-only, the empty AI usage report, storage inspection without quarantine or deletion, and the empty pending privacy queue. Settlement and refund histories and populated monitoring still require browser evidence. |
 
 ## Follow-up checks for U06 and U07
 

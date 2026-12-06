@@ -18,6 +18,7 @@ import 'browser_audio_picker_checks.dart';
 import 'browser_admin_mfa_checks.dart';
 import 'browser_password_reset_checks.dart';
 import 'browser_simulated_payment_checks.dart';
+import 'browser_source_checks.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
@@ -86,6 +87,7 @@ void main() {
   if (!builderSuite && !paymentSuite) {
     registerStudioRecoveryCheck();
     registerAudioPickerChecks();
+    registerDocumentPickerChecks();
   }
 
   testWidgets('Chrome UI: mandatory OTP login and project creation',
@@ -230,6 +232,7 @@ void main() {
       await _waitFor(tester, find.text('Review Summary'));
       await verifyBuilderReadback(transport, id);
     } else {
+    await exerciseDocumentSources(transport, id);
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, find.text('External AI Policy'));
     final policies = PolicyCenterRepository(transport);

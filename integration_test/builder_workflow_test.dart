@@ -133,6 +133,24 @@ Future<void> exerciseBuilderJourney(
   await _tap(tester, find.text('Save & continue'));
 
   await _step(tester, id, 7);
+  final screenId = c.draft.screens.first.id;
+  final frame = find.byKey(ValueKey('canvas-frame-$screenId'));
+  await _wait(tester, frame);
+  await tester.ensureVisible(frame);
+  await tester.pumpAndSettle();
+  final previous = c.draft.framePositions[screenId];
+  await tester.drag(frame, const Offset(64, 48));
+  await tester.pumpAndSettle();
+  final moved = c.draft.framePositions[screenId];
+  expect(moved, isNotNull);
+  expect(moved, isNot(equals(previous)));
+  final canvas = find.byType(StudioVisualCanvas);
+  Finder control(String label) =>
+      find.descendant(of: canvas, matching: find.byTooltip(label));
+  await _tap(tester, control('Undo'));
+  expect(c.draft.framePositions[screenId], previous);
+  await _tap(tester, control('Redo'));
+  expect(c.draft.framePositions[screenId], moved);
   await _tap(tester, find.text('Review designs'));
   await _step(tester, id, 8);
   await _wait(tester, find.text('Review Summary'));
@@ -143,6 +161,9 @@ Future<void> exerciseBuilderJourney(
   expect(find.text('Working draft · not approved'), findsOneWidget);
   expect(find.text('Official approval & revision'), findsOneWidget);
   expect(c.draft.approved, isFalse);
+  expect(c.draft.validate(), isEmpty);
+  await _tap(tester, find.text('Export draft ZIP'));
+  await _wait(tester, find.textContaining('working-draft files.'));
   await verifyBuilderReadback(api, id);
   // The enclosing diagnostics guard checks every captured Flutter error.
 }
@@ -162,6 +183,9 @@ Future<void> verifyBuilderReadback(ApiClient api, String id) async {
   expect(draft.logoPreset, 'Globe');
   expect(draft.componentPack, 'Minimal');
   expect(draft.navigationPlacement, 'Bottom');
+  expect(draft.framePositions[draft.screens.first.id],
+      studioFor(id).draft.framePositions[draft.screens.first.id]);
+  expect(draft.framePositions[draft.screens.first.id], isNotNull);
   expect(draft.rules.singleWhere((r) => r.action == 'Popup').message, _feedback);
   if (_multiScreen) {
     expect(draft.screens.last.features, contains('Booking details card'));
