@@ -27,6 +27,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
   final input = TextEditingController();
   bool busy = false;
   String? error;
+  String? notice;
   bool conflict = false;
 
   void reportFailure(Object failure) {
@@ -52,21 +53,17 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
     setState(() {
       busy = true;
       error = null;
+      notice = null;
       conflict = false;
     });
     try {
       await ref
           .read(workspaceRepositoryProvider)
           .addText(w.projectId, w.version, input.text, label.text);
+      if (!mounted) return;
       input.clear();
+      setState(() => notice = 'Text source saved with a source reference');
       ref.invalidate(workspaceProvider(w.projectId));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Text source saved with a source reference'),
-          ),
-        );
-      }
     } catch (e) {
       reportFailure(e);
     } finally {
@@ -78,14 +75,16 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
     setState(() {
       busy = true;
       error = null;
+      notice = null;
       conflict = false;
     });
     try {
       final picked = await ref.read(sourcePickerProvider).pick();
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
       final result = await ref
           .read(workspaceRepositoryProvider)
           .upload(w.projectId, w.version, picked.name, picked.bytes);
+      if (!mounted) return;
       ref.invalidate(workspaceProvider(w.projectId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -107,22 +106,18 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
     setState(() {
       busy = true;
       error = null;
+      notice = null;
       conflict = false;
     });
     try {
       final result = await ref
           .read(workspaceRepositoryProvider)
           .analyze(w.projectId, w.version);
+      if (!mounted) return;
+      setState(() {
+        notice = '${result['newSuggestions']} local-rule suggestions created · user review required';
+      });
       ref.invalidate(workspaceProvider(w.projectId));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${result['newSuggestions']} local-rule suggestions created · user review required',
-            ),
-          ),
-        );
-      }
     } catch (e) {
       reportFailure(e);
     } finally {
@@ -310,6 +305,13 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                                           }
                                           : null,
                                 ),
+                              ),
+                            ],
+                            if (notice != null) ...[
+                              const SizedBox(height: 12),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(notice!),
                               ),
                             ],
                             if (busy) const LinearProgressIndicator(),

@@ -55,6 +55,14 @@ Future<void> exerciseTypedSourceReview(
   await tester.enterText(source, '$accepted. $rejected.');
   await tap(tester, find.text('Save source'));
   await wait(tester, find.text('Text source saved with a source reference'));
+  await wait(tester, find.text('$accepted. $rejected.'));
+  final savedSource = await WorkspaceRepository(api).load(projectId);
+  expect(
+    savedSource.items('sources').where((row) =>
+        row['text'] == '$accepted. $rejected.' &&
+        (row['id'] as String).isNotEmpty),
+    hasLength(1),
+  );
   await reviewLocalSuggestions(
     tester,
     api,
