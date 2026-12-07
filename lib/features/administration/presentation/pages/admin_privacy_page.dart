@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../l10n/language_settings.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../../privacy/domain/privacy_models.dart';
 import '../../data/repositories/admin_release_repository.dart';
+import 'admin_privacy_labels.dart';
 
 class AdminPrivacyPage extends ConsumerStatefulWidget {
   const AdminPrivacyPage({super.key});
@@ -18,6 +20,8 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
   int _offset = 0;
   bool _busy = false;
   String? _error;
+  PrivacyReceipt? _approved;
+  bool _confirming = false;
   static const _limit = 25;
   @override
   void initState() {
@@ -27,7 +31,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
   }
 
   Future<void> _load(int offset) async {
-    if (_busy) return;
+    if (!mounted || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -56,32 +60,52 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
   }
 
   Future<void> _approve(PrivacyReceipt item) async {
+    if (_busy || _confirming) return;
+    setState(() => _confirming = true);
     final ok = await showDialog<bool>(
       context: context,
       builder:
           (d) => AlertDialog(
-            title: const Text('Place request on approved hold?'),
-            content: const Text(
-              'This records approval only. It does not delete the account because execution remains disabled.',
+            scrollable: true,
+            title: Text(
+              _t(
+                'Approve deletion request?',
+                'நீக்கக் கோரிக்கையை அங்கீகரிக்கவா?',
+              ),
+            ),
+            content: Text(
+              _t(
+                'Approval records the review decision. Deletion execution is controlled by the server.',
+                'அங்கீகாரம் மதிப்பாய்வு முடிவைப் பதிவு செய்கிறது. கணக்கு நீக்கத்தைச் சேவையகம் கட்டுப்படுத்துகிறது.',
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(d, false),
-                child: const Text('Cancel'),
+                child: Text(_t('Cancel', 'ரத்து')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(d, true),
-                child: const Text('Approve hold'),
+                child: Text(_t('Approve request', 'கோரிக்கையை அங்கீகரி')),
               ),
             ],
           ),
     );
-    if (ok != true || !mounted) return;
-    setState(() => _busy = true);
+    if (!mounted) return;
+    setState(() => _confirming = false);
+    if (ok != true || _busy) return;
+    setState(() {
+      _busy = true;
+      _approved = null;
+      _error = null;
+    });
     try {
-      await _repo.approve(item);
+      final approved = await _repo.approve(item);
       if (mounted) {
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _approved = approved;
+        });
         await _load(_offset);
       }
     } catch (e) {
@@ -101,31 +125,77 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
     }
   }
 
+  String _t(String en, String ta) => uiText(context, en, ta);
+
+  String _approvalText(PrivacyReceipt item) => switch (item.status) {
+    'approved_hold' => _t(
+      'Approved and on hold.',
+      'அங்கீகரிக்கப்பட்டு நிறுத்தி வைக்கப்பட்டுள்ளது.',
+    ),
+    'approved_waiting' => _t(
+      'Approved. A waiting period applies.',
+      'அங்கீகரிக்கப்பட்டது. காத்திருப்பு காலம் பொருந்தும்.',
+    ),
+    _ => _t(
+      'Latest request status: ${privacyStatus(context, item.status)}',
+      'சமீபத்திய கோரிக்கை நிலை: ${privacyStatus(context, item.status)}',
+    ),
+  };
+
   @override
   Widget build(BuildContext context) => _AdminScaffold(
-    title: 'Privacy deletion approvals',
+    title: _t('Privacy deletion approvals', 'தனியுரிமை நீக்க அங்கீகாரங்கள்'),
     busy: _busy,
-    error: _error,
+    error: _error == null ? null : localizedPrivacyError(context, _error!),
     onRefresh: () => _load(_offset),
     child: Column(
       children: [
-        const Text(
-          'Only pending requests are listed. Approval creates an approved_hold; no destructive execution action exists.',
+        Text(
+          _t(
+            'This queue lists requests awaiting review.',
+            'மதிப்பாய்வுக்காகக் காத்திருக்கும் கோரிக்கைகள் இங்கு பட்டியலிடப்பட்டுள்ளன.',
+          ),
         ),
         const SizedBox(height: 12),
+        if (_approved case final approved?)
+          Semantics(liveRegion: true, child: Text(_approvalText(approved))),
+        if (_approved?.executionEnabled == false)
+          Text(
+            _t(
+              'Account deletion execution is disabled.',
+              'கணக்கு நீக்கத்தைச் செயல்படுத்துவது முடக்கப்பட்டுள்ளது.',
+            ),
+          ),
         if (!_busy && _items.isEmpty)
-          const Text('No pending deletion requests.'),
+          Text(
+            _t(
+              'No pending deletion requests.',
+              'நிலுவையிலுள்ள கணக்கு நீக்கக் கோரிக்கைகள் இல்லை.',
+            ),
+          ),
         for (final item in _items)
           Card(
-            child: ListTile(
-              title: SelectableText(item.userId),
-              subtitle: Text(
-                'Requested ${item.requestedAt.toLocal()}\nRequest ${item.id}\nStatus: ${item.status}',
-              ),
-              isThreeLine: true,
-              trailing: FilledButton(
-                onPressed: _busy ? null : () => _approve(item),
-                child: const Text('Approve hold'),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SelectableText(
+                    '${_t('Account identifier', 'கணக்கு அடையாளம்')}: ${item.userId}',
+                  ),
+                  Text(
+                    '${_t('Requested', 'கோரப்பட்டது')}: ${item.requestedAt.toLocal()}',
+                  ),
+                  SelectableText('${_t('Request', 'கோரிக்கை')}: ${item.id}'),
+                  Text(
+                    '${_t('Status', 'நிலை')}: ${privacyStatus(context, item.status)}',
+                  ),
+                  FilledButton(
+                    onPressed:
+                        _busy || _confirming ? null : () => _approve(item),
+                    child: Text(_t('Approve request', 'கோரிக்கையை அங்கீகரி')),
+                  ),
+                ],
               ),
             ),
           ),
@@ -133,14 +203,17 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
+              tooltip: _t('Previous page', 'முந்தைய பக்கம்'),
               onPressed:
                   _offset == 0 || _busy
                       ? null
                       : () => _load((_offset - _limit).clamp(0, 1 << 30)),
               icon: const Icon(Icons.chevron_left),
             ),
-            Text('${_offset + 1}–${_offset + _items.length}'),
+            if (_items.isNotEmpty)
+              Text('${_offset + 1}–${_offset + _items.length}'),
             IconButton(
+              tooltip: _t('Next page', 'அடுத்த பக்கம்'),
               onPressed:
                   _items.length < _limit || _busy
                       ? null
@@ -175,13 +248,23 @@ class _AdminScaffold extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          if (busy) const LinearProgressIndicator(),
+          if (busy)
+            LinearProgressIndicator(
+              semanticsLabel: uiText(
+                context,
+                'Loading privacy requests',
+                'தனியுரிமைக் கோரிக்கைகள் ஏற்றப்படுகின்றன',
+              ),
+            ),
           if (error != null)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ),
           child,

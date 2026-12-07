@@ -34,7 +34,7 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
   String _t(String en, String ta) => uiText(context, en, ta);
 
   Future<void> _load({int? offset}) async {
-    if (_busy) return;
+    if (!mounted || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -62,8 +62,8 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
           'உங்கள் தற்போதைய கடவுச்சொல் ஏற்கப்படவில்லை.',
         ),
         409 => _t(
-          'This request changed. The latest status has been loaded.',
-          'இந்த கோரிக்கை மாறியுள்ளது. சமீபத்திய நிலை ஏற்றப்பட்டது.',
+          'This request changed. Review its current status.',
+          'இந்தக் கோரிக்கை மாறியுள்ளது. தற்போதைய நிலையைச் சரிபார்க்கவும்.',
         ),
         410 => _t(
           'This export has expired. Request a new package.',
@@ -92,10 +92,8 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
   Future<void> _request({required bool deletion}) async {
     if (_busy) return;
     final value = await showPrivacySecretDialog(context, deletion: deletion);
-    if (value == null || !mounted) return;
-    final split = value.indexOf('\n');
-    final password = value.substring(0, split);
-    final confirmation = value.substring(split + 1);
+    if (value == null || !mounted || _busy) return;
+    final (:password, :confirmation) = value;
     setState(() {
       _busy = true;
       _error = null;
@@ -166,8 +164,11 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
             ],
           ),
     );
-    if (ok != true || !mounted) return;
-    setState(() => _busy = true);
+    if (ok != true || !mounted || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await _repository.cancel(item);
       if (mounted) {
@@ -175,13 +176,11 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
         await _load(offset: 0);
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = _message(e);
-        });
-        await _load(offset: 0);
+      if (mounted && e is ApiException && e.statusCode == 409) {
+        setState(() => _busy = false);
+        await _load();
       }
+      if (mounted && _error == null) setState(() => _error = _message(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -193,6 +192,7 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
       title: Text(_t('Privacy Center', 'தனியுரிமை மையம்')),
       leading: IconButton(
         onPressed: () => context.go('/account'),
+        tooltip: _t('Back to account', 'கணக்கிற்குத் திரும்பு'),
         icon: const Icon(Icons.arrow_back),
       ),
       actions: const [LanguageSwitcher()],
@@ -247,9 +247,12 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ),
           const SizedBox(height: 22),
@@ -272,26 +275,12 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
               onDownload: () => _download(item),
               onCancel: () => _cancel(item),
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                onPressed:
-                    _offset == 0 || _busy
-                        ? null
-                        : () =>
-                            _load(offset: (_offset - _limit).clamp(0, 1 << 30)),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Text('${_offset + 1}–${_offset + _items.length}'),
-              IconButton(
-                onPressed:
-                    _items.length < _limit || _busy
-                        ? null
-                        : () => _load(offset: _offset + _limit),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
+          PrivacyHistoryPager(
+            offset: _offset,
+            count: _items.length,
+            pageSize: _limit,
+            busy: _busy,
+            onPage: (offset) => _load(offset: offset),
           ),
         ],
       ),

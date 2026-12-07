@@ -9,6 +9,7 @@ class AdminPaymentItem {
     required this.status,
     required this.createdAt,
     required this.updatedAt,
+    this.simulated = false,
   });
   final String paymentId;
   final String projectId;
@@ -19,6 +20,7 @@ class AdminPaymentItem {
   final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool simulated;
 
   factory AdminPaymentItem.fromJson(Object? value) {
     final map = _map(value, 'payment');
@@ -50,6 +52,7 @@ class AdminPaymentItem {
       status: status,
       createdAt: _date(map['createdAt']),
       updatedAt: _date(map['updatedAt']),
+      simulated: map['simulated'] == true,
     );
   }
 }

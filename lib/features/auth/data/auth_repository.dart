@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/auth/browser_session_sync.dart';
 import '../domain/registration_result.dart';
+import '../domain/login_challenge.dart';
 
 class AuthRepository {
   AuthRepository(this.api);
@@ -77,19 +79,87 @@ class AuthRepository {
 
     final path =
         api.browserSessions ? '/api/auth/browser/login' : '/api/auth/login';
-    final result = await api.post(path, {
+    await _submitSession(
+      path,
+      {
+        'email': email.trim(),
+        'password': password,
+        if (otpCode != null && otpCode.isNotEmpty) 'otpCode': otpCode,
+      },
+      attempt,
+      generation,
+    );
+  }
+
+  Future<LoginChallenge> startLoginChallenge(
+    String email,
+    String password,
+  ) async {
+    final attempt = ++_loginAttempt;
+    final generation = authSession.generation;
+    final result = await api.post('/api/auth/login/challenge', {
       'email': email.trim(),
       'password': password,
-      if (otpCode != null && otpCode.isNotEmpty) 'otpCode': otpCode,
     });
+    _ensureCurrentLogin(attempt, generation);
+    if (result is Map && result['code'] == 'admin_mfa_required') {
+      throw const ApiException(401, 'admin_mfa_required');
+    }
+    return LoginChallenge.fromJson(result);
+  }
 
+  Future<void> verifyLoginChallenge(
+    String email,
+    String password,
+    LoginChallenge challenge,
+    String otpCode,
+  ) async {
+    final attempt = ++_loginAttempt;
+    final generation = authSession.generation;
+    final path =
+        api.browserSessions
+            ? '/api/auth/browser/login/challenge/verify'
+            : '/api/auth/login/challenge/verify';
+    await _submitSession(
+      path,
+      {
+        'email': email.trim(),
+        'password': password,
+        'otpCode': otpCode.trim(),
+        'challengeId': challenge.id,
+      },
+      attempt,
+      generation,
+    );
+  }
+
+  Future<void> _submitSession(
+    String path,
+    Map<String, dynamic> body,
+    int attempt,
+    int generation,
+  ) {
+    Future<void> submit() async {
+      _ensureCurrentLogin(attempt, generation);
+      final result = await api.post(path, body);
+      _ensureCurrentLogin(attempt, generation);
+      _acceptSession(result);
+      if (api.browserSessions) notifyBrowserSession(signedIn: true);
+    }
+
+    return api.browserSessions ? withBrowserCookieLock(submit) : submit();
+  }
+
+  void _ensureCurrentLogin(int attempt, int generation) {
     if (attempt != _loginAttempt || generation != authSession.generation) {
       throw const ApiException(
         401,
         'The authentication session changed. Please sign in again.',
       );
     }
+  }
 
+  void _acceptSession(Object? result) {
     if (api.browserSessions) {
       final credentials = ApiClient.parseBrowserSession(result);
       authSession.startBrowserSession(
@@ -103,11 +173,9 @@ class AuthRepository {
     if (result is! Map) {
       throw const ApiException(502, 'Invalid authentication response.');
     }
-
     final token = result['accessToken'];
     final refreshToken = result['refreshToken'];
     final expiresValue = result['accessTokenExpiresAt'];
-
     if (token is! String ||
         refreshToken is! String ||
         expiresValue is! String ||
@@ -115,13 +183,10 @@ class AuthRepository {
         refreshToken.trim().isEmpty) {
       throw const ApiException(502, 'Incomplete authentication credentials.');
     }
-
     final expiresAt = DateTime.tryParse(expiresValue);
-
     if (expiresAt == null || !expiresAt.isAfter(DateTime.now().toUtc())) {
       throw const ApiException(502, 'Invalid authentication token expiry.');
     }
-
     authSession.startSession(
       accessToken: token,
       refreshToken: refreshToken,

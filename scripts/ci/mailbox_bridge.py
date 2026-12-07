@@ -4,7 +4,7 @@ import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import urlopen
 
-ORIGIN = "http://127.0.0.1:3000"
+ORIGIN = "http://127.0.0.1:3011"
 MAILPIT = "http://127.0.0.1:8025"
 ALLOWED = re.compile(r"/api/v1/(?:messages|message/[A-Za-z0-9_-]{1,128})")
 

@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
 import 'package:reqviora_frontend/features/studio_v7/data/studio_blueprint_repository.dart';
 import 'package:reqviora_frontend/features/billing/data/project_quota_repository.dart';
 import 'package:reqviora_frontend/features/workspace/data/approval_export_repository.dart';
-import 'package:reqviora_frontend/features/workspace/domain/source_picker.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -15,10 +13,13 @@ import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/projects/data/http_projects_repository.dart';
+import 'package:reqviora_frontend/features/privacy/data/privacy_repository.dart';
+
+import 'fixtures/isolated_documents.dart';
 
 const enabled = bool.fromEnvironment('REQVIORA_ISOLATED_SMOKE');
 
-Future<String> mailBody(http.Client client, String subject) async {
+Future<String> mailBody(http.Client client, String subject, String recipient) async {
   for (var attempt = 0; attempt < 30; attempt++) {
     final response = await client.get(
       Uri.parse('http://127.0.0.1:8025/api/v1/messages'),
@@ -26,7 +27,10 @@ Future<String> mailBody(http.Client client, String subject) async {
     if (response.statusCode == 200) {
       final body = jsonDecode(response.body) as Map;
       for (final message in (body['messages'] as List? ?? [])) {
-        if (message is Map && message['Subject'] == subject) {
+        if (message is Map && message['Subject'] == subject &&
+            (message['To'] as List? ?? []).whereType<Map>().any(
+              (entry) => entry['Address'] == recipient,
+            )) {
           final detail = await client.get(
             Uri.parse('http://127.0.0.1:8025/api/v1/message/${message['ID']}'),
           );
@@ -46,7 +50,7 @@ void main() {
   test('Real backend: registration, email confirmation, OTP, project and logout',
       () async {
     // Never execute mutations against an arbitrary or production server.
-    expect(apiBaseUrl, 'http://127.0.0.1:5264');
+    expect(apiBaseUrl, 'http://127.0.0.1:5266');
     expect(isLocalDemo, isFalse);
     final transport = http.Client();
     final mail = http.Client();
@@ -64,7 +68,7 @@ void main() {
     expect(registered.emailVerified, isFalse);
     expect(registered.verificationEmailSent, isTrue);
     final verification = Uri.parse(
-      (await mailBody(mail, 'Verify your REQVIORA email')).trim(),
+      (await mailBody(mail, 'Verify your REQVIORA email', email)).trim(),
     ).queryParameters['token'];
     if (verification == null || verification.isEmpty) {
       throw StateError('Verification link missing token.');
@@ -75,7 +79,7 @@ void main() {
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
     expect(authSession.authenticated, isFalse);
-    final otp = (await mailBody(mail, 'REQVIORA login verification')).trim();
+    final otp = (await mailBody(mail, 'REQVIORA login verification', email)).trim();
     if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
       throw StateError('SMTP fixture did not return a six-digit login code.');
     }
@@ -117,12 +121,17 @@ void main() {
     final access = await ProjectQuotaRepository(api).access(project.id);
     expect(access.free, isTrue);
 
-    final input = StudioInputRepository(api);
-    final fileId = await input.uploadDocument(project.id,
-      SourceFile('fixture.txt', Uint8List.fromList(utf8.encode('Learners can read a lesson.'))));
-    expect(await input.parseDocument(project.id, fileId), contains('Learners can read a lesson.'));
-
     final projectPath = '/api/projects/${project.id}';
+    final input = StudioInputRepository(api);
+    final documentIds = <String>[];
+    for (final fixture in isolatedDocuments()) {
+      final id = await input.uploadDocument(project.id, fixture);
+      documentIds.add(id);
+      expect(await input.parseDocument(project.id, id),
+          contains(isolatedDocumentText), reason: fixture.name);
+      expect(await api.getBytes('$projectPath/documents/$id/download'),
+          fixture.bytes, reason: fixture.name);
+    }
     final candidate = await api.post('$projectPath/requirements/candidates/manual',
       {'title': 'Read lesson', 'description': 'Learners can read a lesson.'}) as Map;
     final reqId = candidate['id'] as String;
@@ -192,11 +201,60 @@ void main() {
     final repeated = await approvals.createExport(project.id, revisionId);
     expect(repeated['exportId'] ?? repeated['id'], exportId);
     expect(await approvals.downloadExport(project.id, exportId), bytes);
+    final privacy = PrivacyRepository(api);
+    final personal = await privacy.requestExport(password);
+    expect(personal.canDownload, isTrue);
+    final personalArchive = ZipDecoder().decodeBytes(
+      await privacy.download(personal.id), verify: true,
+    );
+    final personalFiles = personalArchive.files.where((file) => file.isFile);
+    expect(personalFiles.any((file) => file.size > 0), isTrue);
     await auth.logout();
     expect(authSession.authenticated, isFalse);
     await expectLater(
       projects.list(),
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
+
+    // A second verified ordinary account must never receive the first account's
+    // private project, uploaded document, approved export or privacy archive.
+    // Use real authenticated API requests, not mock responses or forged claims.
+    const secondEmail = 'isolated-other@example.test';
+    final second = await auth.registerAccount(secondEmail, password, 'CI Other');
+    expect(second.verificationEmailSent, isTrue);
+    final secondToken = Uri.parse(
+      (await mailBody(mail, 'Verify your REQVIORA email', secondEmail)).trim(),
+    ).queryParameters['token'];
+    expect(secondToken, isNotNull);
+    await auth.confirmEmailVerification(secondToken!);
+    await expectLater(
+      auth.signIn(secondEmail, password),
+      throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
+    );
+    final secondOtp = (await mailBody(
+      mail, 'REQVIORA login verification', secondEmail,
+    )).trim();
+    expect(RegExp(r'^\d{6}$').hasMatch(secondOtp), isTrue);
+    await auth.signIn(secondEmail, password, otpCode: secondOtp);
+    expect((await auth.getProfile())['email'], secondEmail);
+
+    final denied = throwsA(isA<ApiException>().having(
+      (e) => e.statusCode, 'status', isIn([403, 404]),
+    ));
+    expect((await projects.list()).any((item) => item.id == project.id), isFalse);
+    expect((await privacy.list()).any((item) => item.id == personal.id), isFalse);
+    await expectLater(api.get(projectPath), denied);
+    for (final id in documentIds) {
+      await expectLater(api.get('$projectPath/documents/$id'), denied);
+      await expectLater(api.getBytes('$projectPath/documents/$id/download'), denied);
+    }
+    await expectLater(approvals.getRevision(project.id, revisionId), denied);
+    await expectLater(approvals.downloadExport(project.id, exportId), denied);
+    await expectLater(privacy.get(personal.id), denied);
+    await expectLater(privacy.download(personal.id), denied);
+    // Confirm the denials did not merely log the second account out.
+    expect((await auth.getProfile())['email'], secondEmail);
+    await auth.logout();
+    expect(authSession.authenticated, isFalse);
   }, skip: !enabled, timeout: const Timeout(Duration(minutes: 5)));
 }

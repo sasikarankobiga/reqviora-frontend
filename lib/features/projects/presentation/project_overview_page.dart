@@ -3,17 +3,22 @@ import '../../mcp_integration/presentation/widgets/mcp_grants_button.dart';
 import '../../billing/presentation/billing_button.dart';
 import 'project_invitations_button.dart';
 import 'project_members_access.dart';
+import 'project_metadata_access.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/app_shell.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
 import '../../../l10n/language_settings.dart';
+import 'project_error_messages.dart';
 import '../application/projects_providers.dart';
 import '../domain/project.dart';
+
+part 'project_overview_edit_dialog.dart';
 
 class ProjectOverviewPage extends ConsumerWidget {
   const ProjectOverviewPage({super.key, required this.projectId});
@@ -26,10 +31,11 @@ class ProjectOverviewPage extends ConsumerWidget {
         .watch(projectDraftProvider(projectId))
         .when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => InlineError(
-            e.toString(),
-            onRetry: () => ref.invalidate(projectDraftProvider(projectId)),
-          ),
+          error:
+              (e, _) => InlineError(
+                projectErrorMessage(context, e),
+                onRetry: () => ref.invalidate(projectDraftProvider(projectId)),
+              ),
           data: (draft) => _Contents(draft: draft),
         ),
   );
@@ -40,11 +46,18 @@ class _Contents extends ConsumerWidget {
   final ProjectDraft draft;
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    if (!canEditProjectMetadata(draft)) return;
+    final generation = authSession.generation;
     final values = await showDialog<_ProjectEdit>(
       context: context,
       builder: (_) => _EditProjectDialog(draft: draft),
     );
-    if (values == null || !context.mounted) return;
+    if (values == null ||
+        !context.mounted ||
+        generation != authSession.generation ||
+        !canEditProjectMetadata(draft)) {
+      return;
+    }
 
     try {
       await ref
@@ -55,6 +68,7 @@ class _Contents extends ConsumerWidget {
             description: values.description,
             category: values.category,
           );
+      if (!context.mounted || generation != authSession.generation) return;
       ref.invalidate(projectsProvider);
       ref.invalidate(projectDraftProvider(draft.projectId));
       if (context.mounted) {
@@ -71,7 +85,7 @@ class _Contents extends ConsumerWidget {
         );
       }
     } catch (_) {
-      if (context.mounted) {
+      if (context.mounted && generation == authSession.generation) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -94,14 +108,18 @@ class _Contents extends ConsumerWidget {
       PageIntro(
         eyebrow: localizedLabel(context, 'Project workspace'),
         title: draft.name,
-        subtitle: draft.description.isEmpty
-            ? 'Your project is ready for the guided design process.'
-            : draft.description,
-        action: OutlinedButton.icon(
-          key: const ValueKey('edit-project'),
-          onPressed: () => _edit(context, ref),
-          icon: const Icon(Icons.edit_outlined),
-          label: Text(uiText(context, 'Edit project', 'திட்டத்தைத் திருத்து')),
+        subtitle:
+            draft.description.isEmpty
+                ? uiText(
+                  context,
+                  'Your project is ready for the guided design process.',
+                  'உங்கள் திட்டம் வழிகாட்டப்பட்ட வடிவமைப்பிற்குத் தயாராக உள்ளது.',
+                )
+                : draft.description,
+        action: buildProjectMetadataEditAction(
+          context,
+          draft,
+          () => _edit(context, ref),
         ),
       ),
       const SizedBox(height: 18),
@@ -109,8 +127,14 @@ class _Contents extends ConsumerWidget {
         spacing: 9,
         runSpacing: 9,
         children: [
-          const SmallLabel('DRAFT · EDITABLE'),
-          SmallLabel('Version ${draft.version}', color: AppColors.blue),
+          SmallLabel(
+            uiText(
+              context,
+              'Version ${draft.version}',
+              'பதிப்பு ${draft.version}',
+            ),
+            color: AppColors.blue,
+          ),
           ...draft.targets.map(
             (t) => SmallLabel(t.toUpperCase(), color: AppColors.muted),
           ),
@@ -139,23 +163,47 @@ class _Contents extends ConsumerWidget {
             FeatureTile(
               icon: Icons.file_upload_outlined,
               title: localizedLabel(context, 'Input Studio'),
-              subtitle: 'Documents · Tamil/English voice · Text · Manual',
-              label: 'Text and document input',
+              subtitle: uiText(
+                context,
+                'Documents · Tamil/English voice · Text · Manual',
+                'ஆவணங்கள் · தமிழ்/ஆங்கிலக் குரல் · உரை · கைமுறை',
+              ),
+              label: uiText(
+                context,
+                'Text and document input',
+                'உரை மற்றும் ஆவண உள்ளீடு',
+              ),
               onTap: () => context.go('/projects/${draft.projectId}/sources'),
             ),
             FeatureTile(
               icon: Icons.fact_check_outlined,
               title: localizedLabel(context, 'Requirements Review'),
-              subtitle: 'Local-rule suggestions and human review',
-              label: 'Local review available',
-              onTap: () =>
-                  context.go('/projects/${draft.projectId}/review-input'),
+              subtitle: uiText(
+                context,
+                'Local-rule suggestions and human review',
+                'உள்ளூர் விதி பரிந்துரைகள் மற்றும் மனித மதிப்பாய்வு',
+              ),
+              label: uiText(
+                context,
+                'Local review available',
+                'உள்ளூர் மதிப்பாய்வு கிடைக்கிறது',
+              ),
+              onTap:
+                  () => context.go('/projects/${draft.projectId}/review-input'),
             ),
             FeatureTile(
               icon: Icons.layers_outlined,
               title: localizedLabel(context, '8-Step Builder'),
-              subtitle: 'Plan screens, design UI and review',
-              label: 'Draft editor available',
+              subtitle: uiText(
+                context,
+                'Plan screens, design UI and review',
+                'திரைகளைத் திட்டமிட்டு வடிவமைத்து மதிப்பாய்வு செய்யவும்',
+              ),
+              label: uiText(
+                context,
+                'Draft editor available',
+                'வரைவு திருத்தி கிடைக்கிறது',
+              ),
               active: true,
               onTap: () => context.go('/projects/${draft.projectId}/builder/1'),
             ),
@@ -163,18 +211,20 @@ class _Contents extends ConsumerWidget {
           return Wrap(
             spacing: 14,
             runSpacing: 14,
-            children: tiles
-                .map(
-                  (w) => SizedBox(
-                    width: size.maxWidth >= 870
-                        ? (size.maxWidth - 28) / 3
-                        : size.maxWidth >= 560
-                        ? (size.maxWidth - 14) / 2
-                        : size.maxWidth,
-                    child: w,
-                  ),
-                )
-                .toList(),
+            children:
+                tiles
+                    .map(
+                      (w) => SizedBox(
+                        width:
+                            size.maxWidth >= 870
+                                ? (size.maxWidth - 28) / 3
+                                : size.maxWidth >= 560
+                                ? (size.maxWidth - 14) / 2
+                                : size.maxWidth,
+                        child: w,
+                      ),
+                    )
+                    .toList(),
           );
         },
       ),
@@ -185,22 +235,24 @@ class _Contents extends ConsumerWidget {
           children: [
             SectionTitle(
               localizedLabel(context, 'Builder journey'),
-              subtitle: 'Your approved eight-stage workflow.',
+              subtitle: uiText(
+                context,
+                'Your eight-stage design workflow.',
+                'உங்கள் எட்டு படி வடிவமைப்புச் செயல்முறை.',
+              ),
               trailing: FilledButton.icon(
-                onPressed: () =>
-                    context.go('/projects/${draft.projectId}/builder/1'),
+                onPressed:
+                    () => context.go('/projects/${draft.projectId}/builder/1'),
                 icon: const Icon(Icons.arrow_forward, size: 17),
                 label: Text(localizedLabel(context, 'Continue')),
               ),
             ),
             const SizedBox(height: 17),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: const LinearProgressIndicator(
-                value: .125,
-                minHeight: 8,
-                backgroundColor: Color(0xFFEEEAFB),
-                color: AppColors.purple,
+            Text(
+              uiText(
+                context,
+                'Progress is tracked in the Builder.',
+                'முன்னேற்றம் வடிவமைப்பியில் கண்காணிக்கப்படுகிறது.',
               ),
             ),
             const SizedBox(height: 18),
@@ -210,8 +262,8 @@ class _Contents extends ConsumerWidget {
               children: [
                 for (var i = 1; i <= 8; i++)
                   SmallLabel(
-                    'Step $i',
-                    color: i == 1 ? AppColors.purple : AppColors.muted,
+                    uiText(context, 'Step $i', 'படி $i'),
+                    color: AppColors.muted,
                   ),
               ],
             ),
@@ -219,17 +271,21 @@ class _Contents extends ConsumerWidget {
         ),
       ),
       const SizedBox(height: 17),
-      const SurfaceCard(
+      SurfaceCard(
         color: Color(0xFFFFFCF2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, color: Color(0xFFB88225)),
-            SizedBox(width: 12),
+            const Icon(Icons.info_outline, color: Color(0xFFB88225)),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Project drafts, input intelligence, the eight-step Builder, validation, approval and official export use authenticated backend contracts. Provider-backed operations still require configured services.',
-                style: TextStyle(
+                uiText(
+                  context,
+                  'Project drafts, input intelligence, the eight-step Builder, validation, approval and official export use authenticated backend contracts. Provider-backed operations still require configured services.',
+                  'திட்ட வரைவுகள், உள்ளீட்டு நுண்ணறிவு, எட்டு படி வடிவமைப்பு, சரிபார்ப்பு, அங்கீகாரம் மற்றும் அதிகாரப்பூர்வ ஏற்றுமதி ஆகியவை பாதுகாப்பான பின்தள ஒப்பந்தங்களைப் பயன்படுத்துகின்றன. வழங்குநர் சேவைகளுக்கான அமைப்புகள் தேவை.',
+                ),
+                style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.ink,
                   height: 1.5,
@@ -238,98 +294,6 @@ class _Contents extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    ],
-  );
-}
-
-typedef _ProjectEdit = ({String name, String description, String category});
-
-class _EditProjectDialog extends StatefulWidget {
-  const _EditProjectDialog({required this.draft});
-
-  final ProjectDraft draft;
-
-  @override
-  State<_EditProjectDialog> createState() => _EditProjectDialogState();
-}
-
-class _EditProjectDialogState extends State<_EditProjectDialog> {
-  final form = GlobalKey<FormState>();
-  late final name = TextEditingController(text: widget.draft.name);
-  late final description = TextEditingController(
-    text: widget.draft.description,
-  );
-  late final category = TextEditingController(text: widget.draft.category);
-
-  @override
-  void dispose() {
-    name.dispose();
-    description.dispose();
-    category.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(uiText(context, 'Edit project', 'திட்டத்தைத் திருத்து')),
-    content: SingleChildScrollView(
-      child: Form(
-        key: form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              key: const ValueKey('edit-project-name'),
-              controller: name,
-              maxLength: 200,
-              decoration: InputDecoration(
-                labelText: uiText(context, 'Project name', 'திட்டப் பெயர்'),
-              ),
-              validator: (value) => (value?.trim().length ?? 0) < 2
-                  ? uiText(
-                      context,
-                      'Enter at least 2 characters.',
-                      'குறைந்தது 2 எழுத்துகளை உள்ளிடவும்.',
-                    )
-                  : null,
-            ),
-            TextFormField(
-              controller: description,
-              maxLength: 4000,
-              minLines: 2,
-              maxLines: 5,
-              decoration: InputDecoration(
-                labelText: uiText(context, 'Description', 'விளக்கம்'),
-              ),
-            ),
-            TextFormField(
-              controller: category,
-              maxLength: 120,
-              decoration: InputDecoration(
-                labelText: uiText(context, 'Category', 'வகை'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(uiText(context, 'Cancel', 'ரத்து')),
-      ),
-      FilledButton(
-        key: const ValueKey('save-project-edit'),
-        onPressed: () {
-          if (!(form.currentState?.validate() ?? false)) return;
-          Navigator.pop<_ProjectEdit>(context, (
-            name: name.text,
-            description: description.text,
-            category: category.text,
-          ));
-        },
-        child: Text(uiText(context, 'Save', 'சேமி')),
       ),
     ],
   );

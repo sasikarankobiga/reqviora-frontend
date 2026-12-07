@@ -12,6 +12,7 @@ import '../../studio_v7/presentation/studio_project_setup.dart';
 import '../../../core/config/app_config.dart';
 import '../../billing/data/project_quota_repository.dart';
 import '../../../l10n/language_settings.dart';
+import 'project_error_messages.dart';
 part 'projects_directory.dart';
 part 'projects_cards.dart';
 
@@ -45,8 +46,8 @@ class ProjectsPage extends ConsumerWidget {
                     color: AppColors.ink, fontWeight: FontWeight.w900),
                   child: const PersonalizedGreeting()),
                 const SizedBox(height: 5),
-                const Text('Plan, design and organize your product ideas with REQVIORA.',
-                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                Text(uiText(context, 'Plan, design and organize your product ideas with REQVIORA.', 'REQVIORA மூலம் உங்கள் தயாரிப்பு யோசனைகளைத் திட்டமிட்டு வடிவமைக்கவும்.'),
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted)),
               ])),
             GradientActionButton(onPressed: () => openStudioProjectDialog(context, ref),
               label: uiText(context, 'Create New Project', 'புதிய திட்டத்தை உருவாக்கு')),
@@ -153,17 +154,17 @@ class ProjectsPage extends ConsumerWidget {
                     const Icon(Icons.auto_awesome_rounded,
                       size: 42, color: AppColors.purple),
                     const SizedBox(height: 12),
-                    Text('Your next big idea starts here',
+                    Text(uiText(context, 'Your next big idea starts here', 'உங்கள் அடுத்த சிறந்த யோசனை இங்கே தொடங்குகிறது'),
                       style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
-                    const Text('Create a project to start the 8-step guided design workflow.',
+                    Text(uiText(context, 'Create a project to start the 8-step guided design workflow.', '8 படி வடிவமைப்பைத் தொடங்க ஒரு திட்டத்தை உருவாக்கவும்.'),
                       textAlign: TextAlign.center),
                     const SizedBox(height: 18),
                     FilledButton.icon(onPressed: () => openStudioProjectDialog(context, ref),
-                      icon: const Icon(Icons.add), label: const Text('Create project')),
+                      icon: const Icon(Icons.add), label: Text(uiText(context, 'Create project', 'திட்டத்தை உருவாக்கு'))),
                   ])))
               : _ProjectDirectory(items: data),
-          error: (error, _) => InlineError(error.toString(),
+          error: (error, _) => InlineError(projectErrorMessage(context, error),
             onRetry: () => ref.invalidate(projectsProvider)),
           loading: () => const Center(child: Padding(
             padding: EdgeInsets.all(28), child: CircularProgressIndicator())),
@@ -173,8 +174,8 @@ class ProjectsPage extends ConsumerWidget {
           const Icon(Icons.info_outline_rounded, color: AppColors.purple),
           const SizedBox(width: 11),
           Expanded(child: Text(isLocalDemo
-            ? 'Your projects and design drafts are saved on this device. Export a ZIP backup before clearing browser data.'
-            : 'Connected mode: projects and permissions follow your authenticated backend session.',
+            ? uiText(context, 'Your projects and design drafts are saved on this device. Export a ZIP backup before clearing browser data.', 'உங்கள் திட்டங்களும் வரைவுகளும் இந்தச் சாதனத்தில் சேமிக்கப்படுகின்றன. உலாவித் தரவை அழிக்கும் முன் ZIP காப்புப்பிரதியை ஏற்றுமதி செய்யவும்.')
+            : uiText(context, 'Connected mode: projects and permissions follow your authenticated backend session.', 'இணைக்கப்பட்ட பயன்முறை: திட்டங்களும் அனுமதிகளும் உங்கள் அங்கீகரிக்கப்பட்ட அமர்வைப் பின்பற்றுகின்றன.'),
             style: const TextStyle(fontSize: 12, color: AppColors.muted))),
         ])),
       ],
@@ -197,20 +198,20 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 25),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text.rich(TextSpan(children: [
-            TextSpan(text: 'From Idea to ', style: TextStyle(color: AppColors.ink)),
-            TextSpan(text: 'UI/UX Blueprint', style: TextStyle(color: AppColors.purple)),
-          ]), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900,
+          Text.rich(TextSpan(children: [
+            TextSpan(text: uiText(context, 'From Idea to ', 'யோசனையிலிருந்து '), style: const TextStyle(color: AppColors.ink)),
+            TextSpan(text: uiText(context, 'UI/UX Blueprint', 'UI/UX வடிவமைப்பு வரை'), style: const TextStyle(color: AppColors.purple)),
+          ]), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900,
             letterSpacing: -.5)),
           const SizedBox(height: 10),
-          const Text('Convert your product idea into structured requirements, screens, design and a developer-ready handoff — step by step.',
-            style: TextStyle(color: Color(0xFF575471), fontSize: 13, height: 1.55)),
+          Text(uiText(context, 'Convert your product idea into structured requirements, screens, design and a developer-ready handoff — step by step.', 'உங்கள் யோசனையைத் தேவைகள், திரைகள், வடிவமைப்பு மற்றும் உருவாக்குநருக்கான ஆவணங்களாகப் படிப்படியாக மாற்றுங்கள்.'),
+            style: const TextStyle(color: Color(0xFF575471), fontSize: 13, height: 1.55)),
           const SizedBox(height: 20),
           Wrap(spacing: 9, runSpacing: 8, children: [
             for (final pair in <(IconData, String)>[
-              (Icons.lightbulb_outline, 'Idea'), (Icons.layers_outlined, 'Plan'),
-              (Icons.desktop_windows_outlined, 'Design'),
-              (Icons.file_download_outlined, 'Export'),
+              (Icons.lightbulb_outline, uiText(context, 'Idea', 'யோசனை')), (Icons.layers_outlined, uiText(context, 'Plan', 'திட்டமிடல்')),
+              (Icons.desktop_windows_outlined, uiText(context, 'Design', 'வடிவமைப்பு')),
+              (Icons.file_download_outlined, uiText(context, 'Export', 'ஏற்றுமதி')),
             ]) Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(color: const Color(0xCBFFFFFF),
                 borderRadius: BorderRadius.circular(11)),

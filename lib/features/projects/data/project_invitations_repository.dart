@@ -65,7 +65,14 @@ class ProjectInvitationsRepository {
       'recipientEmail': email,
       'role': role.apiValue,
     });
-    return _invitation(result, projectId);
+    final invitation = _invitation(result, projectId);
+
+    if (invitation.recipientEmail.toLowerCase() != email.toLowerCase() ||
+        invitation.role != role) {
+      throw const FormatException('Unexpected invitation response');
+    }
+
+    return invitation;
   }
 
   Future<ProjectInvitation> resend({
@@ -87,7 +94,14 @@ class ProjectInvitationsRepository {
       '${_projectPath(projectId, invitationId)}/revoke',
       const {},
     );
-    return _invitation(result, projectId);
+    final invitation = _invitation(result, projectId);
+
+    if (invitation.id.toLowerCase() != invitationId.toLowerCase() ||
+        invitation.status != ProjectInvitationStatus.revoked) {
+      throw const FormatException('Unexpected invitation revocation response');
+    }
+
+    return invitation;
   }
 
   Future<AcceptedProjectMembership> accept(String token) async {

@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../l10n/language_settings.dart';
+import 'admin_reconciliation_labels.dart';
 import '../../../projects/application/projects_providers.dart';
 import '../../data/repositories/admin_release_repository.dart';
 import '../../domain/admin_release_models.dart';
+
+part 'admin_reconciliation_view.dart';
 
 class AdminReconciliationPage extends ConsumerStatefulWidget {
   const AdminReconciliationPage({super.key});
@@ -34,12 +38,12 @@ class _AdminReconciliationPageState
     super.dispose();
   }
 
-  Future<void> _load({int offset = 0}) async {
+  Future<void> _load({int offset = 0, String? notice}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
-      _notice = null;
+      _notice = notice;
     });
     try {
       final rows = await _repo.reconciliation(
@@ -70,39 +74,78 @@ class _AdminReconciliationPageState
   }
 
   Future<void> _apply(ReconciliationReport report, String action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final current = await _repo.reconciliationOrder(report.orderId);
+      if (!mounted) return;
+      if (report.revision != current.revision ||
+          !current.availableActions.contains(action)) {
+        setState(() => _busy = false);
+        await _load(
+          offset: _offset,
+          notice: 'The order changed. Review its latest report.',
+        );
+        return;
+      }
+      await _confirmApply(current, action);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'The current order details could not be loaded.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmApply(ReconciliationReport report, String action) async {
     final ok = await showDialog<bool>(
       context: context,
       builder:
           (d) => AlertDialog(
-            title: const Text('Apply server-authorized reconciliation?'),
+            title: Text(
+              uiText(
+                context,
+                'Apply server-authorized reconciliation?',
+                'பின்தளம் அங்கீகரித்த ஒப்பாய்வைச் செயல்படுத்தவா?',
+              ),
+            ),
             content: Text(
-              'Action: $action\n\nThis does not create a charge or refund. The backend will recheck the evidence and revision.',
+              '${uiText(d, 'Order', 'ஆணை')} ${report.orderNumber} · ${reconciliationStatus(d, report.status)}\n'
+              '${uiText(d, 'Action', 'செயல்')}: ${reconciliationCode(d, action)}\n'
+              '${uiText(d, 'Findings', 'கண்டறிதல்கள்')}: ${reconciliationFindings(d, report.findings)}\n\n'
+              '${uiText(d, 'The backend will recheck the evidence and revision.', 'பின்தளம் சான்றுகளையும் திருத்தப் பதிப்பையும் மீண்டும் சரிபார்க்கும்.')}',
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(d, false),
-                child: const Text('Cancel'),
+                child: Text(uiText(context, 'Cancel', 'ரத்து செய்')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(d, true),
-                child: const Text('Apply'),
+                child: Text(uiText(context, 'Apply', 'செயல்படுத்து')),
               ),
             ],
           ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _busy = true);
     try {
       final code = await _repo.apply(report, action);
       if (mounted) {
-        setState(() {
-          _busy = false;
-          _notice =
+        setState(() => _busy = false);
+        await _load(
+          offset: _offset,
+          notice:
               code == 'already_applied'
                   ? 'This reconciliation was already applied.'
-                  : 'Reconciliation applied by the backend.';
-        });
-        await _load(offset: _offset);
+                  : 'Reconciliation applied by the backend.',
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -114,129 +157,11 @@ class _AdminReconciliationPageState
                       : 'Reconciliation could not be applied.',
         );
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _refreshReconciliation(VoidCallback change) => setState(change);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Billing reconciliation')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 360,
-              child: TextField(
-                controller: _project,
-                decoration: const InputDecoration(
-                  labelText: 'Project UUID (optional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-            FilterChip(
-              label: const Text('Legacy read-only'),
-              selected: _legacy,
-              onSelected: _busy ? null : (v) => setState(() => _legacy = v),
-            ),
-            FilledButton.icon(
-              onPressed: _busy ? null : () => _load(),
-              icon: const Icon(Icons.search),
-              label: const Text('Load reports'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Only actions returned by the current server report are available. Legacy records are always review-only.',
-        ),
-        if (_busy)
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: LinearProgressIndicator(),
-          ),
-        if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        if (_notice != null)
-          Text(
-            _notice!,
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
-          ),
-        if (!_busy && _items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('No reconciliation reports loaded.'),
-          ),
-        for (final report in _items)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${report.orderNumber} · ${report.status}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  SelectableText(
-                    'Order: ${report.orderId}\nProject: ${report.projectId}',
-                  ),
-                  Text(
-                    '${report.currency} ${report.legacy ? report.amountMinor : report.amountMinor / 100}',
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Findings: ${report.findings.isEmpty ? 'None' : report.findings.join(', ')}',
-                  ),
-                  if (report.legacy)
-                    const Chip(label: Text('Read-only legacy evidence')),
-                  if (!report.legacy)
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final action in report.availableActions)
-                          FilledButton(
-                            onPressed:
-                                _busy ? null : () => _apply(report, action),
-                            child: Text(action.replaceAll('_', ' ')),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              onPressed:
-                  _offset == 0 || _busy
-                      ? null
-                      : () =>
-                          _load(offset: (_offset - _limit).clamp(0, 1 << 30)),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Text('${_offset + 1}–${_offset + _items.length}'),
-            IconButton(
-              onPressed:
-                  _items.length < _limit || _busy
-                      ? null
-                      : () => _load(offset: _offset + _limit),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => _buildReconciliation(context);
 }

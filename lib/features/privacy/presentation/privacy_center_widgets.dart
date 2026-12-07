@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import '../../../l10n/language_settings.dart';
 import '../domain/privacy_models.dart';
 
-Future<String?> showPrivacySecretDialog(
+typedef PrivacyReauthentication = ({String password, String confirmation});
+
+Future<PrivacyReauthentication?> showPrivacySecretDialog(
   BuildContext context, {
   required bool deletion,
-}) async {
+}) {
   String t(String en, String ta) => uiText(context, en, ta);
-  final password = TextEditingController();
-  final confirmation = TextEditingController();
-  final accepted = await showDialog<bool>(
+  var password = '';
+  var confirmation = '';
+  return showDialog<PrivacyReauthentication>(
     context: context,
     builder:
         (dialog) => AlertDialog(
+          scrollable: true,
           title: Text(
             deletion
                 ? t('Request account deletion', 'கணக்கு நீக்கத்தைக் கோரவும்')
@@ -39,7 +42,7 @@ Future<String?> showPrivacySecretDialog(
                 ),
                 const SizedBox(height: 16),
                 TextField(
-                  controller: password,
+                  onChanged: (text) => password = text,
                   obscureText: true,
                   autocorrect: false,
                   enableSuggestions: false,
@@ -50,10 +53,13 @@ Future<String?> showPrivacySecretDialog(
                 if (deletion) ...[
                   const SizedBox(height: 12),
                   TextField(
-                    controller: confirmation,
+                    onChanged: (text) => confirmation = text,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Type DELETE MY ACCOUNT',
+                    decoration: InputDecoration(
+                      labelText: t(
+                        'Type DELETE MY ACCOUNT',
+                        'DELETE MY ACCOUNT என உள்ளிடவும்',
+                      ),
                     ),
                   ),
                 ],
@@ -62,11 +68,15 @@ Future<String?> showPrivacySecretDialog(
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
+              onPressed: () => Navigator.pop(dialog),
               child: Text(t('Cancel', 'ரத்து')),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
+              onPressed:
+                  () => Navigator.pop(dialog, (
+                    password: password,
+                    confirmation: confirmation,
+                  )),
               child: Text(
                 deletion
                     ? t('Submit request', 'கோரிக்கையை அனுப்பு')
@@ -76,11 +86,6 @@ Future<String?> showPrivacySecretDialog(
           ],
         ),
   );
-  final result =
-      accepted == true ? '${password.text}\n${confirmation.text}' : null;
-  password.dispose();
-  confirmation.dispose();
-  return result;
 }
 
 class PrivacyReceiptCard extends StatelessWidget {
@@ -106,6 +111,13 @@ class PrivacyReceiptCard extends StatelessWidget {
         'Approved hold — not deleted',
         'அங்கீகரிப்பு நிறுத்தம் — நீக்கப்படவில்லை',
       ),
+      'approved_waiting' => t(
+        'Approved · waiting period',
+        'அங்கீகரிக்கப்பட்டது · காத்திருப்பு காலம்',
+      ),
+      'executing' => t('Deletion in progress', 'கணக்கு நீக்கம் நடைபெறுகிறது'),
+      'completed' => t('Deletion completed', 'கணக்கு நீக்கம் முடிந்தது'),
+      'failed' => t('Deletion failed', 'கணக்கு நீக்கம் தோல்வியடைந்தது'),
       _ => t('Cancelled', 'ரத்து செய்யப்பட்டது'),
     };
     return Card(
@@ -133,11 +145,11 @@ class PrivacyReceiptCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Chip(label: Text(status)),
               ],
             ),
+            Chip(label: Text(status)),
             const SizedBox(height: 8),
-            SelectableText('Request: ${receipt.id}'),
+            SelectableText('${t('Request', 'கோரிக்கை')}: ${receipt.id}'),
             Text(
               '${t('Requested', 'கோரப்பட்டது')}: ${receipt.requestedAt.toLocal()}',
             ),
@@ -145,11 +157,19 @@ class PrivacyReceiptCard extends StatelessWidget {
               Text(
                 '${t('Expires', 'காலாவதி')}: ${receipt.expiresAt!.toLocal()}',
               ),
-            if (receipt.status == 'approved_hold')
+            if (receipt.status == 'approved_waiting' &&
+                receipt.executeAfterAt != null)
+              Text(
+                '${t('Waiting period ends', 'காத்திருப்பு காலம் முடியும் நேரம்')}: ${receipt.executeAfterAt!.toLocal()}',
+              ),
+            if (receipt.kind == 'deletion' &&
+                !receipt.executionEnabled &&
+                (receipt.status == 'approved_hold' ||
+                    receipt.status == 'approved_waiting'))
               Text(
                 t(
-                  'Approval is a hold only. Destructive execution is disabled.',
-                  'அங்கீகாரம் நிறுத்தம் மட்டுமே. அழிக்கும் செயல்பாடு முடக்கப்பட்டுள்ளது.',
+                  'Account deletion execution is disabled.',
+                  'கணக்கு நீக்கத்தைச் செயல்படுத்துவது முடக்கப்பட்டுள்ளது.',
                 ),
               ),
             Wrap(
@@ -171,6 +191,56 @@ class PrivacyReceiptCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class PrivacyHistoryPager extends StatelessWidget {
+  const PrivacyHistoryPager({
+    super.key,
+    required this.offset,
+    required this.count,
+    required this.pageSize,
+    required this.busy,
+    required this.onPage,
+  });
+
+  final int offset, count, pageSize;
+  final bool busy;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ta) => uiText(context, en, ta);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          onPressed: offset == 0 || busy
+              ? null
+              : () => onPage((offset - pageSize).clamp(0, 1 << 30)),
+          tooltip: t('Previous page', 'முந்தைய பக்கம்'),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Flexible(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              count == 0
+                  ? t('No results', 'முடிவுகள் இல்லை')
+                  : '${offset + 1}–${offset + count}',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: count < pageSize || busy
+              ? null
+              : () => onPage(offset + pageSize),
+          tooltip: t('Next page', 'அடுத்த பக்கம்'),
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
     );
   }
 }

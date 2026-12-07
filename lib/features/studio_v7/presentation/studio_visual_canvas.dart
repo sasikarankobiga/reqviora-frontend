@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/auth/auth_session.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 import 'studio_behavior_preview.dart';
@@ -31,7 +32,105 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     });
   }
   String? source,component,dragId;
+
+  StudioController? connectionController;
+  StudioDraft? connectionDraft;
+  int? connectionGeneration;
+  int? connectionRevision;
+
+  bool get connectionIsCurrent =>
+      identical(connectionController, widget.controller) &&
+      identical(connectionDraft, d) &&
+      connectionGeneration == authSession.generation &&
+      connectionRevision == widget.controller.localRevision;
+
+  void clearConnection() {
+    source = null;
+    component = null;
+    connectionController = null;
+    connectionDraft = null;
+    connectionGeneration = null;
+    connectionRevision = null;
+  }
   Offset? dragPosition;
+  StudioController? dragController;
+  StudioDraft? dragDraft;
+  int? dragRevision;
+  int? dragGeneration;
+
+  bool get canMove =>
+      !pan && !d.approved && !widget.controller.saving;
+
+  bool get dragIsCurrent =>
+      dragId != null &&
+      dragPosition != null &&
+      canMove &&
+      identical(dragController, widget.controller) &&
+      identical(dragDraft, d) &&
+      dragRevision == widget.controller.localRevision &&
+      dragGeneration == authSession.generation &&
+      d.screens.any((screen) => screen.id == dragId);
+
+  void clearDrag() {
+    dragId = null;
+    dragPosition = null;
+    dragController = null;
+    dragDraft = null;
+    dragRevision = null;
+    dragGeneration = null;
+  }
+
+  void startFrameDrag(StudioScreen screen) {
+    if (!canMove || !d.screens.contains(screen)) return;
+
+    final index = d.screens.indexOf(screen);
+    final initialPosition = position(index);
+
+    setState(() {
+      dragId = screen.id;
+      dragPosition = initialPosition;
+      dragController = widget.controller;
+      dragDraft = d;
+      dragRevision = widget.controller.localRevision;
+      dragGeneration = authSession.generation;
+    });
+  }
+
+  void updateFrameDrag(DragUpdateDetails details) {
+    if (!dragIsCurrent) {
+      setState(clearDrag);
+      return;
+    }
+
+    final scale = transform.value.getMaxScaleOnAxis();
+    if (!scale.isFinite || scale <= 0) {
+      setState(clearDrag);
+      return;
+    }
+
+    setState(() {
+      dragPosition = Offset(
+        (dragPosition!.dx + details.delta.dx / scale)
+            .clamp(0, 6000).toDouble(),
+        (dragPosition!.dy + details.delta.dy / scale)
+            .clamp(0, 6000).toDouble(),
+      );
+    });
+  }
+
+  void finishFrameDrag() {
+    final valid = dragIsCurrent;
+    final id = dragId;
+    final position = dragPosition;
+
+    setState(clearDrag);
+
+    if (valid && id != null && position != null) {
+      widget.controller.change(() {
+        d.framePositions[id] = [position.dx, position.dy];
+      });
+    }
+  }
   bool pan=false;
   double zoom=0.65;
   @override void initState(){super.initState();transform.value=Matrix4.diagonal3Values(zoom,zoom,1);
@@ -45,9 +144,39 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
   StudioDraft get d=>widget.controller.draft;
   double get frameWidth=>d.target=='Mobile'?258: d.target=='Desktop'?560:488;
   double get frameHeight=>d.target=='Mobile'?555:d.target=='Desktop'?370:325;
-  Offset position(int i){final s=d.screens[i];if(dragId==s.id&&dragPosition!=null)return dragPosition!;final xy=d.framePositions[s.id];return xy==null?Offset(40+(i%4)*(frameWidth+100),40+(i~/4)*(frameHeight+90)):Offset(xy[0],xy[1]);}
+  Offset position(int i) {
+    final screen = d.screens[i];
+
+    if (dragId == screen.id && dragIsCurrent) {
+      return dragPosition!;
+    }
+
+    final fallback = Offset(
+      40 + (i % 4) * (frameWidth + 100),
+      40 + (i ~/ 4) * (frameHeight + 90),
+    );
+
+    final xy = d.framePositions[screen.id];
+
+    if (xy == null ||
+        xy.length < 2 ||
+        !xy[0].isFinite ||
+        !xy[1].isFinite) {
+      return fallback;
+    }
+
+    return Offset(
+      xy[0].clamp(0, 6000).toDouble(),
+      xy[1].clamp(0, 6000).toDouble(),
+    );
+  }
+
   void setZoom(double v){setState(()=>zoom=v.clamp(.12,2.0).toDouble());transform.value=Matrix4.diagonal3Values(zoom,zoom,1);}
   void connect(StudioScreen target){
+    if (!connectionIsCurrent) {
+      setState(clearConnection);
+      return;
+    }
     if (d.approved || widget.controller.saving ||
         source == null || component == null ||
         !d.screens.contains(target)) {
@@ -57,7 +186,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     if (origin == null ||
         (!origin.elements.contains(component) &&
          !origin.features.contains(component))) {
-      setState(() { source = null; component = null; });
+      setState(clearConnection);
       return;
     }
     if(source==target.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a different destination screen.')));return;}
@@ -66,14 +195,54 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
       if(existing!=null){existing.target=target.id;d.rules.removeWhere((r)=>r!=existing&&r.screenId==source&&r.source==component&&r.action=='Navigate');}else {
         d.rules.add(StudioRule(screenId:source!,source:component!,target:target.id));
       }});
-    setState((){source=null;component=null;});
+    setState(clearConnection);
   }
   void selectScreen(int i){if(widget.navigation&&component!=null){connect(d.screens[i]);return;}widget.onScreen?.call(i);widget.controller.change(()=>d.selectedScreenId=d.screens[i].id);setState(()=>source=d.screens[i].id);}
-  void selectElement(int i,String element){if(!widget.navigation){widget.onElement?.call(i,element);return;}if(component!=null&&source!=d.screens[i].id){connect(d.screens[i]);return;}setState((){source=d.screens[i].id;component=element;});}
+  void selectElement(int i, String element) {
+    if (i < 0 || i >= d.screens.length) return;
+
+    if (!widget.navigation) {
+      widget.onElement?.call(i, element);
+      return;
+    }
+
+    if (d.approved || widget.controller.saving) return;
+
+    final screen = d.screens[i];
+
+    if (component != null && !connectionIsCurrent) {
+      setState(clearConnection);
+    }
+
+    if (component != null && source != screen.id) {
+      connect(screen);
+      return;
+    }
+
+    if (!screen.elements.contains(element) &&
+        !screen.features.contains(element)) {
+      return;
+    }
+
+    if (screen.properties[element]?['locked'] == true) {
+      return;
+    }
+
+    setState(() {
+      source = screen.id;
+      component = element;
+      connectionController = widget.controller;
+      connectionDraft = d;
+      connectionGeneration = authSession.generation;
+      connectionRevision = widget.controller.localRevision;
+    });
+  }
+
   Future<void> editLink(StudioRule r)async{
     final controller = widget.controller;
     final originalDraft = d;
     final revision = controller.localRevision;
+    final generation = authSession.generation;
     if (d.approved || controller.saving || !d.rules.contains(r)) {
       return;
     }
@@ -82,6 +251,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
         !identical(widget.controller, controller) ||
         !identical(d, originalDraft) ||
         controller.localRevision != revision ||
+        authSession.generation != generation ||
         controller.saving ||
         d.approved ||
         !d.rules.contains(r) ||
@@ -105,16 +275,22 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
         IconButton(tooltip:'Zoom out',onPressed:()=>setZoom(zoom-.1),icon:const Icon(Icons.zoom_out)),Text('${(zoom*100).round()}%'),IconButton(tooltip:'Zoom in',onPressed:()=>setZoom(zoom+.1),icon:const Icon(Icons.zoom_in)),
         IconButton(tooltip:'Fit all',onPressed:()=>setZoom((MediaQuery.sizeOf(context).width-320)/w),icon:const Icon(Icons.fit_screen)),
         if(widget.navigation)IconButton(tooltip:'Fullscreen',onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(insetPadding:const EdgeInsets.all(8),child:SingleChildScrollView(child:Column(children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),StudioVisualCanvas(controller:c)])))),icon:const Icon(Icons.open_in_full)),
-        if(component!=null)TextButton(onPressed:()=>setState(()=>component=null),child:Text('Choose destination for $component · Cancel')),
+        if(component!=null)TextButton(onPressed:()=>setState(clearConnection),child:Text('Choose destination for $component · Cancel')),
       ])),
       SizedBox(height:(MediaQuery.sizeOf(context).height-300).clamp(400.0,850.0).toDouble(),child:LayoutBuilder(builder:(context,b)=>Stack(children:[
         Positioned.fill(child:InteractiveViewer(transformationController:transform,constrained:false,panEnabled:pan,boundaryMargin:const EdgeInsets.all(500),minScale:.12,maxScale:2,child:SizedBox(width:w,height:h,child:Stack(key:canvasKey,children:[
           Positioned.fill(child:CustomPaint(painter:_LinkPainter(positions,links,frameWidth,frameHeight,anchorOffsets))),
           for(int i=0;i<d.screens.length;i++)Positioned(left:position(i).dx,top:position(i).dy,width:frameWidth,child:Column(children:[
-            GestureDetector(onTap:()=>selectScreen(i),onPanStart:pan?null:(_){setState((){dragPosition=position(i);dragId=d.screens[i].id;});},onPanUpdate:pan?null:(e){setState(()=>dragPosition=Offset((dragPosition!.dx+e.delta.dx/transform.value.getMaxScaleOnAxis()).clamp(0,6000).toDouble(),(dragPosition!.dy+e.delta.dy/transform.value.getMaxScaleOnAxis()).clamp(0,6000).toDouble()));},onPanEnd:pan?null:(_){final id=dragId,p=dragPosition;if(id!=null&&p!=null)c.change(()=>d.framePositions[id]=[p.dx,p.dy]);setState((){dragId=null;dragPosition=null;});},child:Container(width:frameWidth,padding:const EdgeInsets.all(8),color:source==d.screens[i].id?const Color(0xFFE8DCFF):Colors.white,child:Row(children:[const Icon(Icons.drag_indicator,size:18),Expanded(child:Text(d.screens[i].name,overflow:TextOverflow.ellipsis)),const Icon(Icons.ads_click,size:16)]))),
+            GestureDetector(
+              key: ValueKey('canvas-frame-${d.screens[i].id}'),
+              onTap:()=>selectScreen(i),
+              onPanStart:canMove ? (_) => startFrameDrag(d.screens[i]) : null,
+              onPanUpdate:canMove ? updateFrameDrag : null,
+              onPanEnd:canMove ? (_) => finishFrameDrag() : null,
+              onPanCancel:canMove ? () => setState(clearDrag) : null,child:Container(width:frameWidth,padding:const EdgeInsets.all(8),color:source==d.screens[i].id?const Color(0xFFE8DCFF):Colors.white,child:Row(children:[const Icon(Icons.drag_indicator,size:18),Expanded(child:Text(d.screens[i].name,overflow:TextOverflow.ellipsis)),const Icon(Icons.ads_click,size:16)]))),
             GestureDetector(onTap:()=>selectScreen(i),child:PreviewPhone(draft:d,screen:d.screens[i],wide:d.target!='Mobile',elementKeys:keysFor(d.screens[i]),state:widget.interactive?(widget.simulation?.states[d.screens[i].id]??'Default'):'Default',hiddenElements:widget.interactive?widget.simulation?.hidden[d.screens[i].id]??const <String>{}:const <String>{},disabledElements:widget.interactive?widget.simulation?.disabled[d.screens[i].id]??const <String>{}:const <String>{},selectedElement:widget.selectedScreen==d.screens[i].id?widget.selectedElement:source==d.screens[i].id?component:null,onElementTap:(e)=>selectElement(i,e))),
           ])),
-          if(widget.navigation)for(final r in links)Positioned(left:(positions[r.screenId]!.dx+positions[r.target]!.dx+frameWidth)/2,top:(positions[r.screenId]!.dy+positions[r.target]!.dy)/2+frameHeight*.55,child:ActionChip(label:Text(r.source,style:const TextStyle(fontSize:10)),onPressed:()=>editLink(r))),
+          if(widget.navigation)for(final r in links)Positioned(left:(positions[r.screenId]!.dx+positions[r.target]!.dx+frameWidth)/2,top:(positions[r.screenId]!.dy+positions[r.target]!.dy)/2+frameHeight*.55,child:ActionChip(label:Text(r.source,style:const TextStyle(fontSize:10)),onPressed:d.approved || c.saving ? null : ()=>editLink(r))),
         ])))),
         Positioned(right:8,bottom:8,child:IgnorePointer(child:Container(width:120,height:78,color:Colors.white,child:CustomPaint(painter:_MiniMap(positions,w,h,frameWidth,frameHeight))))),
       ]))),

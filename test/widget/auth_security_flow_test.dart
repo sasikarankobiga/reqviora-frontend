@@ -64,6 +64,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  String challengeResponse({int attemptsRemaining = 5}) => jsonEncode({
+    'code': 'email_otp_required',
+    'challengeId': 'd5859ac2-7a39-4f5a-b937-5f1b2b591111',
+    'expiresAt':
+        DateTime.now()
+            .toUtc()
+            .add(const Duration(minutes: 5))
+            .toIso8601String(),
+    'resendAvailableAt':
+        DateTime.now()
+            .toUtc()
+            .add(const Duration(minutes: 1))
+            .toIso8601String(),
+    'attemptsRemaining': attemptsRemaining,
+  });
+
   testWidgets('Registration delivery failure keeps persisted success state', (
     tester,
   ) async {
@@ -136,14 +152,14 @@ void main() {
       MockClient((request) async {
         requests++;
 
-        expect(request.url.path, '/api/auth/login');
+        expect(request.url.path, '/api/auth/login/challenge');
 
         final body = jsonDecode(request.body) as Map;
 
         expect(body['email'], 'test@example.com');
         expect(body.containsKey('otpCode'), isFalse);
 
-        return http.Response('{"title":"One-time password required."}', 401);
+        return http.Response(challengeResponse(), 202);
       }),
     );
 
@@ -167,11 +183,8 @@ void main() {
       const AuthPage(),
       MockClient((request) async {
         requests++;
-        expect(request.url.path, '/api/auth/browser/login');
-        return http.Response(
-          '{"title":"One-time password required.","code":"second_factor_required"}',
-          401,
-        );
+        expect(request.url.path, '/api/auth/login/challenge');
+        return http.Response(challengeResponse(), 202);
       }),
       browserSessions: true,
     );
@@ -179,6 +192,27 @@ void main() {
     expect(requests, 1);
     expect(find.byKey(const ValueKey('auth-otp')), findsOneWidget);
     expect(find.text('Email code'), findsOneWidget);
+    expect(authSession.authenticated, isFalse);
+  });
+
+  testWidgets('Administrator challenge requests an authenticator code', (
+    tester,
+  ) async {
+    await openPage(
+      tester,
+      const AuthPage(),
+      MockClient((request) async {
+        expect(request.url.path, '/api/auth/login/challenge');
+        return http.Response('{"code":"admin_mfa_required"}', 202);
+      }),
+    );
+    await submitLogin(tester);
+    expect(find.byKey(const ValueKey('auth-otp')), findsOneWidget);
+    expect(find.text('Authenticator code'), findsOneWidget);
+    expect(
+      find.textContaining('administrator authenticator app'),
+      findsOneWidget,
+    );
     expect(authSession.authenticated, isFalse);
   });
 
@@ -191,7 +225,7 @@ void main() {
       MockClient((request) async {
         requests++;
 
-        expect(request.url.path, '/api/auth/login');
+        expect(request.url.path, '/api/auth/login/challenge');
 
         return http.Response('{"title":"Invalid credentials."}', 401);
       }),
@@ -213,9 +247,8 @@ void main() {
       tester,
       const AuthPage(),
       MockClient((request) async {
-        expect(request.url.path, '/api/auth/login');
-
-        return http.Response('{"title":"One-time password required."}', 401);
+        expect(request.url.path, '/api/auth/login/challenge');
+        return http.Response(challengeResponse(), 202);
       }),
     );
 
@@ -224,6 +257,120 @@ void main() {
     expect(authSession.authenticated, isFalse);
     expect(authSession.token, isNull);
     expect(authSession.refreshToken, isNull);
+  });
+
+  testWidgets('Incorrect browser OTP preserves challenge for a valid retry', (
+    tester,
+  ) async {
+    var requests = 0;
+    await openPage(
+      tester,
+      const AuthPage(),
+      MockClient((request) async {
+        requests++;
+        final body = jsonDecode(request.body) as Map;
+        if (request.url.path == '/api/auth/login/challenge') {
+          expect(body.containsKey('otpCode'), isFalse);
+          return http.Response(challengeResponse(), 202);
+        }
+        expect(request.url.path, '/api/auth/browser/login/challenge/verify');
+        expect(body['challengeId'], 'd5859ac2-7a39-4f5a-b937-5f1b2b591111');
+        if (body['otpCode'] == '000000') {
+          return http.Response('{"code":"login_challenge_invalid"}', 401);
+        }
+        expect(body['otpCode'], '123456');
+        return http.Response(
+          jsonEncode({
+            'userId': 'd5859ac2-7a39-4f5a-b937-5f1b2b591111',
+            'accessToken': 'valid-access',
+            'accessTokenExpiresAt':
+                DateTime.now()
+                    .toUtc()
+                    .add(const Duration(hours: 1))
+                    .toIso8601String(),
+            'csrfToken': 'a' * 64,
+          }),
+          200,
+        );
+      }),
+      browserSessions: true,
+    );
+    await submitLogin(tester);
+    final otp = find.byKey(const ValueKey('auth-otp'));
+    final submit = find.byKey(const ValueKey('auth-submit'));
+    await tester.enterText(otp, '000000');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(authSession.authenticated, isFalse);
+    expect(find.textContaining('could not be verified'), findsOneWidget);
+    await tester.enterText(otp, '123456');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(requests, 3);
+    expect(authSession.authenticated, isTrue);
+  });
+
+  testWidgets('Expired email OTP challenge returns to signed-out login', (
+    tester,
+  ) async {
+    await openPage(
+      tester,
+      const AuthPage(),
+      MockClient((request) async {
+        if (request.url.path == '/api/auth/login/challenge') {
+          return http.Response(
+            jsonEncode({
+              'code': 'email_otp_required',
+              'challengeId': 'd5859ac2-7a39-4f5a-b937-5f1b2b591111',
+              'expiresAt':
+                  DateTime.now()
+                      .toUtc()
+                      .add(const Duration(milliseconds: 100))
+                      .toIso8601String(),
+              'resendAvailableAt': DateTime.now().toUtc().toIso8601String(),
+              'attemptsRemaining': 5,
+            }),
+            202,
+          );
+        }
+        fail('Expired challenge must not reach verification.');
+      }),
+    );
+    await submitLogin(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    final otp = find.byKey(const ValueKey('auth-otp'));
+    await tester.enterText(otp, '123456');
+    await tester.tap(find.byKey(const ValueKey('auth-submit')));
+    await tester.pumpAndSettle();
+    expect(authSession.authenticated, isFalse);
+    expect(find.byKey(const ValueKey('auth-otp')), findsNothing);
+    expect(find.textContaining('expired. Sign in again'), findsOneWidget);
+  });
+
+  testWidgets('Login honors Retry-After without automatically retrying', (
+    tester,
+  ) async {
+    var requests = 0;
+    await openPage(
+      tester,
+      const AuthPage(),
+      MockClient((request) async {
+        requests++;
+        return http.Response('', 429, headers: {'retry-after': '3'});
+      }),
+    );
+    await submitLogin(tester);
+    final submit = find.byKey(const ValueKey('auth-submit'));
+    expect(find.textContaining('Too many sign-in requests'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    expect(requests, 1);
+    expect(authSession.authenticated, isFalse);
   });
 
   testWidgets('Public verification resend is anonymous and starts cooldown', (
@@ -361,6 +508,36 @@ void main() {
 
     expect(find.textContaining('could not be processed'), findsOneWidget);
     expect(find.textContaining('expired-token'), findsNothing);
+  });
+
+  testWidgets('Successful password reset closes the form', (tester) async {
+    var requests = 0;
+    await openPage(
+      tester,
+      const AccountSecurityPage(
+        action: AccountAction.resetPassword,
+        token: 'isolated-reset-fixture',
+      ),
+      MockClient((request) async {
+        requests++;
+        expect(request.url.path, '/api/account-security/password/reset');
+        return http.Response('', 204);
+      }),
+    );
+
+    for (final key in ['security-password', 'security-confirm-password']) {
+      await tester.enterText(find.byKey(ValueKey(key)), 'Replacement123!');
+    }
+    final submit = find.byKey(const ValueKey('security-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Password changed. Sign in using your new password.'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(requests, 1);
+    expect(authSession.authenticated, isFalse);
   });
 
   testWidgets('Password reset without a token is disabled', (tester) async {

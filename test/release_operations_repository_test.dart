@@ -35,6 +35,32 @@ void main() {
   setUp(() => authSession.signIn('release-test-token'));
   tearDown(authSession.signOut);
 
+  test('reconciliation detail verifies the returned order identity', () async {
+    var returnedOrder = orderId;
+    final api = ApiClient(
+      MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/admin/billing/reconciliation/$orderId');
+        return jsonResponse({
+          'orderId': returnedOrder,
+          'orderNumber': 'ORD-1',
+          'projectId': projectId,
+          'status': 'Succeeded',
+          'amountMinor': 1000,
+          'currency': 'LKR',
+          'revision': revision,
+          'findings': <String>[],
+          'availableActions': <String>[],
+        });
+      }),
+    );
+    addTearDown(api.dispose);
+    final repo = AdminReleaseRepository(api);
+    expect((await repo.reconciliationOrder(orderId)).revision, revision);
+    returnedOrder = projectId;
+    await expectLater(repo.reconciliationOrder(orderId), throwsFormatException);
+  });
+
   test(
     'privacy export is reauthenticated, deduplicated and downloaded without URL credentials',
     () async {

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:reqviora_frontend/core/auth/auth_session.dart';
+import 'package:reqviora_frontend/core/auth/session_tab_sync.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 
@@ -142,4 +144,115 @@ void main() {
     expect(protectedCalls, 1);
     expect(authSession.authenticated, isFalse);
   });
+
+  for (final status in [204, 503]) {
+    test('Browser logout publication follows HTTP $status', () async {
+      authSession.startBrowserSession(
+        userA,
+        'test-access',
+        DateTime.now().add(const Duration(minutes: 5)),
+        csrfA,
+      );
+
+      final incoming = StreamController<void>();
+      var publications = 0;
+
+      final sync = SessionTabSync(
+        session: authSession,
+        incoming: incoming.stream,
+        publish: () => publications++,
+      );
+
+      addTearDown(() async {
+        await sync.dispose();
+        await incoming.close();
+      });
+
+      var requests = 0;
+
+      final repository = AuthRepository(
+        client((request) async {
+          requests++;
+          expect(request.url.path, '/api/auth/browser/logout');
+          expect(request.headers['x-csrf-token'], csrfA);
+          return http.Response('', status);
+        }),
+      );
+
+      if (status == 204) {
+        await repository.logout();
+        expect(publications, 1);
+      } else {
+        await expectLater(repository.logout(), throwsA(isA<ApiException>()));
+        expect(publications, 0);
+      }
+
+      expect(requests, 1);
+      expect(authSession.authenticated, isFalse);
+      expect(authSession.csrfToken, isNull);
+      expect(authSession.token, isNull);
+    });
+  }
+
+  test(
+    'Refresh cooldown preserves the browser session and Retry-After',
+    () async {
+      authSession.startBrowserSession(userA, 'old', DateTime.now(), csrfA);
+      var refreshes = 0;
+      final api = client((request) async {
+        if (request.url.path == '/api/auth/browser/refresh') {
+          refreshes++;
+          return http.Response('', 429, headers: {'retry-after': '20'});
+        }
+        return http.Response('', 401);
+      });
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          api.get('/api/projects'),
+          throwsA(
+            isA<ApiException>()
+                .having((error) => error.statusCode, 'status', 429)
+                .having(
+                  (error) => error.retryAfter!.inSeconds,
+                  'retry seconds',
+                  inInclusiveRange(19, 20),
+                ),
+          ),
+        );
+      }
+      expect(refreshes, 1);
+      expect(authSession.browserUserId, userA);
+    },
+  );
+
+  test(
+    'Temporary refresh failure is visible and a later retry can recover',
+    () async {
+      authSession.startBrowserSession(userA, 'old', DateTime.now(), csrfA);
+      var refreshes = 0;
+      final api = client((request) async {
+        if (request.url.path == '/api/auth/browser/refresh') {
+          return ++refreshes == 1
+              ? http.Response('', 503)
+              : session(userA, 'new', csrfB);
+        }
+        return request.headers['authorization'] == 'Bearer new'
+            ? http.Response('{}', 200)
+            : http.Response('', 401);
+      });
+      await expectLater(
+        api.get('/api/projects'),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.statusCode,
+            'status',
+            503,
+          ),
+        ),
+      );
+      expect(authSession.browserUserId, userA);
+      expect(await api.get('/api/projects'), isEmpty);
+      expect(authSession.token, 'new');
+    },
+  );
 }

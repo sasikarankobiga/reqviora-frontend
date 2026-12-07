@@ -1,0 +1,55 @@
+name: Profile Picker Browser Tests
+
+on:
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - 'lib/features/auth/data/profile_image_picker_web.dart'
+      - 'test/browser/**'
+      - '.github/workflows/profile-picker-browser-tests.yml'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-picker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Configure Chrome
+        shell: bash
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -n "$CHROME_PATH"
+          echo "CHROME_EXECUTABLE=$CHROME_PATH" >> "$GITHUB_ENV"
+          "$CHROME_PATH" --version
+
+      - name: Execute profile picker browser tests
+        shell: bash
+        run: |
+          set -o pipefail
+
+          flutter test --no-pub --platform chrome \
+            --reporter expanded \
+            test/browser/batch18_profile_image_picker_test.dart \
+            | tee browser-test-result.txt
+
+          grep -Fq '+10: All tests passed!' browser-test-result.txt
