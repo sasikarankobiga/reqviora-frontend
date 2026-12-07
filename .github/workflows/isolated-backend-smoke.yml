@@ -16,7 +16,7 @@ jobs:
       matrix:
         suite: [http, browser, builder, multi-builder, admin, password-reset, payment, session]
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.suite == 'session' && 30 || 20 }}
+    timeout-minutes: ${{ (matrix.suite == 'session' || matrix.suite == 'browser') && 30 || 20 }}
     services:
       postgres:
         image: postgres:16
@@ -171,6 +171,8 @@ jobs:
         run: |
           sed -nE 's@.*Request finished .* (GET|POST|PUT) http://127\.0\.0\.1:5266(/api/projects/[0-9a-f-]+/(input-intelligence/[^ ?]+|drafts/[^ ?]+|approvals[^ ?]*|blueprints/[^ ?]+|exports[^ ?]*)) - ([0-9]{3}) .*@\1 \2 \4@p' \
             "$RUNNER_TEMP/reqviora-smoke.log" | tail -n 70
+          echo 'Rate-limited HTTP methods (request paths and query values omitted):'
+          sed -nE 's@.*Request finished .* (GET|POST|PUT|PATCH|DELETE|OPTIONS) https?://[^ ]+ - 429 .*@\1 429@p' "$RUNNER_TEMP/reqviora-smoke.log" | tail -n 30
           tail -n 15 "$RUNNER_TEMP/reqviora-input-fixture.log"
       - name: Verify HTTPS cookies, CSRF, browser restart and cross-tab sessions
         if: matrix.suite == 'session'

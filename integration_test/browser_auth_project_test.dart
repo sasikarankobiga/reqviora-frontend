@@ -68,6 +68,17 @@ Future<void> _waitFor(WidgetTester tester, Finder finder, {int attempts = 150}) 
   throw StateError('Expected browser widget was not rendered: $finder; route: ${appRouter.routeInformationProvider.value.uri.path}; authenticated: ${authSession.authenticated}.');
 }
 
+// Keep the real backend fixed-window request limits enabled in isolated CI.
+// Separate high-volume journeys by a full minute rather than replaying writes.
+Future<void> _freshRequestWindow(WidgetTester tester, String phase) async {
+  appRouter.go('/projects');
+  await _waitFor(tester, find.text('Create New Project'));
+  await tester.pumpAndSettle();
+  debugPrint('Isolated browser acceptance: fresh request window for $phase');
+  await Future<void>.delayed(const Duration(seconds: 61));
+  await tester.pump();
+}
+
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await _waitFor(tester, finder);
   await tester.ensureVisible(finder.first);
@@ -244,6 +255,7 @@ void main() {
       await _waitFor(tester, find.text('Review Summary'));
       await verifyBuilderReadback(transport, id);
     } else {
+    await _freshRequestWindow(tester, 'document API and typed source');
     final documentProject = await exerciseDocumentSources(transport, id);
     // Keep the typed-source fixture separate from the Studio intake route,
     // whose initial draft save may still be in flight after route restoration.
@@ -254,7 +266,11 @@ void main() {
     await exerciseTypedSourceReview(
       tester, transport, typedProject['id'] as String, _waitFor, _tap,
     );
+    debugPrint('Isolated browser acceptance: typed source review passed');
+    await _freshRequestWindow(tester, 'document review');
     await exerciseReviewedDocument(tester, transport, documentProject, _waitFor, _tap);
+    debugPrint('Isolated browser acceptance: document review passed');
+    await _freshRequestWindow(tester, 'policy and voice review');
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, find.text('External AI Policy'));
     final policies = PolicyCenterRepository(transport);
@@ -275,7 +291,11 @@ void main() {
     await _waitFor(tester, withdraw);
     await verifyDecision(true);
     await exerciseVoiceReview(tester, transport, _waitFor, _tap);
+    debugPrint('Isolated browser acceptance: voice review passed');
+    await _freshRequestWindow(tester, 'approval revisions and export');
     await exerciseApprovedRevisions(tester, transport, browser, _waitFor, _tap);
+    debugPrint('Isolated browser acceptance: approval and export passed');
+    await _freshRequestWindow(tester, 'privacy and authorization');
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, withdraw);
     await _tap(tester, withdraw);
@@ -329,7 +349,7 @@ void main() {
       'cookieRestoreToProjectRouteMs': restoreMs,
     };
     });
-  }, timeout: const Timeout(Duration(minutes: 9)));
+  }, timeout: const Timeout(Duration(minutes: 16)));
 }
 
 Future<void> _waitForRoute(WidgetTester tester, String path) async {
