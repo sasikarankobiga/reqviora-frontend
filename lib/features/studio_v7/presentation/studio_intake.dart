@@ -103,6 +103,12 @@ class _StudioIntakePageState extends ConsumerState<StudioIntakePage> {
   final recorder = BrowserVoiceRecorder();
   final dictation = StudioDictation();
   RecordedAudio? audio;
+  RecordedAudio? transcribedAudio;
+  String? transcribedLanguage;
+  bool get hasCurrentTranscription =>
+      audio != null &&
+      identical(audio, transcribedAudio) &&
+      language == transcribedLanguage;
   final voice = TextEditingController();
   @override
   void initState() {

@@ -110,20 +110,26 @@ class AdminBillingRepository {
     if (!const {'reviewed', 'rejected'}.contains(decision)) {
       throw ArgumentError('Invalid refund review decision.');
     }
-    if (!_refundReviewsInFlight.add(paymentId)) {
+    final reviewKey = paymentId.toLowerCase();
+    if (!_refundReviewsInFlight.add(reviewKey)) {
       throw StateError('A refund review is already in progress.');
     }
     try {
       return await _guarded(() async {
-        return AdminRefundItem.fromJson(
+        final result = AdminRefundItem.fromJson(
           await api.post(
             '/api/admin/billing/refunds/$paymentId/review',
             <String, dynamic>{'code': code, 'decision': decision},
           ),
         );
+        if (result.paymentId.toLowerCase() != reviewKey ||
+            result.status != decision) {
+          throw const FormatException('Unexpected refund review response.');
+        }
+        return result;
       });
     } finally {
-      _refundReviewsInFlight.remove(paymentId);
+      _refundReviewsInFlight.remove(reviewKey);
     }
   }
 

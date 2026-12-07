@@ -57,13 +57,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: ed0ab4c7b490db99c5851a7005661e0ec5094ad7
+          ref: 7e442115d44cd5d83afe13dc40c0ed95291e7d13
           path: .backend
           persist-credentials: false
       - name: Verify checked-out backend identity
         working-directory: .backend
         run: |
-          expected=ed0ab4c7b490db99c5851a7005661e0ec5094ad7
+          expected=7e442115d44cd5d83afe13dc40c0ed95291e7d13
           actual=$(git rev-parse HEAD)
           test "$actual" = "$expected"
           echo "Backend acceptance commit: $actual"
@@ -82,7 +82,7 @@ jobs:
         working-directory: .backend
         shell: bash
         env:
-          RUN_POLICY_UAT: ${{ matrix.suite == 'browser' }}
+          RUN_POLICY_UAT: ${{ matrix.suite == 'browser' || matrix.suite == 'admin' }}
         run: |
           api=http://127.0.0.1:5266
           curl_flags=(-fsS --max-time 4)
@@ -101,8 +101,19 @@ jobs:
             policy_env+=(
               'Policies__external-ai__Published=true'
               'Policies__external-ai__Version=isolated-browser-uat-v1'
-              'Policies__external-ai__Text=Synthetic consent fixture for isolated browser acceptance. No provider calls are enabled.'
+            'Policies__external-ai__Text=Synthetic consent and loopback input provider fixtures for isolated browser acceptance.'
+            'AI__Enabled=true'
+            'AI__Provider=OpenAICompatible'
+            'AI__Endpoint=http://127.0.0.1:8030/v1/'
+            'AI__ApiKey=isolated-voice-fixture'
+            'AI__MaxAttempts=1'
             )
+          python3 "$GITHUB_WORKSPACE/scripts/ci/input_provider_fixture.py" > "$RUNNER_TEMP/reqviora-input-fixture.log" 2>&1 &
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:8030/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8030/health > /dev/null
           fi
           env "${policy_env[@]}" dotnet run --no-build --no-launch-profile --project src/Reqviora.Api --urls "$api" > "$RUNNER_TEMP/reqviora-smoke.log" 2>&1 &
           for i in {1..60}; do
@@ -142,10 +153,25 @@ jobs:
           curl -fsS -D - -o /dev/null -H 'Origin: http://127.0.0.1:3011' http://127.0.0.1:8026/api/v1/messages | grep -i '^Access-Control-Allow-Origin: http://127.0.0.1:3011'
           command -v chromedriver
           chromedriver --port=4444 > "$RUNNER_TEMP/reqviora-chromedriver.log" 2>&1 &
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_PASSWORD_RESET_SMOKE=${{ matrix.suite == 'password-reset' }} --dart-define=REQVIORA_PAYMENT_SMOKE=${{ matrix.suite == 'payment' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
+          audio_flags=()
+          if [ "${{ matrix.suite }}" = "browser" ]; then
+            audio_flags=(
+              --web-browser-flag=--use-fake-device-for-media-stream
+              --web-browser-flag=--use-fake-ui-for-media-stream
+              --web-browser-flag=--autoplay-policy=no-user-gesture-required
+            )
+          fi
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/browser_auth_project_test.dart -d web-server --headless "${audio_flags[@]}" --web-hostname=127.0.0.1 --web-port=3011 --dart-define=REQVIORA_BROWSER_SMOKE=true --dart-define=REQVIORA_ADMIN_SMOKE=${{ matrix.suite == 'admin' }} --dart-define=REQVIORA_PASSWORD_RESET_SMOKE=${{ matrix.suite == 'password-reset' }} --dart-define=REQVIORA_PAYMENT_SMOKE=${{ matrix.suite == 'payment' }} --dart-define=REQVIORA_BUILDER_SMOKE=${{ matrix.suite == 'builder' || matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_MULTI_SCREEN_SMOKE=${{ matrix.suite == 'multi-builder' }} --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5266 --dart-define=REQVIORA_LOCAL_DEMO=false
           if [ "${{ matrix.suite }}" = "browser" ]; then
             python3 -m json.tool build/integration_response_data.json
           fi
+      - name: Report isolated input and revision HTTP outcomes on failure
+        if: failure() && (matrix.suite == 'browser' || matrix.suite == 'admin')
+        shell: bash
+        run: |
+          sed -nE 's@.*Request finished .* (GET|POST|PUT) http://127\.0\.0\.1:5266(/api/projects/[0-9a-f-]+/(input-intelligence/[^ ?]+|drafts/[^ ?]+|approvals[^ ?]*|blueprints/[^ ?]+|exports[^ ?]*)) - ([0-9]{3}) .*@\1 \2 \4@p' \
+            "$RUNNER_TEMP/reqviora-smoke.log" | tail -n 70
+          tail -n 15 "$RUNNER_TEMP/reqviora-input-fixture.log"
       - name: Verify HTTPS cookies, CSRF, browser restart and cross-tab sessions
         if: matrix.suite == 'session'
         run: |

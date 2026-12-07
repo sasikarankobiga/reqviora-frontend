@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,31 +33,9 @@ void main() {
   const exportId = '44444444-4444-4444-8444-444444444444';
   const token = '55555555-5555-4555-8555-555555555555';
 
-  // A valid, empty ZIP archive.
-  const zipBytes = <int>[
-    80,
-    75,
-    5,
-    6,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-  ];
+  final zipBytes = ZipEncoder().encode(
+    Archive()..addFile(ArchiveFile.string('manifest.json', '{}')),
+  );
 
   http.Response jsonResponse(Object body, int status) {
     return http.Response(
@@ -72,6 +51,8 @@ void main() {
     required void Function() onExport,
     required void Function() onDownload,
     bool invalidZip = false,
+    bool alreadyApproved = false,
+    int Function()? downloadStatus,
     Size screenSize = const Size(1300, 1100),
   }) async {
     final client = MockClient((request) async {
@@ -92,6 +73,7 @@ void main() {
           'projectId': projectId,
           'version': 1,
           'concurrencyToken': token,
+          if (alreadyApproved) 'approvedRevisionId': revisionId,
           'draft': {
             'sections': {
               'identity': {'projectName': 'Test'},
@@ -99,6 +81,12 @@ void main() {
             },
           },
         }, 200);
+      }
+
+      if (request.method == 'GET' &&
+          (path == '/api/projects/$projectId/approvals' ||
+              path == '/api/projects/$projectId/exports')) {
+        return jsonResponse([], 200);
       }
 
       if (request.method == 'POST' &&
@@ -134,6 +122,8 @@ void main() {
       if (request.method == 'GET' &&
           path == '/api/projects/$projectId/exports/$exportId/download') {
         onDownload();
+        final status = downloadStatus?.call() ?? 200;
+        if (status != 200) return jsonResponse({'error': 'Expired'}, status);
         return http.Response.bytes(
           invalidZip ? <int>[1, 2, 3, 4] : zipBytes,
           200,
@@ -263,7 +253,44 @@ void main() {
     expect(exports, 1);
     expect(downloads, 1);
     expect(downloader.saves, 0);
-    expect(find.textContaining('valid ZIP header'), findsOneWidget);
+    expect(find.textContaining('Invalid ZIP archive response'), findsOneWidget);
+  });
+
+  testWidgets('Server approval survives remount and expired export can retry', (
+    tester,
+  ) async {
+    final downloader = _RecordingDownloader();
+    var exports = 0;
+    var downloads = 0;
+    await openStep08(
+      tester,
+      downloader: downloader,
+      onExport: () => exports++,
+      onDownload: () => downloads++,
+      alreadyApproved: true,
+      downloadStatus: () => downloads == 1 ? 410 : 200,
+    );
+
+    expect(find.text('Approved revision: $revisionId'), findsOneWidget);
+    final validation = find.widgetWithText(
+      FilledButton,
+      'Run Backend Validation',
+    );
+    expect(tester.widget<FilledButton>(validation).onPressed, isNull);
+
+    final download = find.byKey(const ValueKey('step08-export-disabled'));
+    await tester.ensureVisible(download);
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This download has expired'), findsOneWidget);
+    expect(downloader.saves, 0);
+
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    expect(exports, 2);
+    expect(downloads, 2);
+    expect(downloader.bytes, zipBytes);
+    expect(downloader.saves, 1);
   });
 
   testWidgets('Step 08 responsive mobile layout', (tester) async {

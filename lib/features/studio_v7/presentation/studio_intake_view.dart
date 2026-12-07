@@ -90,6 +90,7 @@ extension _IntakePart4 on _StudioIntakePageState {
                     if (!isLocalDemo &&
                         mode == 'Voice' &&
                         audio != null &&
+                        !hasCurrentTranscription &&
                         !recording)
                       OutlinedButton(
                         onPressed:

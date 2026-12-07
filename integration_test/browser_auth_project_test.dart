@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
@@ -17,7 +18,10 @@ import 'package:reqviora_frontend/app/reqviora_app.dart';
 import 'browser_audio_picker_checks.dart';
 import 'browser_admin_mfa_checks.dart';
 import 'browser_password_reset_checks.dart';
+import 'browser_revision_checks.dart';
 import 'browser_simulated_payment_checks.dart';
+import 'browser_source_checks.dart';
+import 'browser_voice_review.dart';
 import 'builder_workflow_test.dart';
 import 'studio_recovery_coordination.dart';
 
@@ -86,6 +90,7 @@ void main() {
   if (!builderSuite && !paymentSuite) {
     registerStudioRecoveryCheck();
     registerAudioPickerChecks();
+    registerDocumentPickerChecks();
   }
 
   testWidgets('Chrome UI: mandatory OTP login and project creation',
@@ -123,6 +128,15 @@ void main() {
     final startupMs = startup.elapsedMilliseconds;
     await tester.ensureVisible(email);
     await tester.enterText(email, _email);
+    if (!builderSuite && !paymentSuite) {
+      final passwordEditor = find.descendant(
+        of: password,
+        matching: find.byType(EditableText),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(tester.widget<EditableText>(passwordEditor).focusNode.hasFocus, isTrue);
+    }
     await tester.ensureVisible(password);
     await tester.enterText(password, _password);
     await _tap(tester, submit);
@@ -230,6 +244,9 @@ void main() {
       await _waitFor(tester, find.text('Review Summary'));
       await verifyBuilderReadback(transport, id);
     } else {
+    final documentProject = await exerciseDocumentSources(transport, id);
+    await exerciseTypedSourceReview(tester, transport, id, _waitFor, _tap);
+    await exerciseReviewedDocument(tester, transport, documentProject, _waitFor, _tap);
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, find.text('External AI Policy'));
     final policies = PolicyCenterRepository(transport);
@@ -249,6 +266,10 @@ void main() {
     await _tap(tester, accept);
     await _waitFor(tester, withdraw);
     await verifyDecision(true);
+    await exerciseVoiceReview(tester, transport, _waitFor, _tap);
+    await exerciseApprovedRevisions(tester, transport, browser, _waitFor, _tap);
+    appRouter.go('/policies/external-ai');
+    await _waitFor(tester, withdraw);
     await _tap(tester, withdraw);
     await _waitFor(tester, accept);
     await verifyDecision(false);

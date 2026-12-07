@@ -168,6 +168,57 @@ void main() {
     );
   });
 
+  test('rejects AI job detail for a different identifier', () async {
+    final api = ApiClient(
+      MockClient((_) async => http.Response(jsonEncode(job()), 200)),
+    );
+    addTearDown(api.dispose);
+    final repository = AdminMonitoringRepository(api);
+    await expectLater(repository.aiJob(projectId), throwsA(isA<ApiException>()));
+    expect((await repository.aiJob(jobId.toUpperCase())).id, jobId);
+  });
+
+  test('rejects duplicate or incorrectly filtered AI queue results', () async {
+    final pages = [
+      {
+        'page': 1,
+        'pageSize': 20,
+        'total': 2,
+        'items': [job(), job()..['id'] = jobId.toUpperCase()],
+      },
+      {
+        'page': 1,
+        'pageSize': 20,
+        'total': 1,
+        'items': [job(status: 'completed')],
+      },
+      {
+        'page': 2,
+        'pageSize': 20,
+        'total': 21,
+        'items': [job()],
+      },
+    ];
+    final api = ApiClient(
+      MockClient((request) async {
+        final Object result = switch (request.url.path) {
+          '/api/admin/ai-jobs' => pages.removeAt(0),
+          '/api/admin/ai-jobs/summary' => statistics(),
+          _ => health(),
+        };
+        return http.Response(jsonEncode(result), 200);
+      }),
+    );
+    addTearDown(api.dispose);
+    final repository = AdminMonitoringRepository(api);
+    for (var i = 0; i < 3; i++) {
+      await expectLater(
+        repository.aiQueue(status: AdminAiJobStatus.processing),
+        throwsA(isA<ApiException>()),
+      );
+    }
+  });
+
   test('maps timeout safely without accepting raw diagnostics', () {
     final parsed = AdminAiJob.fromJson(job(status: 'failed'));
     expect(parsed.timedOut, isTrue);

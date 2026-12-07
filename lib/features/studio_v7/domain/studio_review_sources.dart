@@ -13,17 +13,47 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
       'The draft contains an invalid sources section.',
     );
   }
-  final sources = [...?raw as List?];
-  final input = <(String, String)>[
-    ('Studio project brief', studio.typedBrief ?? studio.idea),
-    ('Studio voice transcript', studio.voiceTranscript),
-    for (final entry in studio.sourceTexts.entries) (entry.key, entry.value),
+  final inputs = <String, (String, String)>{
+    'brief': (
+      'Studio project brief',
+      (studio.typedBrief ?? studio.idea).trim(),
+    ),
+    if (!studio.hasUnreviewedVoice)
+      'voice': ('Studio voice transcript', studio.voiceTranscript.trim()),
+    for (final entry in studio.sourceTexts.entries)
+      'document:${entry.key}': (entry.key, entry.value.trim()),
+  };
+  // Legacy Studio rows used the same label/text pair for deduplication.
+  // Recover an unambiguous key without replacing the evidence ID.
+  final migrated = [
+    for (final row in raw as List? ?? const [])
+      if (row is Map && row['studioSourceKey'] == null && row['type'] == 'text')
+        _migrateLegacySource(row, inputs)
+      else
+        row,
   ];
-  for (final (label, value) in input) {
-    final text = value.trim();
+  final sources = [
+    for (final row in migrated)
+      if (row is Map && row['studioSourceKey'] is String)
+        {
+          ...row,
+          'superseded':
+              row['superseded'] == true ||
+              (!(studio.hasUnreviewedVoice &&
+                      row['studioSourceKey'] == 'voice') &&
+                  inputs[row['studioSourceKey']]?.$2 != row['text']),
+        }
+      else
+        row,
+  ];
+  for (final MapEntry(key: key, value: (label, text)) in inputs.entries) {
     if (text.isEmpty ||
         sources.any(
-          (row) => row is Map && row['text'] == text && row['label'] == label,
+          (row) =>
+              row is Map &&
+              row['studioSourceKey'] == key &&
+              row['text'] == text &&
+              row['superseded'] != true,
         )) {
       continue;
     }
@@ -32,9 +62,22 @@ void appendStudioReviewSources(Map<String, dynamic> draft, StudioDraft studio) {
       'type': 'text',
       'label': label,
       'text': text,
+      'studioSourceKey': key,
+      'superseded': false,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
     });
   }
   sections['sources'] = sources;
   if (nested is Map) draft['sections'] = sections;
+}
+
+Map _migrateLegacySource(Map row, Map<String, (String, String)> inputs) {
+  final matches = inputs.entries.where(
+    (entry) =>
+        entry.value.$2.isNotEmpty &&
+        entry.value.$1 == row['label'] &&
+        entry.value.$2 == row['text'],
+  );
+  if (matches.length != 1) return row;
+  return {...row, 'studioSourceKey': matches.single.key};
 }

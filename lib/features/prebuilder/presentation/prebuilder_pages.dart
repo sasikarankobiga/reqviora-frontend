@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../../l10n/language_settings.dart';
 import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/domain/workspace.dart';
@@ -26,6 +27,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
   final input = TextEditingController();
   bool busy = false;
   String? error;
+  String? notice;
   bool conflict = false;
 
   void reportFailure(Object failure) {
@@ -51,21 +53,17 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
     setState(() {
       busy = true;
       error = null;
+      notice = null;
       conflict = false;
     });
     try {
       await ref
           .read(workspaceRepositoryProvider)
           .addText(w.projectId, w.version, input.text, label.text);
+      if (!mounted) return;
       input.clear();
+      setState(() => notice = 'Text source saved with a source reference');
       ref.invalidate(workspaceProvider(w.projectId));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Text source saved with a source reference'),
-          ),
-        );
-      }
     } catch (e) {
       reportFailure(e);
     } finally {
@@ -77,14 +75,16 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
     setState(() {
       busy = true;
       error = null;
+      notice = null;
       conflict = false;
     });
     try {
       final picked = await ref.read(sourcePickerProvider).pick();
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
       final result = await ref
           .read(workspaceRepositoryProvider)
           .upload(w.projectId, w.version, picked.name, picked.bytes);
+      if (!mounted) return;
       ref.invalidate(workspaceProvider(w.projectId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -106,22 +106,18 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
     setState(() {
       busy = true;
       error = null;
+      notice = null;
       conflict = false;
     });
     try {
       final result = await ref
           .read(workspaceRepositoryProvider)
           .analyze(w.projectId, w.version);
+      if (!mounted) return;
+      setState(() {
+        notice = '${result['newSuggestions']} local-rule suggestions created · user review required';
+      });
       ref.invalidate(workspaceProvider(w.projectId));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${result['newSuggestions']} local-rule suggestions created · user review required',
-            ),
-          ),
-        );
-      }
     } catch (e) {
       reportFailure(e);
     } finally {
@@ -311,6 +307,21 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                                 ),
                               ),
                             ],
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                'Saved sources: ${w.items('sources').length} · '
+                                'Saved suggestions: ${w.items('candidates').length}',
+                                key: const ValueKey('source-persisted-summary'),
+                              ),
+                            ),
+                            if (notice != null) ...[
+                              const SizedBox(height: 12),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(notice!),
+                              ),
+                            ],
                             if (busy) const LinearProgressIndicator(),
                           ],
                         ),
@@ -381,7 +392,12 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                trailing: const SmallLabel('Text'),
+                                trailing: SmallLabel(
+                                  localizedLabel(
+                                    context,
+                                    s['superseded'] == true ? 'Superseded' : 'Text',
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -440,31 +456,31 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
     Workspace w,
     Map<String, dynamic> candidate,
   ) async {
-    final name = TextEditingController(
-      text: (candidate['name'] ?? '').toString(),
-    );
-    final description = TextEditingController(
-      text: (candidate['description'] ?? '').toString(),
-    );
-    final accepted = await showDialog<bool>(
+    final generation = authSession.generation;
+    var name = (candidate['name'] ?? '').toString();
+    var description = (candidate['description'] ?? '').toString();
+    final edits = await showDialog<(String, String)>(
       context: context,
       builder:
           (c) => AlertDialog(
+            scrollable: true,
             title: Text(localizedLabel(context, 'Edit & confirm suggestion')),
             content: SizedBox(
               width: 450,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextField(
-                    controller: name,
+                  TextFormField(
+                    initialValue: name,
+                    onChanged: (value) => name = value,
                     decoration: InputDecoration(
                       labelText: localizedLabel(context, 'Requirement name'),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: description,
+                  TextFormField(
+                    initialValue: description,
+                    onChanged: (value) => description = value,
                     maxLines: 3,
                     decoration: InputDecoration(
                       labelText: localizedLabel(context, 'Description'),
@@ -475,17 +491,25 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(c, false),
+                onPressed: () => Navigator.pop(c),
                 child: Text(localizedLabel(context, 'Cancel')),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(c, true),
+                onPressed: () {
+                  if (name.trim().isNotEmpty) {
+                    Navigator.pop(c, (name.trim(), description.trim()));
+                  }
+                },
                 child: Text(localizedLabel(context, 'Confirm')),
               ),
             ],
           ),
     );
-    if (accepted == true && name.text.trim().isNotEmpty) {
+    if (mounted &&
+        edits != null &&
+        widget.projectId == w.projectId &&
+        generation == authSession.generation &&
+        pendingId == null) {
       setState(() {
         pendingId = candidate['id'].toString();
         error = null;
@@ -498,8 +522,8 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
               candidate['id'].toString(),
               w.version,
               'accepted',
-              editedName: name.text.trim(),
-              editedDescription: description.text.trim(),
+              editedName: edits.$1,
+              editedDescription: edits.$2,
             );
         ref.invalidate(workspaceProvider(w.projectId));
       } catch (e) {
@@ -508,8 +532,6 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
         if (mounted) setState(() => pendingId = null);
       }
     }
-    name.dispose();
-    description.dispose();
   }
 
   @override
@@ -745,9 +767,9 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
                       ),
                     const SizedBox(height: 13),
                     FilledButton.icon(
-                      onPressed:
-                          () =>
-                              context.go('/projects/${w.projectId}/builder/1'),
+                      onPressed: pendingId == null
+                          ? () => context.go('/projects/${w.projectId}/builder/1')
+                          : null,
                       icon: const Icon(Icons.arrow_forward),
                       label: Text(
                         localizedLabel(context, 'Continue to Builder'),
