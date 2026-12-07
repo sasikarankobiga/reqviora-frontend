@@ -1,10 +1,23 @@
 part of 'studio_intake.dart';
 
 extension _IntakePart3 on _StudioIntakePageState {
+  bool _requiresTranscriptReview(StudioDraft draft) {
+    if (!draft.hasUnreviewedVoice) return false;
+    _refreshIntake(() {
+      notice = uiText(
+        context,
+        'Confirm or remove the server transcript before continuing.',
+        'தொடரும் முன் பின்தள குரல் உரையை உறுதிசெய்யவும் அல்லது நீக்கவும்.',
+      );
+    });
+    return true;
+  }
+
   Future<void> openAiReview(StudioController c) async {
     if (busy || c.draft.approved || c.saving) return;
 
     final d = c.draft;
+    if (_requiresTranscriptReview(d)) return;
     final generation = authSession.generation;
     final projectId = widget.projectId;
     final revision = c.localRevision;
@@ -58,6 +71,7 @@ extension _IntakePart3 on _StudioIntakePageState {
   Future<void> analyze(StudioController c) async {
     if (busy || c.draft.approved || c.saving) return;
     final d = c.draft;
+    if (_requiresTranscriptReview(d)) return;
     final generation = authSession.generation;
     final projectId = widget.projectId;
 

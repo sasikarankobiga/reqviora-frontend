@@ -5,6 +5,32 @@ import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_ui.dart';
 
 void main() {
+  for (final kind in ['Chip', 'Table', 'Modal', 'Toast', 'Chart']) {
+    testWidgets('$kind preview displays its edited label', (tester) async {
+      final draft = StudioDraft();
+      final screen = StudioScreen(
+        id: 'screen-1',
+        name: 'Home',
+        features: [kind],
+        elements: [kind],
+        properties: {
+          kind: {'kind': kind, 'label': 'Reviewed $kind'},
+        },
+        generated: true,
+      );
+      draft.screens.add(screen);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(child: PreviewPhone(draft: draft, screen: screen)),
+          ),
+        ),
+      );
+      expect(find.text('Reviewed $kind'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   final scenarios = <String, Map<String, dynamic>>{
     'invalid-types': {'style': 42, 'width': true, 'opacity': [], 'spacing': {}},
     'numeric-strings': {'width': '80', 'opacity': '75', 'spacing': '12'},

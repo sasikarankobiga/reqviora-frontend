@@ -12,6 +12,9 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/core/network/session_http_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
 import 'package:reqviora_frontend/features/billing/data/billing_repository.dart';
+import 'package:reqviora_frontend/features/privacy/data/policy_center_repository.dart';
+import 'package:reqviora_frontend/features/studio_v7/data/studio_input_repository.dart';
+import 'package:reqviora_frontend/features/workspace/domain/source_picker.dart';
 import 'package:uuid/uuid.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 
@@ -251,16 +254,126 @@ void registerAdminMfaCheck(
                 'description': 'Disposable simulated billing fixture',
               })
               as Map;
-      final payment = await BillingRepository(
-        api,
-      ).simulate(seededProject['id'] as String, const Uuid().v4(), 'approved');
+      final projectId = seededProject['id'] as String;
+      final billing = BillingRepository(api);
+      final declined = await billing.simulate(
+        projectId,
+        const Uuid().v4(),
+        'declined',
+      );
+      final cancelled = await billing.simulate(
+        projectId,
+        const Uuid().v4(),
+        'cancelled',
+      );
+      final payment = await billing.simulate(
+        projectId,
+        const Uuid().v4(),
+        'approved',
+      );
       appRouter.go('/administration/billing');
       await enter('admin-billing-code', _totp(newKey, _period()));
       await tap(tester, field('admin-billing-load'));
+      for (final (attempt, status) in [
+        (declined, 'Failed'),
+        (cancelled, 'Cancelled'),
+        (payment, 'Succeeded'),
+      ]) {
+        final reference = find.textContaining(
+          'Simulated · ${attempt.reference}',
+        );
+        await wait(tester, reference);
+        final tile = find.ancestor(
+          of: reference,
+          matching: find.byType(ListTile),
+        );
+        expect(
+          find.descendant(of: tile, matching: find.text('12.99 USD · $status')),
+          findsOneWidget,
+        );
+      }
+      final search = field('billing-current-page-search');
+      await tester.ensureVisible(search);
+      await tester.enterText(search, declined.reference);
+      await tester.pump();
+      expect(
+        find.textContaining('Simulated · ${payment.reference}'),
+        findsNothing,
+      );
+      expect(
+        find.textContaining('Simulated · ${declined.reference}'),
+        findsOneWidget,
+      );
+
+      appRouter.go('/administration/reconciliation');
+      await tap(tester, find.text('Legacy read-only'));
+      await tap(tester, find.text('Load reports'));
+      await wait(tester, find.textContaining(payment.reference));
+      final report = find.ancestor(
+        of: find.textContaining(payment.reference),
+        matching: find.byType(Card),
+      );
+      expect(
+        find.descendant(
+          of: report,
+          matching: find.text('Read-only legacy evidence'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: report, matching: find.byType(FilledButton)),
+        findsNothing,
+      );
+
+      final policy = PolicyCenterRepository(api);
+      final external = (await policy.published()).singleWhere(
+        (entry) => entry.key == 'external-ai',
+      );
+      await policy.decide(external, true);
+      const phrase = 'Members need to sign in';
+      await api.post(
+        '/api/projects/$projectId/input-intelligence/requirements/extract',
+        {
+          'languageCode': 'en',
+          'inputText': phrase,
+          'consentGranted': true,
+          'evidence': [
+            {'sourceId': 'SRC-INPUT', 'locator': 'line 1', 'quote': phrase},
+          ],
+        },
+      );
+      await StudioInputRepository(api).uploadDocument(
+        projectId,
+        SourceFile(
+          'inventory-fixture.txt',
+          Uint8List.fromList(utf8.encode('Isolated inventory evidence.')),
+        ),
+      );
+
+      appRouter.go('/administration/ai-usage');
+      await tap(tester, find.text('Load'));
+      await wait(tester, find.text('Provider and operation summary'));
       await wait(
         tester,
-        find.textContaining('Simulated · ${payment.reference}'),
+        find.textContaining('Reported tokens: 31 (1 attempts)'),
       );
+
+      appRouter.go('/administration/storage-review');
+      await tap(tester, find.text('Start inspection'));
+      await wait(tester, find.text('Deletion enabled: No'));
+      expect(find.text('Quarantine recorded: No'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is SelectableText &&
+              (widget.data?.startsWith('Object: ') ?? false),
+        ),
+        findsWidgets,
+      );
+
+      appRouter.go('/administration/privacy');
+      await wait(tester, find.text('No pending deletion requests.'));
+      expect(find.text('Approve request'), findsNothing);
 
       await browserRepository.logout();
       await wait(tester, field('auth-email'));

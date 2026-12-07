@@ -95,6 +95,7 @@ extension _IntakePart6 on _StudioIntakePageState {
                         d.documentReferences.remove(name);
                       }),
               icon: const Icon(Icons.delete_outline),
+              tooltip: uiText(context, 'Remove document', 'ஆவணத்தை நீக்கு'),
             ),
           ],
         ),
@@ -115,6 +116,7 @@ Future<String?> _editIntakeDocument(
     builder:
         (dialogContext) => AlertDialog(
           title: Text(title),
+          scrollable: true,
           content: SizedBox(
             width: 430,
             child: TextFormField(

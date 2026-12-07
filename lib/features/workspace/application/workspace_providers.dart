@@ -17,7 +17,8 @@ import '../data/browser_download_stub.dart'
 final workspaceRepositoryProvider = Provider<WorkspaceRepository>(
   (ref) => WorkspaceRepository(ref.watch(apiClientProvider)),
 );
-final workspaceProvider = FutureProvider.family<Workspace, String>((ref, id) {
+// Reload server-authoritative draft state when returning to a workspace.
+final workspaceProvider = FutureProvider.autoDispose.family<Workspace, String>((ref, id) {
   ref.watch(authSessionGenerationProvider);
   return ref.watch(workspaceRepositoryProvider).load(id);
 });

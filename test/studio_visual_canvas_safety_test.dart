@@ -9,6 +9,46 @@ void main() {
   setUp(authSession.signOut);
   tearDown(authSession.signOut);
 
+  testWidgets('Canvas discards keys for removed screens and components', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    authSession.signIn('canvas-key-test');
+    final controller = studioFor('canvas-key-cleanup');
+    final screen = StudioScreen(
+      id: 'screen-1',
+      name: 'Home',
+      features: ['Search'],
+      elements: ['Search'],
+      generated: true,
+    );
+    controller.draft.screens
+      ..clear()
+      ..add(screen);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StudioVisualCanvas(controller: controller),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final dynamic state = tester.state(find.byType(StudioVisualCanvas));
+    expect(state.elementKeys['screen-1'].containsKey('Search'), isTrue);
+    controller.change(() => screen.elements.clear());
+    await tester.pumpAndSettle();
+    expect(state.elementKeys['screen-1'].containsKey('Search'), isFalse);
+    controller.change(() => controller.draft.screens.clear());
+    await tester.pumpAndSettle();
+    expect(state.elementKeys.containsKey('screen-1'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final scenario in [
     'normal',
     'cancelled',

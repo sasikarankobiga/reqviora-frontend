@@ -151,6 +151,9 @@ class ApprovalExportRepository {
     );
 
     _validateResponseId(result['exportId'], 'export ID');
+    if (result.containsKey('projectId')) {
+      _requireMatchingId(result['projectId'], projectId, 'project ID');
+    }
     _requireMatchingId(
       result['approvedRevisionId'],
       revisionId,
@@ -172,6 +175,9 @@ class ApprovalExportRepository {
       _validateResponseId(item['exportId'], 'export ID');
       if (!seen.add((item['exportId'] as String).toLowerCase())) {
         throw const FormatException('Duplicate export ID in server response.');
+      }
+      if (item.containsKey('projectId')) {
+        _requireMatchingId(item['projectId'], projectId, 'project ID');
       }
       if (item.containsKey('approvedRevisionId')) {
         _validateResponseId(item['approvedRevisionId'], 'approved revision ID');
@@ -195,6 +201,9 @@ class ApprovalExportRepository {
     );
 
     _requireMatchingId(result['exportId'], exportId, 'export ID');
+    if (result.containsKey('projectId')) {
+      _requireMatchingId(result['projectId'], projectId, 'project ID');
+    }
 
     if (result.containsKey('approvedRevisionId')) {
       _validateResponseId(result['approvedRevisionId'], 'approved revision ID');
