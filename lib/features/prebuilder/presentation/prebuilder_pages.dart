@@ -307,6 +307,14 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                                 ),
                               ),
                             ],
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                'Saved sources: ${w.items('sources').length} · '
+                                'Saved suggestions: ${w.items('candidates').length}',
+                                key: const ValueKey('source-persisted-summary'),
+                              ),
+                            ),
                             if (notice != null) ...[
                               const SizedBox(height: 12),
                               Semantics(

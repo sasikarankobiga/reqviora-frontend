@@ -54,7 +54,8 @@ Future<void> exerciseTypedSourceReview(
   await tester.ensureVisible(source);
   await tester.enterText(source, '$accepted. $rejected.');
   await tap(tester, find.text('Save source'));
-  await wait(tester, find.text('Text source saved with a source reference'));
+  // The route's permission gate can remount the source editor during refresh.
+  // Assert the actual saved content rendered from the reloaded server draft.
   await wait(tester, find.text('$accepted. $rejected.'));
   final savedSource = await WorkspaceRepository(api).load(projectId);
   expect(
@@ -90,8 +91,14 @@ Future<void> reviewLocalSuggestions(
   await tap(tester, find.text('Suggest using local rules'));
   await wait(
     tester,
-    find.text('2 local-rule suggestions created · user review required'),
+    find.textContaining('Saved suggestions: 2'),
   );
+  final generated = await WorkspaceRepository(api).load(projectId);
+  final matching = generated.items('candidates').where(
+    (row) => row['name'] == accepted || row['name'] == rejected,
+  );
+  expect(matching, hasLength(2));
+  expect(matching.every((row) => row['status'] == 'suggested'), isTrue);
   await tap(tester, find.text('Review suggestions'));
 
   Finder candidateCard(String candidate) => find.ancestor(
