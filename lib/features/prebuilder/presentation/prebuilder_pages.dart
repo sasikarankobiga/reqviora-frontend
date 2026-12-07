@@ -245,6 +245,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                               runSpacing: 9,
                               children: [
                                 FilledButton.icon(
+                                  key: const ValueKey('source-save-button'),
                                   onPressed: busy ? null : () => saveText(w),
                                   icon: const Icon(Icons.save_outlined),
                                   label: Text(

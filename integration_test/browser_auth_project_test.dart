@@ -245,7 +245,15 @@ void main() {
       await verifyBuilderReadback(transport, id);
     } else {
     final documentProject = await exerciseDocumentSources(transport, id);
-    await exerciseTypedSourceReview(tester, transport, id, _waitFor, _tap);
+    // Keep the typed-source fixture separate from the Studio intake route,
+    // whose initial draft save may still be in flight after route restoration.
+    final typedProject = await transport.post('/api/projects', {
+      'name': 'Typed source isolation fixture',
+      'description': 'Disposable browser source review',
+    }) as Map;
+    await exerciseTypedSourceReview(
+      tester, transport, typedProject['id'] as String, _waitFor, _tap,
+    );
     await exerciseReviewedDocument(tester, transport, documentProject, _waitFor, _tap);
     appRouter.go('/policies/external-ai');
     await _waitFor(tester, find.text('External AI Policy'));

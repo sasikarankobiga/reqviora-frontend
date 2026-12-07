@@ -52,11 +52,27 @@ Future<void> exerciseTypedSourceReview(
   appRouter.go('$project/sources');
   await wait(tester, source);
   await tester.ensureVisible(source);
-  await tester.enterText(source, '$accepted. $rejected.');
-  await tap(tester, find.text('Save source'));
+  final text = '$accepted. $rejected.';
+  await tester.enterText(source, text);
+  await tester.pump();
+  expect(tester.widget<TextField>(source).controller!.text, text);
+  final save = find.byKey(const ValueKey('source-save-button'));
+  await wait(tester, save);
+  await tester.ensureVisible(save);
+  await tester.pumpAndSettle();
+  expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+  expect(save.hitTestable(), findsOneWidget);
+  await tester.tap(save, warnIfMissed: true);
+  await tester.pump();
   // The route's permission gate can remount the source editor during refresh.
   // Assert the actual saved content rendered from the reloaded server draft.
-  await wait(tester, find.text('$accepted. $rejected.'));
+  final persistedText = find.text(text);
+  final error = find.byType(InlineError);
+  await wait(tester, find.byWidgetPredicate((widget) {
+    return widget is Text && widget.data == text || widget is InlineError;
+  }));
+  expect(error, findsNothing, reason: 'Source editor reported an error');
+  expect(persistedText, findsOneWidget);
   final savedSource = await WorkspaceRepository(api).load(projectId);
   expect(
     savedSource.items('sources').where((row) =>
