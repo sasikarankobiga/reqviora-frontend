@@ -39,12 +39,18 @@ void main() {
           'executing': false,
           'completed': false,
           'failed': false,
+          'rejected': false,
           'cancelled': false,
         }.entries) {
       final receipt = PrivacyReceipt.fromJson(_receipt(entry.key));
       expect(receipt.canCancel, entry.value, reason: entry.key);
       expect(receipt.canDownload, isFalse);
     }
+    final retry = PrivacyReceipt.fromJson({
+      ..._receipt('approved_waiting'),
+      'executionAttempts': 1,
+    });
+    expect(retry.canCancel, isFalse);
   });
 
   testWidgets('Waiting status and cancellation fit at 320px in Tamil', (

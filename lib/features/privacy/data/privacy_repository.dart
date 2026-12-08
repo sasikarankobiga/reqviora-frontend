@@ -20,6 +20,46 @@ class PrivacyRepository {
   Future<PrivacyReceipt> get(String id) async =>
       _receipt(await _api.get('/api/privacy/requests/${_guid(id)}'));
 
+  Future<DeletionReadiness> deletionReadiness() async {
+    final value = await _api.get('/api/privacy/deletion-readiness');
+    if (value is! Map) {
+      throw const FormatException('Invalid deletion readiness.');
+    }
+    return DeletionReadiness.fromJson(Map<String, dynamic>.from(value));
+  }
+
+  Future<OwnershipTransferReceipt> proposeOwnershipTransfer({
+    required PrivacyReceipt deletion,
+    required String projectId,
+    required String recipientId,
+  }) async => _transfer(
+    await _api.post(
+      '/api/privacy/deletions/${_guid(deletion.id)}/ownership-transfers',
+      {
+        'projectId': _guid(projectId),
+        'recipientId': _guid(recipientId),
+        'expectedRevision': _guid(deletion.revision),
+      },
+    ),
+  );
+
+  Future<List<OwnershipTransferReceipt>> incomingOwnershipTransfers() async {
+    final value = await _api.get('/api/privacy/ownership-transfers/incoming');
+    if (value is! List) {
+      throw const FormatException('Invalid ownership transfers.');
+    }
+    return value.map(_transfer).toList(growable: false);
+  }
+
+  Future<OwnershipTransferReceipt> acceptOwnershipTransfer(
+    OwnershipTransferReceipt transfer,
+  ) async => _transfer(
+    await _api.post(
+      '/api/privacy/ownership-transfers/${_guid(transfer.id)}/accept',
+      {'expectedRevision': _guid(transfer.revision)},
+    ),
+  );
+
   Future<PrivacyReceipt> requestExport(String password) async {
     if (_exporting) {
       throw StateError('An export request is already in progress.');
@@ -80,9 +120,17 @@ class PrivacyRepository {
     return PrivacyReceipt.fromJson(Map<String, dynamic>.from(value));
   }
 
+  static OwnershipTransferReceipt _transfer(Object? value) {
+    if (value is! Map) {
+      throw const FormatException('Invalid ownership transfer.');
+    }
+    return OwnershipTransferReceipt.fromJson(Map<String, dynamic>.from(value));
+  }
+
   static String _guid(String value) {
-    if (!RegExp(r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
-        .hasMatch(value)) {
+    if (!RegExp(
+      r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$',
+    ).hasMatch(value)) {
       throw ArgumentError('Invalid identifier.');
     }
     return value;

@@ -59,7 +59,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
     }
   }
 
-  Future<void> _approve(PrivacyReceipt item) async {
+  Future<void> _review(PrivacyReceipt item, {required bool approve}) async {
     if (_busy || _confirming) return;
     setState(() => _confirming = true);
     final ok = await showDialog<bool>(
@@ -68,16 +68,26 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
           (d) => AlertDialog(
             scrollable: true,
             title: Text(
-              _t(
-                'Approve deletion request?',
-                'நீக்கக் கோரிக்கையை அங்கீகரிக்கவா?',
-              ),
+              approve
+                  ? _t(
+                    'Approve deletion request?',
+                    'நீக்கக் கோரிக்கையை அங்கீகரிக்கவா?',
+                  )
+                  : _t(
+                    'Decline deletion request?',
+                    'நீக்கக் கோரிக்கையை நிராகரிக்கவா?',
+                  ),
             ),
             content: Text(
-              _t(
-                'Approval records the review decision. Deletion execution is controlled by the server.',
-                'அங்கீகாரம் மதிப்பாய்வு முடிவைப் பதிவு செய்கிறது. கணக்கு நீக்கத்தைச் சேவையகம் கட்டுப்படுத்துகிறது.',
-              ),
+              approve
+                  ? _t(
+                    'Approval starts the waiting period. Account deletion execution is disabled.',
+                    'அங்கீகாரம் காத்திருப்பு காலத்தைத் தொடங்கும். கணக்கு நீக்கச் செயலாக்கம் முடக்கப்பட்டுள்ளது.',
+                  )
+                  : _t(
+                    'The requester will see this decision in the Privacy Center.',
+                    'கோரிக்கையாளர் இந்த முடிவை தனியுரிமை மையத்தில் பார்ப்பார்.',
+                  ),
             ),
             actions: [
               TextButton(
@@ -86,7 +96,11 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(d, true),
-                child: Text(_t('Approve request', 'கோரிக்கையை அங்கீகரி')),
+                child: Text(
+                  approve
+                      ? _t('Approve request', 'கோரிக்கையை அங்கீகரி')
+                      : _t('Decline request', 'கோரிக்கையை நிராகரி'),
+                ),
               ),
             ],
           ),
@@ -100,7 +114,8 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
       _error = null;
     });
     try {
-      final approved = await _repo.approve(item);
+      final approved =
+          approve ? await _repo.approve(item) : await _repo.reject(item);
       if (mounted) {
         setState(() {
           _busy = false;
@@ -117,7 +132,12 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
                       ? 'The request changed. Refreshing is required.'
                       : e is ApiException && e.statusCode == 403
                       ? 'Self-approval or this administrator action is prohibited.'
-                      : 'Approval could not be completed.',
+                      : approve
+                      ? 'Approval could not be completed.'
+                      : _t(
+                        'The request could not be declined.',
+                        'கோரிக்கையை நிராகரிக்க முடியவில்லை.',
+                      ),
         );
       }
     } finally {
@@ -128,6 +148,7 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
   String _t(String en, String ta) => uiText(context, en, ta);
 
   String _approvalText(PrivacyReceipt item) => switch (item.status) {
+    'rejected' => _t('Request declined.', 'கோரிக்கை நிராகரிக்கப்பட்டது.'),
     'approved_hold' => _t(
       'Approved and on hold.',
       'அங்கீகரிக்கப்பட்டு நிறுத்தி வைக்கப்பட்டுள்ளது.',
@@ -190,10 +211,28 @@ class _AdminPrivacyPageState extends ConsumerState<AdminPrivacyPage> {
                   Text(
                     '${_t('Status', 'நிலை')}: ${privacyStatus(context, item.status)}',
                   ),
-                  FilledButton(
-                    onPressed:
-                        _busy || _confirming ? null : () => _approve(item),
-                    child: Text(_t('Approve request', 'கோரிக்கையை அங்கீகரி')),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed:
+                            _busy || _confirming
+                                ? null
+                                : () => _review(item, approve: true),
+                        child: Text(
+                          _t('Approve request', 'கோரிக்கையை அங்கீகரி'),
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed:
+                            _busy || _confirming
+                                ? null
+                                : () => _review(item, approve: false),
+                        child: Text(
+                          _t('Decline request', 'கோரிக்கையை நிராகரி'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

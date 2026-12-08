@@ -19,8 +19,11 @@ class PrivacyCenterPage extends ConsumerStatefulWidget {
 class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
   late final PrivacyRepository _repository;
   List<PrivacyReceipt> _items = const [];
+  DeletionReadiness? _readiness;
+  List<OwnershipTransferReceipt> _incomingTransfers = const [];
   bool _busy = false;
   String? _error;
+  bool _ownershipUnavailable = false;
   int _offset = 0;
   static const _limit = 25;
 
@@ -49,6 +52,27 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
       });
     } catch (e) {
       if (mounted) setState(() => _error = _message(e));
+    }
+    try {
+      final (readiness, incoming) =
+          await (
+            _repository.deletionReadiness(),
+            _repository.incomingOwnershipTransfers(),
+          ).wait;
+      if (!mounted) return;
+      setState(() {
+        _readiness = readiness;
+        _incomingTransfers = incoming;
+        _ownershipUnavailable = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _readiness = null;
+          _incomingTransfers = const [];
+          _ownershipUnavailable = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -186,6 +210,53 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
     }
   }
 
+  Future<void> _proposeTransfer(
+    DeletionOwnedProject project,
+    DeletionTransferCandidate candidate,
+  ) async {
+    final requestId = _readiness?.activeRequestId;
+    if (_busy || requestId == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final deletion = await _repository.get(requestId);
+      await _repository.proposeOwnershipTransfer(
+        deletion: deletion,
+        projectId: project.projectId,
+        recipientId: candidate.userId,
+      );
+      if (mounted) {
+        setState(() => _busy = false);
+        await _load(offset: 0);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _acceptTransfer(OwnershipTransferReceipt transfer) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _repository.acceptOwnershipTransfer(transfer);
+      if (mounted) {
+        setState(() => _busy = false);
+        await _load(offset: 0);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -195,7 +266,14 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
         tooltip: _t('Back to account', 'கணக்கிற்குத் திரும்பு'),
         icon: const Icon(Icons.arrow_back),
       ),
-      actions: const [LanguageSwitcher()],
+      actions: [
+        IconButton(
+          onPressed: _busy ? null : () => _load(),
+          tooltip: _t('Refresh requests', 'கோரிக்கைகளைப் புதுப்பி'),
+          icon: const Icon(Icons.refresh),
+        ),
+        const LanguageSwitcher(),
+      ],
     ),
     body: RefreshIndicator(
       onRefresh: () => _load(offset: 0),
@@ -213,6 +291,37 @@ class _PrivacyCenterPageState extends ConsumerState<PrivacyCenterPage> {
               'ஏற்றுமதிகளும் நீக்கக் கோரிக்கைகளும் கணக்குடன் இணைக்கப்பட்டவை; கடவுச்சொல் மறுஉறுதிப்படுத்தல் தேவை.',
             ),
           ),
+          const SizedBox(height: 12),
+          Text(
+            _t(
+              'Approved deletion requests have a 14-day waiting period. A scheduled deletion is not a completed deletion, and you may cancel until execution begins.',
+              'அங்கீகரிக்கப்பட்ட நீக்கக் கோரிக்கைகளுக்கு 14 நாள் காத்திருப்பு காலம் உண்டு. திட்டமிடப்பட்ட நீக்கம் முடிந்த நீக்கம் அல்ல; செயலாக்கம் தொடங்கும் வரை ரத்து செய்யலாம்.',
+            ),
+          ),
+          if (_readiness != null) ...[
+            const SizedBox(height: 16),
+            DeletionReadinessCard(
+              readiness: _readiness!,
+              hasActiveDeletion: _readiness!.activeRequestId != null,
+              busy: _busy,
+              onPropose: _proposeTransfer,
+            ),
+          ],
+          if (_ownershipUnavailable)
+            Text(
+              _t(
+                'Project ownership information is unavailable. Refresh to try again.',
+                'திட்ட உரிமைத் தகவல் கிடைக்கவில்லை. மீண்டும் முயற்சிக்க புதுப்பிக்கவும்.',
+              ),
+            ),
+          if (_incomingTransfers.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            IncomingOwnershipTransfersCard(
+              transfers: _incomingTransfers,
+              busy: _busy,
+              onAccept: _acceptTransfer,
+            ),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 12,
