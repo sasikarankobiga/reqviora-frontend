@@ -66,7 +66,7 @@ Future<void> exerciseTypedSourceReview(
   await tester.enterText(source, entered);
   await tester.pump();
   expect(tester.widget<TextField>(source).controller?.text, entered);
-  final save = find.widgetWithText(FilledButton, 'Save source');
+  final save = find.byKey(const ValueKey('source-save-button'));
   await wait(tester, save);
   await tester.ensureVisible(save);
   await tester.pumpAndSettle();
@@ -86,15 +86,19 @@ Future<void> exerciseTypedSourceReview(
   );
   final savedSource = await WorkspaceRepository(api).load(projectId);
   expect(
-    savedSource.items('sources').where((row) =>
-        row['text'] == '$accepted. $rejected.' &&
-        (row['id'] as String).isNotEmpty),
+    savedSource
+        .items('sources')
+        .where(
+          (row) =>
+              row['text'] == '$accepted. $rejected.' &&
+              (row['id'] as String).isNotEmpty,
+        ),
     hasLength(1),
   );
-  await wait(tester, find.descendant(
-    of: find.byType(ListTile),
-    matching: find.text(entered),
-  ));
+  await wait(
+    tester,
+    find.descendant(of: find.byType(ListTile), matching: find.text(entered)),
+  );
   await reviewLocalSuggestions(
     tester,
     api,
@@ -120,14 +124,11 @@ Future<void> reviewLocalSuggestions(
 }) async {
   final project = '/projects/$projectId';
   await tap(tester, find.text('Suggest using local rules'));
-  await wait(
-    tester,
-    find.textContaining('Saved suggestions: 2'),
-  );
+  await wait(tester, find.textContaining('Saved suggestions: 2'));
   final generated = await WorkspaceRepository(api).load(projectId);
-  final matching = generated.items('candidates').where(
-    (row) => row['name'] == accepted || row['name'] == rejected,
-  );
+  final matching = generated
+      .items('candidates')
+      .where((row) => row['name'] == accepted || row['name'] == rejected);
   expect(matching, hasLength(2));
   expect(matching.every((row) => row['status'] == 'suggested'), isTrue);
   await tap(tester, find.text('Review suggestions'));
@@ -187,12 +188,10 @@ Future<void> reviewLocalSuggestions(
 
 Future<String> exerciseDocumentSources(ApiClient api, String projectId) async {
   final repository = StudioInputRepository(api);
-  final other =
-      await api.post('/api/projects', {
-            'name': 'Source isolation fixture',
-            'description': 'A different disposable project',
-          })
-          as Map;
+  final other = await api.post('/api/projects', {
+    'name': 'Source isolation fixture',
+    'description': 'A different disposable project',
+  }) as Map;
   final otherProject = other['id'] as String;
   for (final file in isolatedDocuments()) {
     final page = file.name.endsWith('.pdf') ? 1 : null;

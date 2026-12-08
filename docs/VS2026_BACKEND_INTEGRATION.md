@@ -2,7 +2,7 @@
 
 Flutter/Dart does NOT compile against .NET SDK 10.0.400. The backend targets `net10.0` and exposes HTTP JSON endpoints; Flutter Web consumes the same API.
 
-Required backend base URL: `http://127.0.0.1:5264` (loopback; local demo only).
+Required backend base URL: `http://127.0.0.1:5265` (loopback; local/staging backend).
 
 Implemented endpoints used by frontend:
 - `GET /api/v1/projects`
