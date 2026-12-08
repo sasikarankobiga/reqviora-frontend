@@ -247,6 +247,11 @@ String _extractionNotice(BuildContext context, String message) {
   if (received != null) {
     return '${received.group(1)} AI பரிந்துரைகள் பெறப்பட்டன. மனித மதிப்பாய்வு அவசியம்.';
   }
+  final recovery = RegExp(r'^Recovered (\d+) of (\d+) server reviews\.$')
+      .firstMatch(message);
+  if (recovery != null) {
+    return '${recovery.group(2)} சேவையக மதிப்பாய்வுகளில் ${recovery.group(1)} மீட்கப்பட்டன.';
+  }
   const prefix = 'Server decision recorded: ';
   if (message.startsWith(prefix)) {
     return 'சேவையக முடிவு பதிவு செய்யப்பட்டது: ${_tamilReviewStatus(message.substring(prefix.length))}';
