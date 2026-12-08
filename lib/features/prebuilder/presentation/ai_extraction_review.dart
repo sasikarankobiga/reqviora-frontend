@@ -211,10 +211,11 @@ extension _ExtractionReview on _AiExtractionPanelState {
                         labelText: uiText(context, 'Description', 'விளக்கம்'),
                       ),
                     ),
-                    const Text(
-                      'Editing returns the requirement to Suggested. '
-                      'A separate Accept decision is required.',
-                    ),
+                    Text(uiText(
+                      dialogContext,
+                      'Editing returns the requirement to Suggested. A separate Accept decision is required.',
+                      'திருத்திய தேவை மீண்டும் பரிந்துரை நிலைக்கு மாறும். தனியாக ஏற்றுக்கொள்ள வேண்டும்.',
+                    )),
                   ],
                 ),
               ),
