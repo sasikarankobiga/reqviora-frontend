@@ -118,6 +118,31 @@ void main() {
     [{...candidate, 'id': ''}],
     [{...candidate, 'id': 'not-a-requirement'}],
     List.generate(101, (index) => {...candidate, 'id': 'REQ-$index'}),
+    [{...candidate, 'title': ' '}],
+    [{...candidate, 'title': List.filled(201, 'x').join()}],
+    [{...candidate, 'description': null}],
+    [{...candidate, 'languageCode': 'fr'}],
+    [{...candidate, 'confidence': -0.1}],
+    [{...candidate, 'confidence': 1.1}],
+    [{...candidate, 'confidence': '0.95'}],
+    [{...candidate, 'evidence': []}],
+    [{...candidate, 'evidence': [evidence.single, evidence.single]}],
+    [
+      {
+        ...candidate,
+        'evidence': [
+          {...evidence.single, 'sourceId': 'unknown-source'},
+        ],
+      },
+    ],
+    [
+      {
+        ...candidate,
+        'evidence': [
+          {...evidence.single, 'quote': 'Invented evidence'},
+        ],
+      },
+    ],
   ].asMap().entries) {
     test('Invalid candidate batch is rejected (${malformed.key})', () async {
       configure((_) async => response({

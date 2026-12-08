@@ -70,6 +70,46 @@ class AiIntelligenceRepository {
           !seen.add(id)) {
         throw const FormatException('Invalid or duplicate AI candidate ID');
       }
+      final title = candidate['title'];
+      final description = candidate['description'];
+      final confidence = candidate['confidence'];
+      final citations = candidate['evidence'];
+      if (title is! String ||
+          title.trim().isEmpty ||
+          title.length > 200 ||
+          description is! String ||
+          description.length > 4000 ||
+          !const ['en', 'en-LK', 'ta', 'ta-LK']
+              .contains(candidate['languageCode']) ||
+          confidence is! num ||
+          !confidence.isFinite ||
+          confidence < 0 ||
+          confidence > 1 ||
+          citations is! List ||
+          citations.isEmpty ||
+          citations.length > 10) {
+        throw const FormatException('Invalid AI candidate details');
+      }
+      final seenCitations = <(String, String, String)>{};
+      for (final value in citations) {
+        final citation = _object(value);
+        final sourceId = citation['sourceId'];
+        final locator = citation['locator'];
+        final quote = citation['quote'];
+        if (sourceId is! String ||
+            sourceId.trim().isEmpty ||
+            locator is! String ||
+            locator.trim().isEmpty ||
+            quote is! String ||
+            quote.trim().isEmpty ||
+            !seenCitations.add((sourceId, locator, quote)) ||
+            !evidence.any((source) =>
+                source['sourceId'] == sourceId &&
+                source['locator'] == locator &&
+                source['quote'] == quote)) {
+          throw const FormatException('Invalid AI source evidence');
+        }
+      }
       result.add(candidate);
     }
     return result;
