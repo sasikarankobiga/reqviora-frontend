@@ -57,13 +57,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: ed0ab4c7b490db99c5851a7005661e0ec5094ad7
+          ref: 7e442115d44cd5d83afe13dc40c0ed95291e7d13
           path: .backend
           persist-credentials: false
       - name: Verify checked-out backend identity
         working-directory: .backend
         run: |
-          expected=ed0ab4c7b490db99c5851a7005661e0ec5094ad7
+          expected=7e442115d44cd5d83afe13dc40c0ed95291e7d13
           actual=$(git rev-parse HEAD)
           test "$actual" = "$expected"
           echo "Backend acceptance commit: $actual"
@@ -184,4 +184,11 @@ jobs:
         shell: bash
         run: |
           sed -nE 's@.*Request finished .* (POST) http://127\.0\.0\.1:5266(/api/(security/admin-mfa/[^ ?]+|auth/[^ ?]+|admin/overview)) - ([0-9]{3}) .*@\1 \2 \4@p' \
+            "$RUNNER_TEMP/reqviora-smoke.log"
+
+      - name: Report password recovery HTTP outcomes on failure
+        if: failure() && matrix.suite == 'password-reset'
+        shell: bash
+        run: |
+          sed -nE 's@.*Request finished .* (POST) http://127\.0\.0\.1:5266(/api/account-security/(password/(forgot|reset)|email-verification/confirm)) - ([0-9]{3}) .*@\1 \2 \5@p' \
             "$RUNNER_TEMP/reqviora-smoke.log"

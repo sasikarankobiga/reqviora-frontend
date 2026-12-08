@@ -23,6 +23,7 @@ Future<void> main() async {
     });
     await _restoreSession();
   }
+
   runApp(const SessionProviderScope(child: ReqvioraApp()));
 }
 

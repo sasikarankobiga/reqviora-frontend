@@ -35,9 +35,21 @@ void registerPasswordResetCheck(
     Future<void> enter(String key, String value) async {
       final input = field(key);
       await wait(tester, input);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(input);
+      await tester.pumpAndSettle();
+      expect(input.hitTestable(), findsOneWidget);
       await tester.enterText(input, value);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      final editable = find.descendant(
+        of: input,
+        matching: find.byType(EditableText),
+      );
+      expect(
+        tester.widget<EditableText>(editable).controller.text == value,
+        isTrue,
+        reason: 'The account form must retain the entered value.',
+      );
     }
 
     Future<void> openEmailLink(String subject, String path) async {
@@ -68,7 +80,12 @@ void registerPasswordResetCheck(
     await tap(tester, find.text('Return to REQVIORA'));
     await tap(tester, find.text('Forgot password?'));
     await enter('security-email', address);
-    await tap(tester, field('security-submit'));
+    final recoverySubmit = field('security-submit');
+    await tester.ensureVisible(recoverySubmit);
+    await tester.pumpAndSettle();
+    expect(recoverySubmit.hitTestable(), findsOneWidget);
+    expect(tester.widget<FilledButton>(recoverySubmit).onPressed, isNotNull);
+    await tap(tester, recoverySubmit);
     await wait(
       tester,
       find.text('If the account exists, a password reset link will be sent.'),

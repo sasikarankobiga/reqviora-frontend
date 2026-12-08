@@ -71,6 +71,7 @@ class ProjectDraft {
     required this.identity,
     this.concurrencyToken,
     this.rawDraft = const {},
+    this.ownerId,
   });
 
   final String projectId;
@@ -83,6 +84,7 @@ class ProjectDraft {
 
   final String? concurrencyToken;
   final Map<String, dynamic> rawDraft;
+  final String? ownerId;
 
   factory ProjectDraft.fromJson(Map<String, dynamic> json) {
     if (json.containsKey('draftVersion')) {
@@ -98,6 +100,8 @@ class ProjectDraft {
         identity: Map<String, dynamic>.from(project['identity'] as Map? ?? {}),
         concurrencyToken: json['concurrencyToken']?.toString(),
         rawDraft: Map<String, dynamic>.from(json['draft'] as Map? ?? {}),
+        ownerId:
+            project['ownerId'] is String ? project['ownerId'] as String : null,
       );
     }
 
@@ -131,6 +135,8 @@ class ProjectDraft {
       identity: identity,
       concurrencyToken: json['concurrencyToken']?.toString(),
       rawDraft: raw,
+      ownerId:
+          project['ownerId'] is String ? project['ownerId'] as String : null,
     );
   }
 
