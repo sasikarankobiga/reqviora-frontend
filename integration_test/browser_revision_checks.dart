@@ -124,12 +124,31 @@ Future<void> exerciseApprovedRevisions(
 
   appRouter.go('/projects');
   await wait(tester, find.text('Create New Project'));
+  // The dashboard can appear before the outgoing Builder route is disposed.
+  // Finish that transition before changing the draft through the fixture API,
+  // so its auto-disposed workspace provider cannot retain the approved draft.
+  final outgoing = find.byKey(
+    const ValueKey('step08-validation-button'),
+    skipOffstage: false,
+  );
+  for (var attempt = 0; attempt < 50; attempt++) {
+    if (outgoing.evaluate().isEmpty) break;
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(outgoing, findsNothing, reason: 'Previous Builder must be disposed');
+  await tester.pump();
+  await tester.pump();
   final next =
       await api.post('$path/drafts/start-after-approval', {
             'expectedConcurrencyToken': first['concurrencyToken'],
           })
           as Map;
+  expect(next['approvedRevisionId'], isNull);
+  expect(next['version'] as int, greaterThan(first['version'] as int));
   await prepare(secondScreen, next['concurrencyToken']);
+  final reopened = await api.get('$path/drafts/current') as Map;
+  expect(reopened['approvedRevisionId'], isNull);
+  expect(reopened['version'] as int, greaterThan(next['version'] as int));
   final second = await approveCurrent();
   final secondId = second['approvedRevisionId'] as String;
   expect(secondId, isNot(firstId));
