@@ -3503,6 +3503,10 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
     if (!current()) return;
     final exportId = receipt['exportId'] as String;
     final bytes = await repository.downloadExport(exportProjectId, exportId);
+    if (receipt['archiveBytes'] is! int ||
+        receipt['archiveBytes'] != bytes.length) {
+      throw const FormatException('Archive size mismatch');
+    }
     if (!isStructurallyValidZip(bytes)) {
       throw const FormatException('Official export has no valid ZIP header.');
     }

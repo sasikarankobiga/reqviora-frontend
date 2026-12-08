@@ -51,6 +51,7 @@ void main() {
     required void Function() onExport,
     required void Function() onDownload,
     bool invalidZip = false,
+    int? reportedArchiveBytes,
     bool alreadyApproved = false,
     int Function()? downloadStatus,
     Size screenSize = const Size(1300, 1100),
@@ -115,7 +116,8 @@ void main() {
         return jsonResponse({
           'exportId': exportId,
           'approvedRevisionId': revisionId,
-          'archiveBytes': zipBytes.length,
+          'archiveBytes': reportedArchiveBytes ??
+              (invalidZip ? 4 : zipBytes.length),
         }, 201);
       }
 
@@ -254,6 +256,30 @@ void main() {
     expect(downloads, 1);
     expect(downloader.saves, 0);
     expect(find.textContaining('Invalid ZIP archive response'), findsOneWidget);
+  });
+
+  testWidgets('Valid ZIP with mismatched receipt size is never saved', (
+    tester,
+  ) async {
+    final downloader = _RecordingDownloader();
+    var downloads = 0;
+    await openStep08(
+      tester,
+      downloader: downloader,
+      onExport: () {},
+      onDownload: () => downloads++,
+      alreadyApproved: true,
+      reportedArchiveBytes: zipBytes.length + 1,
+    );
+
+    final button = find.byKey(const ValueKey('step08-export-disabled'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(downloads, 1);
+    expect(downloader.saves, 0);
+    expect(find.textContaining('Archive size mismatch'), findsOneWidget);
   });
 
   testWidgets('Server approval survives remount and expired export can retry', (

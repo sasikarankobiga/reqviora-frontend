@@ -55,7 +55,24 @@ class AiIntelligenceRepository {
       throw const FormatException('Invalid AI candidate response');
     }
 
-    return candidates.map(_object).toList();
+    if (candidates.length > 100) {
+      throw const FormatException('Too many AI candidates');
+    }
+
+    final seen = <String>{};
+    final result = <Map<String, dynamic>>[];
+    for (final value in candidates) {
+      final candidate = _object(value);
+      final id = candidate['id'];
+      if (id is! String ||
+          id.length > 100 ||
+          !RegExp(r'^REQ-[A-Z0-9][A-Z0-9._-]*$').hasMatch(id) ||
+          !seen.add(id)) {
+        throw const FormatException('Invalid or duplicate AI candidate ID');
+      }
+      result.add(candidate);
+    }
+    return result;
   }
 
   Future<Map<String, dynamic>> submitReview({

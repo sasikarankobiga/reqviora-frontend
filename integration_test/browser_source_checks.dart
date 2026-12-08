@@ -51,12 +51,39 @@ Future<void> exerciseTypedSourceReview(
   final source = find.byKey(const ValueKey('source-content'));
   appRouter.go('$project/sources');
   await wait(tester, source);
+  // Finish the route transition before editing: the preceding intake route
+  // can still be mounted while this page first becomes visible.
+  await tester.pumpAndSettle();
+  expect(appRouter.routeInformationProvider.value.uri.path, '$project/sources');
+  final summary = find.byKey(const ValueKey('source-persisted-summary'));
+  await wait(tester, summary);
+  final before = tester.widget<Text>(summary).data!;
+  final sourceCount = int.parse(
+    RegExp(r'Saved sources: (\d+)').firstMatch(before)!.group(1)!,
+  );
+  const entered = '$accepted. $rejected.';
   await tester.ensureVisible(source);
-  await tester.enterText(source, '$accepted. $rejected.');
-  await tap(tester, find.text('Save source'));
-  // The route's permission gate can remount the source editor during refresh.
-  // Assert the actual saved content rendered from the reloaded server draft.
-  await wait(tester, find.text('$accepted. $rejected.'));
+  await tester.enterText(source, entered);
+  await tester.pump();
+  expect(tester.widget<TextField>(source).controller?.text, entered);
+  final save = find.widgetWithText(FilledButton, 'Save source');
+  await wait(tester, save);
+  await tester.ensureVisible(save);
+  await tester.pumpAndSettle();
+  expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+  expect(save.hitTestable(), findsOneWidget);
+  await tap(tester, save);
+  // Wait for the refreshed draft's durable summary, not transient notices
+  // or the editor's own text. Retain independent server and UI assertions.
+  await wait(
+    tester,
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          widget.key == const ValueKey('source-persisted-summary') &&
+          (widget.data ?? '').startsWith('Saved sources: ${sourceCount + 1} ·'),
+    ),
+  );
   final savedSource = await WorkspaceRepository(api).load(projectId);
   expect(
     savedSource.items('sources').where((row) =>
@@ -64,6 +91,10 @@ Future<void> exerciseTypedSourceReview(
         (row['id'] as String).isNotEmpty),
     hasLength(1),
   );
+  await wait(tester, find.descendant(
+    of: find.byType(ListTile),
+    matching: find.text(entered),
+  ));
   await reviewLocalSuggestions(
     tester,
     api,

@@ -264,6 +264,7 @@ class AdminRepository {
       );
     }
 
+    _requireSummaryFields(raw, section);
     return AdminResult(
       [
         _row(
@@ -382,23 +383,25 @@ class AdminRepository {
       });
     }
 
-    if (result is! Map ||
-        !section.fields.every(result.containsKey) ||
-        !section.fields.every(
-          (field) =>
-              result[field] is String ||
-              result[field] is num ||
-              result[field] is bool,
-        )) {
-      throw const FormatException(
-        'Unexpected admin response.',
-      );
-    }
+    _requireSummaryFields(result, section);
 
     return _row(
       result,
       section.fields,
     );
+  }
+
+  static void _requireSummaryFields(dynamic value, AdminSection section) {
+    if (value is! Map ||
+        !section.fields.every(value.containsKey) ||
+        !section.fields.every(
+          (field) =>
+              value[field] is String ||
+              value[field] is num ||
+              value[field] is bool,
+        )) {
+      throw const FormatException('Unexpected admin response.');
+    }
   }
 
   static Map<String, Object?> _row(

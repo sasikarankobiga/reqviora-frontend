@@ -131,4 +131,41 @@ void main() {
       );
     },
   );
+
+  test('Removing reviewed voice retires its evidence without reusing its ID', () {
+    final draft = <String, dynamic>{};
+    final studio =
+        StudioDraft()
+          ..typedBrief = ''
+          ..voiceTranscript = 'Members must search by title'
+          ..voiceTranscriptId = '11111111-1111-4111-8111-111111111111'
+          ..voiceTranscriptReviewed = true;
+    appendStudioReviewSources(draft, studio);
+    final original = Map.of((draft['sources'] as List).single as Map);
+
+    studio
+      ..voiceTranscript = ''
+      ..voiceTranscriptId = null
+      ..voiceTranscriptReviewed = false;
+    appendStudioReviewSources(draft, studio);
+    final retired = (draft['sources'] as List).single as Map;
+    expect(retired['id'], original['id']);
+    expect(retired['text'], original['text']);
+    expect(retired['superseded'], isTrue);
+
+    studio
+      ..voiceTranscript = 'Members must search by author'
+      ..voiceTranscriptId = '22222222-2222-4222-8222-222222222222';
+    appendStudioReviewSources(draft, studio);
+    expect((draft['sources'] as List).single, retired);
+
+    studio.voiceTranscriptReviewed = true;
+    appendStudioReviewSources(draft, studio);
+    final rows = (draft['sources'] as List).cast<Map>();
+    expect(rows, hasLength(2));
+    expect(rows.first, retired);
+    expect(rows.last['id'], isNot(original['id']));
+    expect(rows.last['text'], 'Members must search by author');
+    expect(rows.last['superseded'], isFalse);
+  });
 }
