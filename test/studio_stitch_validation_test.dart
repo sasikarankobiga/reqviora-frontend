@@ -50,6 +50,34 @@ void main() {
     'duplicate components': {
       'elements': ['Button', 'Button'],
     },
+    'component names with control characters': {
+      'elements': ['Button\u0000'],
+      'properties': {
+        'Button\u0000': {'kind': 'Button', 'label': 'Continue'},
+      },
+    },
+    'oversized component name': {
+      'elements': [List.filled(121, 'a').join()],
+      'properties': {
+        List.filled(121, 'a').join(): {'kind': 'Button', 'label': 'Continue'},
+      },
+    },
+    'ambiguous component names': {
+      'elements': ['Button', ' button '],
+      'properties': {
+        'Button': {'kind': 'Button', 'label': 'Continue'},
+        ' button ': {'kind': 'Button', 'label': 'Next'},
+      },
+    },
+    'oversized feature name': {
+      'features': [List.filled(201, 'a').join()],
+    },
+    'feature with control characters': {
+      'features': ['Search\u0000'],
+    },
+    'oversized feature list': {
+      'features': List.generate(101, (index) => 'Feature $index'),
+    },
     'empty components': {'elements': <String>[]},
     'invalid feature type': {
       'features': [12],

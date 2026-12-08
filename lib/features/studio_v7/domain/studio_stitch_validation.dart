@@ -25,8 +25,15 @@ StudioScreen validateImportedStitchScreen(dynamic raw, String expectedId) {
 
   if (elements.isEmpty ||
       elements.length > 80 ||
-      elements.any((item) => item is! String || item.trim().isEmpty) ||
-      elements.toSet().length != elements.length ||
+      elements.any(
+        (item) =>
+            item is! String ||
+            item.trim().isEmpty ||
+            !_validImportedText(item, 120),
+      ) ||
+      elements.cast<String>().map((item) => item.trim().toLowerCase()).toSet().length !=
+          elements.length ||
+      features.length > 100 ||
       features.any((item) => item is! String)) {
     throw const FormatException('Invalid imported component list.');
   }
@@ -35,6 +42,7 @@ StudioScreen validateImportedStitchScreen(dynamic raw, String expectedId) {
 
   for (final feature in features.cast<String>()) {
     if (feature.trim().isEmpty ||
+        !_validImportedText(feature, 200) ||
         !featureNames.add(feature.trim().toLowerCase())) {
       throw const FormatException('Invalid or duplicate imported feature.');
     }
