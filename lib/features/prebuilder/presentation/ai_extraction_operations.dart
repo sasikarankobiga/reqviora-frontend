@@ -6,15 +6,50 @@ extension _ExtractionOperations on _AiExtractionPanelState {
 
     final projectId = widget.workspace.projectId;
     final generation = authSession.generation;
+    final version = widget.workspace.version;
+    final ids = candidates.map((candidate) => candidate['id'].toString()).toSet();
+    bool sameSession() =>
+        mounted &&
+        widget.workspace.projectId == projectId &&
+        authSession.generation == generation;
+    bool current() =>
+        sameSession() && widget.workspace.version == version && !widget.disabled;
 
-    for (final candidate in List.of(candidates)) {
-      if (!mounted ||
-          widget.workspace.projectId != projectId ||
-          authSession.generation != generation ||
-          widget.disabled) {
-        return;
+    _refreshExtraction(() {
+      busy = true;
+      error = null;
+      message = null;
+    });
+    var recovered = 0;
+    String? firstFailure;
+    try {
+      final repository = ref.read(aiIntelligenceRepositoryProvider);
+      for (final id in ids) {
+        if (!current()) return;
+        try {
+          final review = await repository.getReview(projectId, id);
+          if (!current()) return;
+          _refreshExtraction(() => serverReviews[id] = review);
+          recovered++;
+        } catch (failure) {
+          if (!current()) return;
+          firstFailure ??= describeError(failure);
+          // Do not keep requesting reviews after an authorization or quota error.
+          if (failure is ApiException &&
+              [401, 403, 429].contains(failure.statusCode)) {
+            break;
+          }
+        }
       }
-      await refreshReview(candidate['id'].toString());
+      if (!current()) return;
+      _refreshExtraction(() {
+        error = firstFailure;
+        message = 'Recovered $recovered of ${ids.length} server reviews.';
+      });
+    } finally {
+      if (sameSession()) {
+        _refreshExtraction(() => busy = false);
+      }
     }
   }
 

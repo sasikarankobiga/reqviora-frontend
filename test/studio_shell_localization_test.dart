@@ -35,6 +35,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('திட்ட அமைப்புகள்'), findsOneWidget);
     expect(find.byTooltip('வெளியேறு'), findsOneWidget);
+    expect(find.byKey(const ValueKey('compact-studio-save-status')), findsOneWidget);
+    expect(find.byTooltip('சேமிக்கப்படாத மாற்றங்கள்'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
@@ -46,4 +48,36 @@ void main() {
     expect(controller.draft.highestStep, initialStep);
     expect(tester.takeException(), isNull);
   });
+  for (final language in ['en', 'ta']) {
+    testWidgets('Compact Studio save status changes after an edit ($language)', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final id = 'compact-save-status-$language';
+      final controller = studioFor(id)..serverSaved = true;
+      final tamil = language == 'ta';
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: Locale(language),
+            supportedLocales: const [Locale('en'), Locale('ta')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: StudioShell(
+              projectId: id,
+              title: 'Test',
+              step: 1,
+              child: const Text('Test content'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(tamil ? 'சேவையகத்தில் சேமிக்கப்பட்டது' : 'Saved on server'), findsOneWidget);
+      controller.change(() => controller.draft.name = 'Updated name');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(tamil ? 'சேமிக்கப்படாத மாற்றங்கள்' : 'Unsaved changes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
