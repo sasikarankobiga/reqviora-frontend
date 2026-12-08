@@ -51,34 +51,53 @@ Future<void> exerciseTypedSourceReview(
   final source = find.byKey(const ValueKey('source-content'));
   appRouter.go('$project/sources');
   await wait(tester, source);
+  // Finish the route transition before editing: the preceding intake route
+  // can still be mounted while this page first becomes visible.
+  await tester.pumpAndSettle();
+  expect(appRouter.routeInformationProvider.value.uri.path, '$project/sources');
+  final summary = find.byKey(const ValueKey('source-persisted-summary'));
+  await wait(tester, summary);
+  final before = tester.widget<Text>(summary).data!;
+  final sourceCount = int.parse(
+    RegExp(r'Saved sources: (\d+)').firstMatch(before)!.group(1)!,
+  );
+  const entered = '$accepted. $rejected.';
   await tester.ensureVisible(source);
-  final text = '$accepted. $rejected.';
-  await tester.enterText(source, text);
+  await tester.enterText(source, entered);
   await tester.pump();
-  expect(tester.widget<TextField>(source).controller!.text, text);
+  expect(tester.widget<TextField>(source).controller?.text, entered);
   final save = find.byKey(const ValueKey('source-save-button'));
   await wait(tester, save);
   await tester.ensureVisible(save);
   await tester.pumpAndSettle();
   expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
   expect(save.hitTestable(), findsOneWidget);
-  await tester.tap(save, warnIfMissed: true);
-  await tester.pump();
-  // The route's permission gate can remount the source editor during refresh.
-  // Assert the actual saved content rendered from the reloaded server draft.
-  final persistedText = find.text(text);
-  final error = find.byType(InlineError);
-  await wait(tester, find.byWidgetPredicate((widget) {
-    return widget is Text && widget.data == text || widget is InlineError;
-  }));
-  expect(error, findsNothing, reason: 'Source editor reported an error');
-  expect(persistedText, findsOneWidget);
+  await tap(tester, save);
+  // Wait for the refreshed draft's durable summary, not transient notices
+  // or the editor's own text. Retain independent server and UI assertions.
+  await wait(
+    tester,
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          widget.key == const ValueKey('source-persisted-summary') &&
+          (widget.data ?? '').startsWith('Saved sources: ${sourceCount + 1} ·'),
+    ),
+  );
   final savedSource = await WorkspaceRepository(api).load(projectId);
   expect(
-    savedSource.items('sources').where((row) =>
-        row['text'] == '$accepted. $rejected.' &&
-        (row['id'] as String).isNotEmpty),
+    savedSource
+        .items('sources')
+        .where(
+          (row) =>
+              row['text'] == '$accepted. $rejected.' &&
+              (row['id'] as String).isNotEmpty,
+        ),
     hasLength(1),
+  );
+  await wait(
+    tester,
+    find.descendant(of: find.byType(ListTile), matching: find.text(entered)),
   );
   await reviewLocalSuggestions(
     tester,
@@ -105,14 +124,11 @@ Future<void> reviewLocalSuggestions(
 }) async {
   final project = '/projects/$projectId';
   await tap(tester, find.text('Suggest using local rules'));
-  await wait(
-    tester,
-    find.textContaining('Saved suggestions: 2'),
-  );
+  await wait(tester, find.textContaining('Saved suggestions: 2'));
   final generated = await WorkspaceRepository(api).load(projectId);
-  final matching = generated.items('candidates').where(
-    (row) => row['name'] == accepted || row['name'] == rejected,
-  );
+  final matching = generated
+      .items('candidates')
+      .where((row) => row['name'] == accepted || row['name'] == rejected);
   expect(matching, hasLength(2));
   expect(matching.every((row) => row['status'] == 'suggested'), isTrue);
   await tap(tester, find.text('Review suggestions'));
@@ -172,12 +188,10 @@ Future<void> reviewLocalSuggestions(
 
 Future<String> exerciseDocumentSources(ApiClient api, String projectId) async {
   final repository = StudioInputRepository(api);
-  final other =
-      await api.post('/api/projects', {
-            'name': 'Source isolation fixture',
-            'description': 'A different disposable project',
-          })
-          as Map;
+  final other = await api.post('/api/projects', {
+    'name': 'Source isolation fixture',
+    'description': 'A different disposable project',
+  }) as Map;
   final otherProject = other['id'] as String;
   for (final file in isolatedDocuments()) {
     final page = file.name.endsWith('.pdf') ? 1 : null;

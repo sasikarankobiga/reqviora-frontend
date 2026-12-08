@@ -140,6 +140,22 @@ void main() {
       throwsFormatException,
     );
   });
+  for (final malformed in [
+    <String, dynamic>{},
+    {'users': 42, 'projects': 8, 'drafts': 5},
+    {'users': 42, 'projects': 8, 'drafts': 5, 'auditEvents': null},
+  ]) {
+    test('Typed dashboard rejects incomplete overview: $malformed', () async {
+      final api = ApiClient(
+        MockClient((_) async => http.Response(jsonEncode(malformed), 200)),
+      );
+      addTearDown(api.dispose);
+      await expectLater(
+        AdminRepository(api).load(AdminSection.overview, '123456'),
+        throwsFormatException,
+      );
+    });
+  }
   test('paged response requires both items and numeric total', () async {
     final api = ApiClient(
       MockClient((_) async => http.Response('{"items":[]}', 200)),
