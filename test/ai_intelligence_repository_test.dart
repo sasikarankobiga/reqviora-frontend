@@ -113,6 +113,30 @@ void main() {
     );
   });
 
+  for (final malformed in [
+    [candidate, {...candidate, 'title': 'Conflicting title'}],
+    [{...candidate, 'id': ''}],
+    [{...candidate, 'id': 'not-a-requirement'}],
+    List.generate(101, (index) => {...candidate, 'id': 'REQ-$index'}),
+  ].asMap().entries) {
+    test('Invalid candidate batch is rejected (${malformed.key})', () async {
+      configure((_) async => response({
+        'contractVersion': '1.0',
+        'candidates': malformed.value,
+      }));
+      await expectLater(
+        repository.extractRequirements(
+          projectId: projectId,
+          languageCode: 'en',
+          inputText: 'Users must sign in.',
+          evidence: evidence,
+          consentGranted: true,
+        ),
+        throwsFormatException,
+      );
+    });
+  }
+
   test('Review status uses the backend candidate resource', () async {
     configure((request) async {
       expect(request.method, 'GET');
