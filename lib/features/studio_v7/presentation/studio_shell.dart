@@ -28,6 +28,17 @@ class StudioShell extends ConsumerWidget {
       final headerWidth = box.maxWidth - (desktop ? 252 : 0);
       String label(String value) => studioBuilderLabel(context, value);
       final compactHeader = headerWidth < 600;
+      final savedLabel = label(controller.saving
+          ? 'Saving...'
+          : controller.serverSaved
+              ? (isLocalDemo ? 'Saved on this device' : 'Saved on server')
+              : 'Unsaved changes');
+      final saveColor = controller.serverSaved
+          ? const Color(0xFF078B68)
+          : const Color(0xFFAB6E24);
+      final saveIcon = controller.serverSaved
+          ? (isLocalDemo ? Icons.save_outlined : Icons.cloud_done_outlined)
+          : Icons.cloud_off_outlined;
       final canLogout = authSession.authenticated || (isLocalDemo && frontendIdentity.signedIn);
       Future<void> logout() async {
         if (!isLocalDemo) {
@@ -66,9 +77,30 @@ class StudioShell extends ConsumerWidget {
           if(headerWidth>=950) IconButton(tooltip:label('Help & Docs'),
             onPressed: () => context.go('/policies'),
             icon:const Icon(Icons.help_outline_rounded)),
-          if(controller.saving) const SizedBox(width: 16,height:16,child:CircularProgressIndicator(strokeWidth:2)),
-          if(headerWidth>=740)const SizedBox(width: 8),
-          if(headerWidth>=740)studioTag(label(controller.serverSaved ? (isLocalDemo ? 'Saved on this device' : 'Saved on server') : 'Unsaved changes'),tint:controller.serverSaved?const Color(0xFF078B68):const Color(0xFFAB6E24),icon:controller.serverSaved?(isLocalDemo?Icons.save_outlined:Icons.cloud_done_outlined):Icons.cloud_off_outlined),
+          if (headerWidth >= 740) ...[
+            if (controller.saving)
+              const SizedBox(width: 16, height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 8),
+            Semantics(liveRegion: true,
+              child: studioTag(savedLabel, tint: saveColor, icon: saveIcon)),
+          ] else
+            Semantics(
+              liveRegion: true,
+              child: Tooltip(
+                message: savedLabel,
+                child: SizedBox(
+                  key: const ValueKey('compact-studio-save-status'),
+                  width: 24, height: 24,
+                  child: Center(
+                    child: controller.saving
+                        ? const SizedBox(width: 16, height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(saveIcon, color: saveColor, size: 20),
+                  ),
+                ),
+              ),
+            ),
           SizedBox(width: compactHeader ? 4 : 14),
           IconButton(tooltip:label('Project settings'),onPressed:()=>context.go('/projects/$projectId/studio/settings'),icon:const Icon(Icons.settings_outlined,color:muted)),
           if (desktop) const LanguageSwitcher(),
