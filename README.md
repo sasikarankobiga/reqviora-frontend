@@ -69,7 +69,7 @@ flutter create . --platforms=web --project-name reqviora_frontend
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d chrome --web-port 5310 --dart-define=REQVIORA_LOCAL_DEMO=true --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5264
+flutter run -d chrome --web-port 5310 --dart-define=REQVIORA_LOCAL_DEMO=false --dart-define=REQVIORA_API_BASE_URL=http://127.0.0.1:5265
 ```
 
 First start the backend using its Visual Studio 2026 F5 launch profile. Browser URL: `http://localhost:5310`.
