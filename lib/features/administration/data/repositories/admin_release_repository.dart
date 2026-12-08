@@ -25,17 +25,24 @@ class AdminReleaseRepository {
     );
   }
 
-  Future<PrivacyReceipt> approve(PrivacyReceipt receipt) => _once(
-    'approve:${receipt.id}',
-    () async => PrivacyReceipt.fromJson(
-      _map(
-        await _api.post(
-          '/api/admin/privacy/deletions/${_guid(receipt.id)}/approve',
-          {'expectedRevision': _guid(receipt.revision)},
+  Future<PrivacyReceipt> approve(PrivacyReceipt receipt) =>
+      _review(receipt, 'approve');
+
+  Future<PrivacyReceipt> reject(PrivacyReceipt receipt) =>
+      _review(receipt, 'reject');
+
+  Future<PrivacyReceipt> _review(PrivacyReceipt receipt, String action) =>
+      _once(
+        'review:${receipt.id}',
+        () async => PrivacyReceipt.fromJson(
+          _map(
+            await _api.post(
+              '/api/admin/privacy/deletions/${_guid(receipt.id)}/$action',
+              {'expectedRevision': _guid(receipt.revision)},
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   Future<List<ReconciliationReport>> reconciliation({
     String? projectId,

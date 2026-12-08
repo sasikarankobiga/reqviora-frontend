@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../l10n/language_settings.dart';
 import '../domain/privacy_models.dart';
 
@@ -32,8 +33,8 @@ Future<PrivacyReauthentication?> showPrivacySecretDialog(
                 Text(
                   deletion
                       ? t(
-                        'Deletion is not immediate. It enters administrator review and remains disabled until approved safeguards exist.',
-                        'நீக்கம் உடனடியாக நடக்காது. இது நிர்வாகி மதிப்பாய்வுக்கு செல்கிறது.',
+                        'Deletion is not immediate. It requires your current password, independent administrator approval, and a 14-day waiting period. Shared project ownership must be accepted by an eligible recipient. Execution remains disabled until every safeguard is approved.',
+                        'நீக்கம் உடனடியாக நடக்காது. தற்போதைய கடவுச்சொல், தனி நிர்வாகி ஒப்புதல் மற்றும் 14 நாள் காத்திருப்பு காலம் தேவை. பகிரப்பட்ட திட்ட உரிமையை தகுதியான பெறுநர் ஏற்க வேண்டும்.',
                       )
                       : t(
                         'A private ZIP package will be generated for this account and will expire.',
@@ -88,6 +89,194 @@ Future<PrivacyReauthentication?> showPrivacySecretDialog(
   );
 }
 
+class DeletionReadinessCard extends StatelessWidget {
+  const DeletionReadinessCard({
+    super.key,
+    required this.readiness,
+    required this.hasActiveDeletion,
+    required this.busy,
+    required this.onPropose,
+  });
+
+  final DeletionReadiness readiness;
+  final bool hasActiveDeletion, busy;
+  final void Function(
+    DeletionOwnedProject project,
+    DeletionTransferCandidate candidate,
+  )
+  onPropose;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ta) => uiText(context, en, ta);
+    String blocker(String code) => switch (code) {
+      'ownership_transfer_required' => t(
+        'A shared project needs an accepted ownership transfer.',
+        'பகிரப்பட்ட திட்டத்திற்கு ஏற்றுக்கொள்ளப்பட்ட உரிமை மாற்றம் தேவை.',
+      ),
+      'personal_project_cleanup_rules_unapproved' => t(
+        'Personal-project cleanup rules still require approval.',
+        'தனிப்பட்ட திட்டத் தூய்மைப்படுத்தல் விதிகளுக்கு இன்னும் ஒப்புதல் தேவை.',
+      ),
+      'ownership_transfer_rules_unapproved' ||
+      'workspace_ownership_rules_unapproved' => t(
+        'Shared project and workspace ownership rules still require approval.',
+        'பகிரப்பட்ட திட்டம் மற்றும் பணியிட உரிமை விதிகளுக்கு இன்னும் ஒப்புதல் தேவை.',
+      ),
+      'billing_retention_rules_unapproved' => t(
+        'Billing retention rules still require approval.',
+        'பில்லிங் தக்கவைப்பு விதிகளுக்கு இன்னும் ஒப்புதல் தேவை.',
+      ),
+      'legal_hold_rules_unapproved' => t(
+        'Legal-hold checks are not yet approved.',
+        'சட்டத் தடைச் சரிபார்ப்புகள் இன்னும் அங்கீகரிக்கப்படவில்லை.',
+      ),
+      'provider_deletion_rules_unapproved' => t(
+        'Provider-side deletion rules are not yet approved.',
+        'வழங்குநர் தரப்பு நீக்க விதிகள் இன்னும் அங்கீகரிக்கப்படவில்லை.',
+      ),
+      'object_deletion_rules_unapproved' => t(
+        'Per-object deletion and anonymization rules are not yet approved.',
+        'ஒவ்வொரு பொருளுக்குமான நீக்கம் மற்றும் அடையாளநீக்க விதிகள் இன்னும் அங்கீகரிக்கப்படவில்லை.',
+      ),
+      'account_identity_not_eligible' => t(
+        'Account identity must be verified and active.',
+        'கணக்கு அடையாளம் சரிபார்க்கப்பட்டும் செயலில் இருந்தும் ஆக வேண்டும்.',
+      ),
+      _ => t(
+        'An additional safeguard is required.',
+        'கூடுதல் பாதுகாப்பு தேவை.',
+      ),
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t('Deletion readiness', 'நீக்கத் தயார்நிலை'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (readiness.blockingReasons.isEmpty)
+              Text(
+                t('No readiness blockers reported.', 'தயார்நிலை தடைகள் இல்லை.'),
+              )
+            else
+              ...readiness.blockingReasons.map(
+                (reason) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('• ${blocker(reason)}'),
+                ),
+              ),
+            for (final project in readiness.ownedProjects)
+              if (project.shared) ...[
+                const Divider(),
+                Text(
+                  project.projectName,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  project.transferStatus == 'accepted'
+                      ? t(
+                        'Proposal accepted. Current ownership remains in place.',
+                        'முன்மொழிவு ஏற்கப்பட்டது. தற்போதைய உரிமை தொடர்கிறது.',
+                      )
+                      : project.transferStatus == 'proposed'
+                      ? t(
+                        'Proposal awaiting recipient acceptance.',
+                        'பெறுநரின் ஒப்புதலுக்காகக் காத்திருக்கிறது.',
+                      )
+                      : project.candidates.isEmpty
+                      ? t(
+                        'No eligible project member is available. Deletion is blocked.',
+                        'தகுதியான திட்ட உறுப்பினர் இல்லை. நீக்கம் தடுக்கப்பட்டுள்ளது.',
+                      )
+                      : hasActiveDeletion
+                      ? t(
+                        'Choose an active project member. They must explicitly accept before ownership can be resolved.',
+                        'செயலில் உள்ள திட்ட உறுப்பினரைத் தேர்ந்தெடுக்கவும். உரிமை தீர்க்கப்படுவதற்கு முன் அவர்கள் வெளிப்படையாக ஏற்க வேண்டும்.',
+                      )
+                      : t(
+                        'Submit a deletion request before proposing a transfer.',
+                        'உரிமை மாற்றத்தை முன்மொழிவதற்கு முன் நீக்கக் கோரிக்கையை அனுப்பவும்.',
+                      ),
+                ),
+                if (project.transferStatus != 'accepted')
+                  Wrap(
+                    spacing: 8,
+                    children: project.candidates
+                        .map(
+                          (candidate) => OutlinedButton(
+                            onPressed:
+                                busy || !hasActiveDeletion
+                                    ? null
+                                    : () => onPropose(project, candidate),
+                            child: Text(
+                              t(
+                                'Propose ${candidate.displayName}',
+                                '${candidate.displayName} ஐ முன்மொழி',
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(growable: false),
+                  ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class IncomingOwnershipTransfersCard extends StatelessWidget {
+  const IncomingOwnershipTransfersCard({
+    super.key,
+    required this.transfers,
+    required this.busy,
+    required this.onAccept,
+  });
+  final List<OwnershipTransferReceipt> transfers;
+  final bool busy;
+  final ValueChanged<OwnershipTransferReceipt> onAccept;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ta) => uiText(context, en, ta);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t('Ownership transfer requests', 'உரிமை மாற்றக் கோரிக்கைகள்'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              t(
+                'Accept only if you are authorized to own and preserve the shared project.',
+                'பகிரப்பட்ட திட்டத்தைச் சொந்தமாக வைத்துப் பாதுகாக்க உங்களுக்கு அதிகாரம் இருந்தால் மட்டும் ஏற்கவும்.',
+              ),
+            ),
+            for (final transfer in transfers)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(transfer.projectName),
+                trailing: FilledButton(
+                  onPressed: busy ? null : () => onAccept(transfer),
+                  child: Text(t('Accept', 'ஏற்கவும்')),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class PrivacyReceiptCard extends StatelessWidget {
   const PrivacyReceiptCard({
     super.key,
@@ -118,6 +307,7 @@ class PrivacyReceiptCard extends StatelessWidget {
       'executing' => t('Deletion in progress', 'கணக்கு நீக்கம் நடைபெறுகிறது'),
       'completed' => t('Deletion completed', 'கணக்கு நீக்கம் முடிந்தது'),
       'failed' => t('Deletion failed', 'கணக்கு நீக்கம் தோல்வியடைந்தது'),
+      'rejected' => t('Request declined', 'கோரிக்கை நிராகரிக்கப்பட்டது'),
       _ => t('Cancelled', 'ரத்து செய்யப்பட்டது'),
     };
     return Card(
@@ -172,6 +362,20 @@ class PrivacyReceiptCard extends StatelessWidget {
                   'கணக்கு நீக்கத்தைச் செயல்படுத்துவது முடக்கப்பட்டுள்ளது.',
                 ),
               ),
+            if (receipt.status == 'failed')
+              Text(
+                t(
+                  'We could not finish deleting your account. Contact support with the request ID.',
+                  'உங்கள் கணக்கை நீக்க முடியவில்லை. கோரிக்கை அடையாளத்துடன் ஆதரவை அணுகவும்.',
+                ),
+              ),
+            if (receipt.status == 'rejected')
+              Text(
+                t(
+                  'An administrator declined this request. Contact support with the request ID if you have questions.',
+                  'நிர்வாகி இந்தக் கோரிக்கையை நிராகரித்தார். கேள்விகள் இருந்தால் கோரிக்கை அடையாளத்துடன் ஆதரவை அணுகவும்.',
+                ),
+              ),
             Wrap(
               spacing: 10,
               children: [
@@ -216,9 +420,10 @@ class PrivacyHistoryPager extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          onPressed: offset == 0 || busy
-              ? null
-              : () => onPage((offset - pageSize).clamp(0, 1 << 30)),
+          onPressed:
+              offset == 0 || busy
+                  ? null
+                  : () => onPage((offset - pageSize).clamp(0, 1 << 30)),
           tooltip: t('Previous page', 'முந்தைய பக்கம்'),
           icon: const Icon(Icons.chevron_left),
         ),
@@ -234,9 +439,8 @@ class PrivacyHistoryPager extends StatelessWidget {
           ),
         ),
         IconButton(
-          onPressed: count < pageSize || busy
-              ? null
-              : () => onPage(offset + pageSize),
+          onPressed:
+              count < pageSize || busy ? null : () => onPage(offset + pageSize),
           tooltip: t('Next page', 'அடுத்த பக்கம்'),
           icon: const Icon(Icons.chevron_right),
         ),

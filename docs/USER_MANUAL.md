@@ -35,7 +35,7 @@ Test prototype links and interactions. A preview is not a deployed application. 
 
 Use project billing to inspect server-confirmed prices, history and entitlements. In an explicitly enabled isolated simulator, select only labeled test-card outcomes; never supply real card numbers or CVV. Declined or cancelled payments do not grant access. Real PayHere and recurring billing are separate release decisions.
 
-Use profile/settings for supported account changes and English/Tamil selection. Read the Policy Center and manage supported consent decisions. The Privacy Center offers supported data exports and deletion requests; approval hold does not mean deletion is complete.
+Use profile settings for supported account changes and English/Tamil selection. Read the Policy Center and manage supported consent decisions. To request account deletion, open the Privacy Center and enter your current password and the confirmation phrase. Independent approval starts a waiting period, normally 14 days for new approvals. Use the request history to check status or cancel before execution begins. The Privacy Center also lists shared projects that need an ownership proposal. The proposed recipient can accept from their own Privacy Center. Automatic deletion is disabled, and acceptance leaves project ownership in place.
 
 Save your work before closing the browser. Connected session restoration depends on trusted HTTPS and valid server-managed cookies. Expired or revoked sessions require sign-in. Sign out on shared devices.
 
