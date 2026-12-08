@@ -15,7 +15,6 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
         final draft = StudioDraft()..highestStep = 8;
 
         Widget app(int step) => MaterialApp(
@@ -47,12 +46,16 @@ void main() {
           expect(tester.takeException(), isNull);
         }
 
-        await tester.pumpWidget(app(8));
-        await tester.pumpAndSettle();
-        verify(8);
-        await tester.pumpWidget(app(1));
-        await tester.pumpAndSettle();
-        verify(1);
+        try {
+          await tester.pumpWidget(app(8));
+          await tester.pumpAndSettle();
+          verify(8);
+          await tester.pumpWidget(app(1));
+          await tester.pumpAndSettle();
+          verify(1);
+        } finally {
+          semantics.dispose();
+        }
       });
     }
   }
