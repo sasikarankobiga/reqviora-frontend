@@ -124,7 +124,6 @@ Future<void> exerciseApprovedRevisions(
 
   appRouter.go('/projects');
   await wait(tester, find.text('Create New Project'));
- Varmitha
   // The dashboard can appear before the outgoing Builder route is disposed.
   // Finish that transition before changing the draft through the fixture API,
   // so its auto-disposed workspace provider cannot retain the approved draft.
@@ -140,11 +139,7 @@ Future<void> exerciseApprovedRevisions(
   await tester.pump();
   await tester.pump();
 
-  // Complete route disposal before a second client starts a new draft.
-  // Otherwise the previous auto-disposed workspace may still be observed.
-  await tester.pumpAndSettle();
   expect(validate, findsNothing);
- develop
   final next =
       await api.post('$path/drafts/start-after-approval', {
             'expectedConcurrencyToken': first['concurrencyToken'],
@@ -155,11 +150,7 @@ Future<void> exerciseApprovedRevisions(
   await prepare(secondScreen, next['concurrencyToken']);
   final reopened = await api.get('$path/drafts/current') as Map;
   expect(reopened['approvedRevisionId'], isNull);
- Varmitha
   expect(reopened['version'] as int, greaterThan(next['version'] as int));
-
-  expect(reopened['version'] as int, greaterThan(first['version'] as int));
- develop
   final second = await approveCurrent();
   final secondId = second['approvedRevisionId'] as String;
   expect(secondId, isNot(firstId));
