@@ -10,6 +10,8 @@
 - [x] Backend reciprocal component hierarchy and iterative cycle traversal fix plus added regression case: af15acdff46b8c20dedd9adbe607926e9e0026b6. Lightweight Release build and secret scan passed on this code; regression not run yet.
 - [x] OCR gateway, antivirus, migration preflight, production Compose, backup preparation: existing backend source/docs, not operational activation. See backend docs/handover/DOC-08_Completed_and_Pending_Work.md.
 
+- [x] Local Studio quality message templates (layout count, duplicate element, narrow tap target) localized; user-authored names and unknown messages preserved. Final source correction `ad557a4`, regression case `e8453cc`, review action labels and missing-value fallbacks `ba1cd64`. Full-suite verification deferred.
+
 ## Open implementation/review
 - [ ] Complete systematic remaining localization review (including dynamic quality findings and server-owned messages); do not translate API values or user-authored content.
 - [ ] Review exact Guided Builder vs existing Studio/Blueprint contracts; do not create a duplicate workflow without agreed scope. Second Brain action-level traceability and impact rules require product decisions.
