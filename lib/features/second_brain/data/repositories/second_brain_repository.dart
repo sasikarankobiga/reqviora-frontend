@@ -53,13 +53,15 @@ class SecondBrainRepository {
 
     final size = metadata['archiveBytes'];
     final hash = metadata['archiveSha256'];
+    final generatorVersion = metadata['generatorVersion'];
 
     if (!SecondBrainPackage.sameId(metadata['exportId'], exportId) ||
         !SecondBrainPackage.sameId(
           metadata['approvedRevisionId'],
           revisionId,
         ) ||
-        metadata['generatorVersion'] != '1.0.0' ||
+        generatorVersion is! String ||
+        !SecondBrainPackage.supportsGeneratorVersion(generatorVersion) ||
         size is! int ||
         size < 4 ||
         size > SecondBrainPackage.maxArchiveBytes ||
@@ -78,6 +80,7 @@ class SecondBrainRepository {
       revisionId: revisionId,
       expectedSha256: hash,
       expectedSize: size,
+      expectedGeneratorVersion: generatorVersion,
     );
 
     _checkSession(generation);
