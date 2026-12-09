@@ -97,12 +97,80 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
     setState(() => selectedElement = label);
   }
 
-  void removeElement(StudioScreen screen,String name) {
-    if (propertiesOf(screen,name)['locked'] == true) return;
+  Future<void> removeElement(StudioScreen screen,String name) async {
+    final controller = widget.controller;
+    final originalDraft = controller.draft;
+    final revision = controller.localRevision;
+    final generation = authSession.generation;
+    bool current() =>
+        mounted &&
+        identical(widget.controller, controller) &&
+        identical(controller.draft, originalDraft) &&
+        controller.localRevision == revision &&
+        authSession.generation == generation &&
+        !controller.saving &&
+        !originalDraft.approved &&
+        originalDraft.screens.contains(screen) &&
+        screen.elements.contains(name) &&
+        screen.properties[name]?['locked'] != true;
+
+    if (!current()) return;
+    bool affected(StudioRule rule) =>
+        rule.screenId == screen.id &&
+        (rule.source == name ||
+            ((rule.action == 'Show / hide' || rule.action == 'Enable / disable') &&
+                rule.target == name));
+    final impacted = originalDraft.rules.where(affected).toList();
+    final featureLinked = screen.features.contains(name);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(uiText(ctx, 'Remove component?', 'கூறை நீக்கவா?')),
+        content: SizedBox(
+          width: 430,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${screen.name} / $name'),
+                const SizedBox(height: 12),
+                Text(uiText(ctx,
+                  'Affected interactions: ${impacted.length}. These interactions will also be removed.',
+                  'பாதிக்கப்படும் தொடர்புகள்: ${impacted.length}. இந்தத் தொடர்புகளும் நீக்கப்படும்.')),
+                for (final rule in impacted)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('${rule.source} → ${rule.action}${rule.target.isEmpty ? '' : ' → ${rule.target}'}'),
+                  ),
+                if (featureLinked)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(uiText(ctx,
+                      'Linked feature "$name" remains in the screen catalogue. Review its implementation and requirement mapping.',
+                      '"$name" அம்சம் திரைப் பட்டியலில் இருக்கும். அதன் செயலாக்கத்தையும் தேவை இணைப்புகளையும் மறுபரிசீலனை செய்யவும்.')),
+                  ),
+                const SizedBox(height: 12),
+                Text(uiText(ctx,
+                  'Confirmed requirements are not deleted. Review the Blueprint mappings again before approval. You can undo this edit.',
+                  'உறுதிப்படுத்தப்பட்ட தேவைகள் நீக்கப்படாது. அங்கீகாரத்திற்கு முன் வடிவமைப்பு இணைப்புகளை மீண்டும் சரிபார்க்கவும். இந்த மாற்றத்தை மீளமைக்கலாம்.')),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: Text(uiText(ctx, 'Cancel', 'ரத்து செய்'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: Text(uiText(ctx, 'Remove', 'நீக்கு'))),
+        ],
+      ),
+    );
+    if (confirmed != true || !current()) return;
     edit(() {
       screen.elements.remove(name);
       screen.properties.remove(name);
-      widget.controller.draft.rules.removeWhere((r) => r.screenId == screen.id && r.source == name);
+      originalDraft.rules.removeWhere(affected);
     });
     if (selectedElement == name) setState(() => selectedElement = null);
   }
@@ -190,8 +258,11 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
         label.toLowerCase().contains('card')?'Card':
         label.toLowerCase().contains('image')?'Image':
         label.toLowerCase().contains('input')?'Input': 'Header');
-      for(final rule in widget.controller.draft.rules.where((r)=>r.screenId==screen.id && r.source==label)){
-        rule.source=replacement;
+      for(final rule in widget.controller.draft.rules.where((r)=>r.screenId==screen.id)){
+        if(rule.source==label) rule.source=replacement;
+        if((rule.action=='Show / hide' || rule.action=='Enable / disable') && rule.target==label){
+          rule.target=replacement;
+        }
       }
     });
     setState(()=>selectedElement=replacement);
