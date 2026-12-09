@@ -2,7 +2,7 @@ name: Isolated frontend-backend smoke
 
 on:
   push:
-    branches: [develop, Kobiga, Varmitha]
+    branches: [develop, Varmitha]
   pull_request:
     branches: [develop]
   workflow_dispatch:
