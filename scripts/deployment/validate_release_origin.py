@@ -24,6 +24,11 @@ def validate_origin(raw: str) -> str:
             or url.path not in ("", "/") or url.netloc.endswith(":")
             or (port is not None and port == 0)):
         raise ValueError("An HTTPS backend origin without credentials or path is required.")
+    # Reject ambiguous authorities (for example a bracketed address followed
+    # by stray characters); urlsplit alone accepts some of these forms.
+    authority = r"\[[0-9a-fA-F:.]+\](?::[0-9]+)?" if ":" in host else r"[a-zA-Z0-9.-]+(?::[0-9]+)?"
+    if not re.fullmatch(authority, url.netloc):
+        raise ValueError("Invalid backend authority.")
     host = host.lower()
     if host.endswith("."):
         raise ValueError("Use the canonical backend hostname without a trailing dot.")

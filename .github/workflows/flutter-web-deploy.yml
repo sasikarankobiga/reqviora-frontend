@@ -22,6 +22,7 @@ jobs:
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
         run: |
+          python3 -m unittest discover -s scripts/deployment -p 'test_*.py'
           python3 scripts/deployment/validate_release_origin.py
       - uses: subosito/flutter-action@v2
         with:

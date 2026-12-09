@@ -16,6 +16,7 @@ class ReleaseOriginTests(unittest.TestCase):
                     "https://user@api.reqviora.lk", "https://api.reqviora.lk:bad",
                     "https://api.reqviora.lk:65536", "https://api.reqviora.lk:0",
                     "https://api.reqviora.lk:", "https://localhost.",
+                    "https://[2606:4700:4700::1111]junk",
                     "https://127.0.0.2", "https://127.1", "https://0x7f000001",
                     "https://10.0.0.1", "https://[::1]", "https://[fc00::1]",
                     "https://[::ffff:127.0.0.1]", "https://169.254.169.254",
