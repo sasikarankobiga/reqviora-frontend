@@ -36,6 +36,38 @@ class SecondBrainPackage {
     'project.json',
   ];
 
+  // The manifest schema is unchanged; the generator version determines the
+  // exact ordered inventory. Retain support for existing 1.0.0 packages.
+  static const referenceNamesV11 = [
+    'README.md',
+    'project-overview.md',
+    'goals-and-success-criteria.md',
+    'audience-and-roles.md',
+    'scope-and-constraints.md',
+    'feature-catalog.md',
+    'business-rules-and-acceptance.md',
+    'screen-specifications.md',
+    'feature-screen-mapping.md',
+    'navigation-and-journeys.md',
+    'design-tokens.md',
+    'components-and-layout.md',
+    'interactions-and-states.md',
+    'accessibility-requirements.md',
+    'decision-register.md',
+    'open-questions.md',
+    'validation-report.md',
+    'implementation-checklist.md',
+    'software-requirements-specification.md',
+    'requirement-traceability-matrix.md',
+    'developer-handoff.md',
+    'universal-blueprint.json',
+    'asset-manifest.json',
+    'project.json',
+  ];
+
+  static bool supportsGeneratorVersion(dynamic version) =>
+      version == '1.0.0' || version == '1.1.0';
+
   static const maxArchiveBytes = 16 * 1024 * 1024;
   static const maxFileBytes = 8 * 1024 * 1024;
   static const maxExpandedBytes = 32 * 1024 * 1024;
@@ -57,7 +89,14 @@ class SecondBrainPackage {
     required String revisionId,
     required String expectedSha256,
     required int expectedSize,
+    String expectedGeneratorVersion = '1.0.0',
   }) {
+    if (!supportsGeneratorVersion(expectedGeneratorVersion)) {
+      throw const FormatException('Unsupported Second Brain generator.');
+    }
+    final inventory = expectedGeneratorVersion == '1.1.0'
+        ? referenceNamesV11
+        : referenceNames;
     if (!validGuid(projectId) || !validGuid(revisionId)) {
       throw const FormatException('Invalid package identity.');
     }
@@ -77,7 +116,7 @@ class SecondBrainPackage {
       throw const FormatException('Archive integrity check failed.');
     }
 
-    final allowed = {...referenceNames, 'manifest.json'};
+    final allowed = {...inventory, 'manifest.json'};
 
     final archive = ZipDecoder().decodeBytes(bytes);
 
@@ -133,23 +172,23 @@ class SecondBrainPackage {
     if (manifest is! Map ||
         manifest['format'] != 'reqviora.second-brain-manifest' ||
         manifest['schemaVersion'] != '1.0.0' ||
-        manifest['generatorVersion'] != '1.0.0' ||
+        manifest['generatorVersion'] != expectedGeneratorVersion ||
         manifest['approvalStatus'] != 'approved' ||
         !sameId(manifest['projectId'], projectId) ||
         !sameId(manifest['revisionId'], revisionId) ||
-        manifest['referenceCount'] != referenceNames.length ||
+        manifest['referenceCount'] != inventory.length ||
         manifest['files'] is! List) {
       throw const FormatException('Invalid Second Brain manifest.');
     }
 
     final files = manifest['files'] as List;
 
-    if (files.length != referenceNames.length) {
+    if (files.length != inventory.length) {
       throw const FormatException('Invalid manifest file count.');
     }
 
-    for (var i = 0; i < referenceNames.length; i++) {
-      final name = referenceNames[i];
+    for (var i = 0; i < inventory.length; i++) {
+      final name = inventory[i];
       final metadata = files[i];
 
       if (metadata is! Map ||
