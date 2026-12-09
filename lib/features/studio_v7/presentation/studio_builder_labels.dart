@@ -175,6 +175,132 @@ String studioReviewFindingLabel(BuildContext context, String value) {
   final translated = exact[value];
   if (translated != null) return uiText(context, value, translated);
 
+  // Match only the locally generated quality message templates, keeping
+  // user-authored screen and element labels and numeric values intact.
+  final layout = RegExp(r'^(.+) has (\d+) elements\. Check hierarchy and scrolling\.
+    'Duplicate or conflicting action for ': 'மீண்டும் வரும் அல்லது முரண்படும் செயல்: ',
+    'Navigation target is missing for ': 'வழிசெலுத்தல் இலக்கு இல்லை: ',
+    'Popup text is missing for ': 'பாப்அப் உரை இல்லை: ',
+    'Duplicate screen identity: ': 'மீண்டும் வரும் திரை அடையாளம்: ',
+    'Duplicate screen name: ': 'மீண்டும் வரும் திரைப் பெயர்: ',
+  };
+  for (final entry in prefixes.entries) {
+    if (value.startsWith(entry.key)) {
+      return uiText(context, value, '${entry.value}${value.substring(entry.key.length)}');
+    }
+  }
+  const suffixes = <String, String>{
+    ': Empty feature name.': ': அம்சப் பெயர் காலியாக உள்ளது.',
+    ': Duplicate feature name.': ': மீண்டும் வரும் அம்சப் பெயர்.',
+    ': Empty component name.': ': கூறின் பெயர் காலியாக உள்ளது.',
+    ': Duplicate component identity.': ': மீண்டும் வரும் கூறு அடையாளம்.',
+    ' is unreachable from the first screen through configured navigation.': ' அமைக்கப்பட்ட வழிசெலுத்தல் மூலம் முதல் திரையிலிருந்து அணுக முடியாது.',
+  };
+  for (final entry in suffixes.entries) {
+    if (value.endsWith(entry.key)) {
+      return uiText(context, value, '${value.substring(0, value.length - entry.key.length)}${entry.value}');
+    }
+  }
+  const inline = <String, String>{
+    ': Interaction source is missing: ': ': செயலுக்கான மூலக் கூறு இல்லை: ',
+    ': Behavior target is missing: ': ': செயலின் இலக்குக் கூறு இல்லை: ',
+  };
+  for (final entry in inline.entries) {
+    if (value.contains(entry.key)) {
+      return uiText(context, value, value.replaceFirst(entry.key, entry.value));
+    }
+  }
+  return value;
+}
+)
+      .firstMatch(value);
+  if (layout != null) {
+    return uiText(context, value,
+        '${layout.group(1)} திரையில் ${layout.group(2)} கூறுகள் உள்ளன. படிநிலை அமைப்பையும் உருட்டலையும் சரிபார்க்கவும்.');
+  }
+  final duplicate = RegExp(r'^Duplicate element label "(.*)" in (.+)\. Rename it for reliable editing\.
+    'Duplicate or conflicting action for ': 'மீண்டும் வரும் அல்லது முரண்படும் செயல்: ',
+    'Navigation target is missing for ': 'வழிசெலுத்தல் இலக்கு இல்லை: ',
+    'Popup text is missing for ': 'பாப்அப் உரை இல்லை: ',
+    'Duplicate screen identity: ': 'மீண்டும் வரும் திரை அடையாளம்: ',
+    'Duplicate screen name: ': 'மீண்டும் வரும் திரைப் பெயர்: ',
+  };
+  for (final entry in prefixes.entries) {
+    if (value.startsWith(entry.key)) {
+      return uiText(context, value, '${entry.value}${value.substring(entry.key.length)}');
+    }
+  }
+  const suffixes = <String, String>{
+    ': Empty feature name.': ': அம்சப் பெயர் காலியாக உள்ளது.',
+    ': Duplicate feature name.': ': மீண்டும் வரும் அம்சப் பெயர்.',
+    ': Empty component name.': ': கூறின் பெயர் காலியாக உள்ளது.',
+    ': Duplicate component identity.': ': மீண்டும் வரும் கூறு அடையாளம்.',
+    ' is unreachable from the first screen through configured navigation.': ' அமைக்கப்பட்ட வழிசெலுத்தல் மூலம் முதல் திரையிலிருந்து அணுக முடியாது.',
+  };
+  for (final entry in suffixes.entries) {
+    if (value.endsWith(entry.key)) {
+      return uiText(context, value, '${value.substring(0, value.length - entry.key.length)}${entry.value}');
+    }
+  }
+  const inline = <String, String>{
+    ': Interaction source is missing: ': ': செயலுக்கான மூலக் கூறு இல்லை: ',
+    ': Behavior target is missing: ': ': செயலின் இலக்குக் கூறு இல்லை: ',
+  };
+  for (final entry in inline.entries) {
+    if (value.contains(entry.key)) {
+      return uiText(context, value, value.replaceFirst(entry.key, entry.value));
+    }
+  }
+  return value;
+}
+)
+      .firstMatch(value);
+  if (duplicate != null) {
+    return uiText(context, value,
+        '${duplicate.group(2)} திரையில் "${duplicate.group(1)}" என்ற கூறுப் பெயர் மீண்டும் வருகிறது. நம்பகமான திருத்தத்திற்காகப் பெயரை மாற்றவும்.');
+  }
+  final narrow = RegExp(r'^(.+) in (.+) is narrow\. Check tap targets on mobile\.
+    'Duplicate or conflicting action for ': 'மீண்டும் வரும் அல்லது முரண்படும் செயல்: ',
+    'Navigation target is missing for ': 'வழிசெலுத்தல் இலக்கு இல்லை: ',
+    'Popup text is missing for ': 'பாப்அப் உரை இல்லை: ',
+    'Duplicate screen identity: ': 'மீண்டும் வரும் திரை அடையாளம்: ',
+    'Duplicate screen name: ': 'மீண்டும் வரும் திரைப் பெயர்: ',
+  };
+  for (final entry in prefixes.entries) {
+    if (value.startsWith(entry.key)) {
+      return uiText(context, value, '${entry.value}${value.substring(entry.key.length)}');
+    }
+  }
+  const suffixes = <String, String>{
+    ': Empty feature name.': ': அம்சப் பெயர் காலியாக உள்ளது.',
+    ': Duplicate feature name.': ': மீண்டும் வரும் அம்சப் பெயர்.',
+    ': Empty component name.': ': கூறின் பெயர் காலியாக உள்ளது.',
+    ': Duplicate component identity.': ': மீண்டும் வரும் கூறு அடையாளம்.',
+    ' is unreachable from the first screen through configured navigation.': ' அமைக்கப்பட்ட வழிசெலுத்தல் மூலம் முதல் திரையிலிருந்து அணுக முடியாது.',
+  };
+  for (final entry in suffixes.entries) {
+    if (value.endsWith(entry.key)) {
+      return uiText(context, value, '${value.substring(0, value.length - entry.key.length)}${entry.value}');
+    }
+  }
+  const inline = <String, String>{
+    ': Interaction source is missing: ': ': செயலுக்கான மூலக் கூறு இல்லை: ',
+    ': Behavior target is missing: ': ': செயலின் இலக்குக் கூறு இல்லை: ',
+  };
+  for (final entry in inline.entries) {
+    if (value.contains(entry.key)) {
+      return uiText(context, value, value.replaceFirst(entry.key, entry.value));
+    }
+  }
+  return value;
+}
+)
+      .firstMatch(value);
+  if (narrow != null) {
+    return uiText(context, value,
+        '${narrow.group(2)} திரையில் ${narrow.group(1)} குறுகலாக உள்ளது. கைப்பேசியில் தொடக்கூடிய பகுதியின் அளவைச் சரிபார்க்கவும்.');
+  }
+
   const prefixes = <String, String>{
     'Duplicate or conflicting action for ': 'மீண்டும் வரும் அல்லது முரண்படும் செயல்: ',
     'Navigation target is missing for ': 'வழிசெலுத்தல் இலக்கு இல்லை: ',
