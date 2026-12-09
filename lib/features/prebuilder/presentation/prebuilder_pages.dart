@@ -12,6 +12,7 @@ import '../domain/review_summary.dart';
 import 'ai_extraction_panel.dart';
 import 'voice_input_panel.dart';
 import '../../workspace/domain/draft_conflict.dart';
+import '../../workspace/domain/document_availability.dart';
 
 /// PB-05 — persisted text/manual source intake; file and voice services are
 /// intentionally labeled unavailable, not falsely presented as functional.
@@ -100,7 +101,12 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
         );
       }
     } catch (e) {
-      reportFailure(e);
+      final unavailable = documentUploadAvailabilityMessage(e);
+      if (unavailable == null) {
+        reportFailure(e);
+      } else if (mounted) {
+        setState(() => error = unavailable);
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

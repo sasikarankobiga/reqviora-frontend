@@ -1,4 +1,7 @@
 const advancedTamilLabels = <String, String>{
+  'Document security scanning is unavailable. Upload was not confirmed. Try again later or enter text manually.': 'ஆவணப் பாதுகாப்புச் சோதனை கிடைக்கவில்லை. பதிவேற்றம் உறுதிப்படுத்தப்படவில்லை. பின்னர் முயலவும் அல்லது உரையைக் கைமுறையாக உள்ளிடவும்.',
+  'Document upload is temporarily unavailable. Upload was not confirmed. Try again later or enter text manually.': 'ஆவணப் பதிவேற்றச் சேவை தற்காலிகமாக கிடைக்கவில்லை. பதிவேற்றம் உறுதிப்படுத்தப்படவில்லை. பின்னர் முயலவும் அல்லது உரையைக் கைமுறையாக உள்ளிடவும்.',
+  'Document extraction service is temporarily unavailable. Existing source text is unchanged. Try again later.': 'ஆவண உரைப் பிரித்தெடுக்கும் சேவை தற்காலிகமாக கிடைக்கவில்லை. ஏற்கெனவே உள்ள மூல உரை மாறவில்லை. பின்னர் முயலவும்.',
   'Describe your requirement first.': 'முதலில் உங்கள் தேவையை விவரிக்கவும்.',
   'Text source saved with a source reference': 'மூலக் குறிப்புடன் உரை சேமிக்கப்பட்டது',
   'AI quota or rate limit reached. Try again later.': 'AI பயன்பாட்டு வரம்பு எட்டப்பட்டது. பின்னர் மீண்டும் முயலவும்.',

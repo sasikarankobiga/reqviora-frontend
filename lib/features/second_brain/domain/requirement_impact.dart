@@ -108,7 +108,9 @@ class RequirementImpactIndex {
       final route = _routes[routeId];
       final source = _components[entry['componentId']]?['screenId'];
       if (route == null || route['actionId'] != action ||
-          route['sourceScreenId'] != source) continue;
+          route['sourceScreenId'] != source) {
+        continue;
+      }
       final target = route['targetScreenId'];
       if (target is! String || !_screens.containsKey(target)) continue;
       routes.add(routeId);

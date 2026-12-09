@@ -1,5 +1,24 @@
 # REQVIORA consolidated implementation checklist
 
+## Current academic submission scope — 09 December 2026
+
+This decision supersedes inconsistent historical holds below.
+
+| Item | Disposition |
+| --- | --- |
+| OCR hosted live verification | **DEFERRED — Future Production Activation** |
+| ClamAV target activation | **DEFERRED — Future Production Activation** |
+| Existing OCR/scanner implementation, configuration and automated tests | Retained; not a live activation claim |
+| Mandatory file security | Retained; rejected or unscanned files must not be treated as accepted |
+| Voice live English/Tamil acceptance | Open; must not be deferred under the OCR/ClamAV decision |
+| Second Brain and localization | Continue implementation and verification |
+| Payment | Dummy mode |
+| Hosting | HOLD |
+
+Added English/Tamil unavailable-service guidance to Studio upload and extraction and legacy Prebuilder upload. Errors never imply successful upload, scanning or extraction. Backend authorization, consent and mandatory scan behavior are unchanged. Existing local demo behavior is not evidence of live scanning.
+
+The previous frontend candidate `31045a7` failed static analysis on one missing brace in Second Brain impact traversal ([run](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48332701077)); corrected the reported lint without suppressing analysis. Added focused unavailability message regression tests. The paired workflow references backend `9c40f6d7ef43f2e6af2e8e954654f83e732f2486`. Final comprehensive exact-head CI and independent review remain required. Academic readiness is not yet certified; production readiness remains separate and open.
+
 ## Continuation — read-only Second Brain impact review
 
 - Implemented an advisory requirement → feature → screen → component → action → route/direct destination view from an integrity-verified approved snapshot. The UI is English/Tamil; IDs, approved revisions, archive bytes and existing API contracts are preserved.

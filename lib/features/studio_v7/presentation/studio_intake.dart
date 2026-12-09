@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../workspace/application/workspace_providers.dart';
+import '../../workspace/domain/document_availability.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
