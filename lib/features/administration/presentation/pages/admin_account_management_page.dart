@@ -354,7 +354,16 @@ class _AdminAccountManagementPageState
               runSpacing: 8,
               children: [
                 Chip(label: Text(account.role)),
-                Chip(label: Text(tr('Free allowance: not supplied', 'இலவச ஒதுக்கீடு: கிடைக்கவில்லை'))),
+                if (account.freeProjectLimit case final limit?)
+                  Chip(label: Text(tr('Free project limit: $limit', 'இலவசத் திட்ட வரம்பு: $limit'))),
+                if (account.freeProjectsRemaining case final remaining?)
+                  Chip(label: Text(tr('Free projects remaining: $remaining', 'மீதமுள்ள இலவசத் திட்டங்கள்: $remaining'))),
+                if (account.freeProjectLimit == null)
+                  Chip(label: Text(tr('Free allowance: not supplied', 'இலவச ஒதுக்கீடு: கிடைக்கவில்லை'))),
+                if (account.quotaEnforcementEnabled case final enabled?)
+                  Chip(label: Text(enabled
+                    ? tr('Quota enforcement on', 'திட்ட வரம்பு செயல்பாட்டில் உள்ளது')
+                    : tr('Quota enforcement off', 'திட்ட வரம்பு செயல்பாட்டில் இல்லை'))),
                 if (account.projectCount case final count?)
                   Chip(
                     key: ValueKey('account-project-count-${account.id}'),

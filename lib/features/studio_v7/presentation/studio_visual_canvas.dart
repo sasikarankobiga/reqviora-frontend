@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../../../core/auth/auth_session.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
@@ -189,7 +190,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
       setState(clearConnection);
       return;
     }
-    if(source==target.id){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a different destination screen.')));return;}
+    if(source==target.id){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(uiText(context, 'Choose a different destination screen.', 'வேறொரு இலக்குத் திரையைத் தேர்ந்தெடுக்கவும்.'))));return;}
     final c=widget.controller;
     c.change((){final existing=d.rules.where((r)=>r.screenId==source&&r.source==component&&r.action=='Navigate').firstOrNull;
       if(existing!=null){existing.target=target.id;d.rules.removeWhere((r)=>r!=existing&&r.screenId==source&&r.source==component&&r.action=='Navigate');}else {
@@ -246,7 +247,7 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     if (d.approved || controller.saving || !d.rules.contains(r)) {
       return;
     }
-    String target=r.target;final result=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:Text('Destination · ${r.source}'),children:[for(final s in d.screens.where((s)=>s.id!=r.screenId))SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,s.id),child:Text(s.name)),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'delete'),child:const Text('Delete connection'))]));if (result == null ||
+    String target=r.target;final result=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:Text(uiText(ctx, 'Destination · ${r.source}', 'இலக்கு · ${r.source}')),children:[for(final s in d.screens.where((s)=>s.id!=r.screenId))SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,s.id),child:Text(s.name)),SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,'delete'),child:Text(uiText(ctx, 'Delete connection', 'இணைப்பை நீக்கு')))]));if (result == null ||
         !mounted ||
         !identical(widget.controller, controller) ||
         !identical(d, originalDraft) ||
@@ -269,14 +270,14 @@ class _StudioVisualCanvasState extends State<StudioVisualCanvas>{
     final links=d.rules.where((r)=>r.action=='Navigate'&&positions.containsKey(r.screenId)&&positions.containsKey(r.target)).toList();
     return studioCard(padding:EdgeInsets.zero,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Padding(padding:const EdgeInsets.all(8),child:Wrap(spacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-        if(widget.navigation)const Text('Navigation workspace',style:TextStyle(fontWeight:FontWeight.bold)),
-        IconButton(tooltip:'Select / move',onPressed:()=>setState(()=>pan=false),icon:Icon(Icons.mouse,color:pan?muted:violet)),
-        IconButton(tooltip:'Pan',onPressed:()=>setState(()=>pan=true),icon:Icon(Icons.pan_tool_outlined,color:pan?violet:muted)),
-        IconButton(tooltip:'Undo',onPressed:c.canUndo?c.undo:null,icon:const Icon(Icons.undo)),IconButton(tooltip:'Redo',onPressed:c.canRedo?c.redo:null,icon:const Icon(Icons.redo)),
-        IconButton(tooltip:'Zoom out',onPressed:()=>setZoom(zoom-.1),icon:const Icon(Icons.zoom_out)),Text('${(zoom*100).round()}%'),IconButton(tooltip:'Zoom in',onPressed:()=>setZoom(zoom+.1),icon:const Icon(Icons.zoom_in)),
-        IconButton(tooltip:'Fit all',onPressed:()=>setZoom((MediaQuery.sizeOf(context).width-320)/w),icon:const Icon(Icons.fit_screen)),
-        if(widget.navigation)IconButton(tooltip:'Fullscreen',onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(insetPadding:const EdgeInsets.all(8),child:SingleChildScrollView(child:Column(children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),StudioVisualCanvas(controller:c)])))),icon:const Icon(Icons.open_in_full)),
-        if(component!=null)TextButton(onPressed:()=>setState(clearConnection),child:Text('Choose destination for $component · Cancel')),
+        if(widget.navigation)Text(uiText(context, 'Navigation workspace', 'வழிசெலுத்தல் பணியிடம்'),style:const TextStyle(fontWeight:FontWeight.bold)),
+        IconButton(tooltip:uiText(context, 'Select / move', 'தேர்ந்தெடு / நகர்த்து'),onPressed:()=>setState(()=>pan=false),icon:Icon(Icons.mouse,color:pan?muted:violet)),
+        IconButton(tooltip:uiText(context, 'Pan', 'நகர்த்திப் பார்'),onPressed:()=>setState(()=>pan=true),icon:Icon(Icons.pan_tool_outlined,color:pan?violet:muted)),
+        IconButton(tooltip:uiText(context, 'Undo', 'செயல்நீக்கு'),onPressed:c.canUndo?c.undo:null,icon:const Icon(Icons.undo)),IconButton(tooltip:uiText(context, 'Redo', 'மீண்டும் செய்'),onPressed:c.canRedo?c.redo:null,icon:const Icon(Icons.redo)),
+        IconButton(tooltip:uiText(context, 'Zoom out', 'சிறிதாக்கு'),onPressed:()=>setZoom(zoom-.1),icon:const Icon(Icons.zoom_out)),Text('${(zoom*100).round()}%'),IconButton(tooltip:uiText(context, 'Zoom in', 'பெரிதாக்கு'),onPressed:()=>setZoom(zoom+.1),icon:const Icon(Icons.zoom_in)),
+        IconButton(tooltip:uiText(context, 'Fit all', 'அனைத்தையும் பொருத்து'),onPressed:()=>setZoom((MediaQuery.sizeOf(context).width-320)/w),icon:const Icon(Icons.fit_screen)),
+        if(widget.navigation)IconButton(tooltip:uiText(context, 'Fullscreen', 'முழுத்திரை'),onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(insetPadding:const EdgeInsets.all(8),child:SingleChildScrollView(child:Column(children:[Align(alignment:Alignment.centerRight,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))),StudioVisualCanvas(controller:c)])))),icon:const Icon(Icons.open_in_full)),
+        if(component!=null)TextButton(onPressed:()=>setState(clearConnection),child:Text(uiText(context, 'Choose destination for $component · Cancel', '$component க்கு இலக்கைத் தேர்ந்தெடு · ரத்து செய்'))),
       ])),
       SizedBox(height:(MediaQuery.sizeOf(context).height-300).clamp(400.0,850.0).toDouble(),child:LayoutBuilder(builder:(context,b)=>Stack(children:[
         Positioned.fill(child:InteractiveViewer(transformationController:transform,constrained:false,panEnabled:pan,boundaryMargin:const EdgeInsets.all(500),minScale:.12,maxScale:2,child:SizedBox(width:w,height:h,child:Stack(key:canvasKey,children:[
