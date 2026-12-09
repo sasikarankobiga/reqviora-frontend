@@ -12,6 +12,8 @@
 
 - [x] Local Studio quality message templates (layout count, duplicate element, narrow tap target) localized; user-authored names and unknown messages preserved. Final source correction `ad557a4`, regression case `e8453cc`, review action labels and missing-value fallbacks `ba1cd64`. Full-suite verification deferred.
 
+- [x] Screen deletion cleanup distinguishes navigation targets from component behavior targets; added separate regression scenario. Existing assertions unchanged. Full suite deferred.
+
 ## Open implementation/review
 - [ ] Complete systematic remaining localization review (including dynamic quality findings and server-owned messages); do not translate API values or user-authored content.
 - [ ] Review exact Guided Builder vs existing Studio/Blueprint contracts; do not create a duplicate workflow without agreed scope. Second Brain action-level traceability and impact rules require product decisions.
