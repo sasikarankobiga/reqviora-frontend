@@ -21,11 +21,13 @@
 
 - [x] Public release API origin validation extracted and hardened; deployment handoff documents approved inputs and final gates. Actual origin and hosting remain unconfigured; added focused regression cases.
 
+- [x] Localized the three known Studio projection diagnostic messages; unknown backend messages remain unchanged.
+
 ## Open implementation/review
 - [ ] Complete systematic remaining localization review (including dynamic quality findings and server-owned messages); do not translate API values or user-authored content.
 - [ ] Review exact Guided Builder vs existing Studio/Blueprint contracts; do not create a duplicate workflow without agreed scope. Second Brain action-level traceability and impact rules require product decisions.
 - [ ] Recover/review any Dec 9 local-only Codex privacy source from the trusted PC; not present in inspected Git history. Do not overwrite unknown local work.
-- [ ] Select final exact backend candidate and pin frontend acceptance to it after backend compilation/review.
+- [x] Submission candidate backend pinned to `4da116756f06b8774e63ac0c7bc4b834ee8b5a60` (restored full CI); exact-pair acceptance pending.
 
 ## Blocked or operational (not closed by code changes)
 - [ ] Owner/legal decisions and independent hold/provider/object/backup authority for deletion. Keep production deletion blocked.
@@ -34,7 +36,7 @@
 - [ ] Independent review and release approval.
 
 ## Final gate (only after implementation batch is complete)
-- [ ] Restore original automatic full CI on both Kobiga branches; retain manual dispatch. Verify no temporary guards/job remain and integration push branch list is restored. Never merge temporary guards into develop/main.
+- [x] Restore automatic full CI on both Kobiga branches; manual dispatch retained; original test steps preserved. Full verification still pending.
 - [ ] Run exact final backend full CI and frontend full CI plus all eight isolated jobs against the pinned final backend; include existing profile-picker manual browser suite. Fix failures without changing or suppressing tests. Record real outcomes and existing opt-in skips separately.
 - [ ] Merge through normal PR workflow with all required checks and preserve Kobiga branches. No production release until external/policy gates are explicitly resolved.
 

@@ -40,6 +40,9 @@ String studioBuilderLabel(BuildContext context, String label) => uiText(
 );
 
 const _tamilLabels = {
+  'Studio component needs a canonical type before saving.': 'சேமிப்பதற்கு முன் Studio கூறுக்கு ஒரு முதன்மை வகை தேவை.',
+  'Studio rule needs a unique component, a supported action, and a valid destination.': 'Studio விதிக்கு தனித்துவமான கூறு, ஆதரிக்கப்படும் செயல் மற்றும் செல்லுபடியான இலக்கு தேவை.',
+  'Studio draft has no screens to project.': 'முன்னோட்டத்திற்கான திரைகள் Studio வரைவில் இல்லை.',
   'Save the Studio draft before opening the server workflow.': 'பின்தளப் பணிப்பாய்வைத் திறக்கும் முன் Studio வரைவைச் சேமிக்கவும்.',
   'Add at least one feature to every screen before mapping.': 'இணைப்பதற்கு முன் ஒவ்வொரு திரைக்கும் குறைந்தது ஒரு அம்சத்தைச் சேர்க்கவும்.',
   'Canonical Blueprint saved. Open server review to validate and approve.': 'முதன்மை வடிவமைப்பு வரைவு சேமிக்கப்பட்டது. சரிபார்த்து அங்கீகரிக்க பின்தள மதிப்பாய்வைத் திறக்கவும்.',

@@ -2,7 +2,7 @@ name: Isolated frontend-backend smoke
 
 on:
   push:
-    branches: [develop, Varmitha]
+    branches: [develop, Kobiga, Varmitha]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -59,13 +59,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: 9dcdf277592698252d4516da1552297f839d1a42
+          ref: 4da116756f06b8774e63ac0c7bc4b834ee8b5a60
           path: .backend
           persist-credentials: false
       - name: Verify checked-out backend identity
         working-directory: .backend
         run: |
-          expected=9dcdf277592698252d4516da1552297f839d1a42
+          expected=4da116756f06b8774e63ac0c7bc4b834ee8b5a60
           actual=$(git rev-parse HEAD)
           test "$actual" = "$expected"
           echo "Backend acceptance commit: $actual"
