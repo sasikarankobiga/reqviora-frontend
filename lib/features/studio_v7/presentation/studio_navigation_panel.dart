@@ -19,7 +19,7 @@ class _StudioNavigationPanelState extends State<StudioNavigationPanel> {
       const SizedBox(height:15),
       StudioFlowMapV9(draft:d),
       const SizedBox(height:16),
-      FilledButton.icon(onPressed:d.screens.isEmpty?null:()=>_edit(context,c),icon:const Icon(Icons.add_link),label:Text(uiText(context, 'Add Navigation Action', 'வழிசெலுத்தல் செயலைச் சேர்')))),
+      FilledButton.icon(onPressed:d.screens.isEmpty?null:()=>_edit(context,c),icon:const Icon(Icons.add_link),label:Text(uiText(context, 'Add Navigation Action', 'வழிசெலுத்தல் செயலைச் சேர்'))),
       const SizedBox(height:8),
       for(final rule in List<StudioRule>.of(d.rules)) if(rule.action=='Navigate') Padding(padding:const EdgeInsets.only(bottom:6),child:ListTile(
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),tileColor:const Color(0xFFF9F8FE),
@@ -29,19 +29,19 @@ class _StudioNavigationPanelState extends State<StudioNavigationPanel> {
           IconButton(tooltip:uiText(context, 'Remove route', 'வழியை நீக்கு'),icon:const Icon(Icons.delete_outline),onPressed:()=>c.change(()=>d.rules.remove(rule))),
         ]))),
       const Divider(height:22),
-      Text(uiText(context, 'Route Health', 'வழிகளின் நிலை')),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
+      Text(uiText(context, 'Route Health', 'வழிகளின் நிலை'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),
       const SizedBox(height:10),
       Row(children:[Icon(d.screens.isNotEmpty?Icons.check_circle:Icons.warning_amber_outlined,
         color:d.screens.isNotEmpty?Colors.green:Colors.orange,size:18),
-        const SizedBox(width:8),Text(uiText(context, '${d.screens.length} selected screen(s)', '${d.screens.length} தேர்ந்தெடுத்த திரைகள்')),style:const TextStyle(fontSize:12))]),
+        const SizedBox(width:8),Text(uiText(context, '${d.screens.length} selected screen(s)', '${d.screens.length} தேர்ந்தெடுத்த திரைகள்'),style:const TextStyle(fontSize:12))]),
       const SizedBox(height:8),
       Row(children:[Icon(d.rules.where((r)=>r.action=='Navigate' && !d.screens.any((s)=>s.id==r.target)).isEmpty
         ?Icons.check_circle:Icons.error_outline,
         color:d.rules.where((r)=>r.action=='Navigate' && !d.screens.any((s)=>s.id==r.target)).isEmpty
           ?Colors.green:Colors.orange,size:18),const SizedBox(width:8),
-        Text(uiText(context, 'Navigation references checked', 'வழிசெலுத்தல் குறிப்புகள் சரிபார்க்கப்பட்டன')),style:const TextStyle(fontSize:12))]),
+        Text(uiText(context, 'Navigation references checked', 'வழிசெலுத்தல் குறிப்புகள் சரிபார்க்கப்பட்டன'),style:const TextStyle(fontSize:12))]),
       if(d.rules.where((r)=>r.action=='Navigate').isEmpty)
-        Text(uiText(context, 'No route selected. Add explicit routes or keep a single-screen prototype.', 'வழி தேர்ந்தெடுக்கப்படவில்லை. வழிகளைச் சேர்க்கவும் அல்லது ஒற்றைத் திரை மாதிரியை வைத்திருக்கவும்.')),style:const TextStyle(color:muted,fontSize:12)),
+        Text(uiText(context, 'No route selected. Add explicit routes or keep a single-screen prototype.', 'வழி தேர்ந்தெடுக்கப்படவில்லை. வழிகளைச் சேர்க்கவும் அல்லது ஒற்றைத் திரை மாதிரியை வைத்திருக்கவும்.'),style:const TextStyle(color:muted,fontSize:12)),
     ]));
   }
 
@@ -59,8 +59,8 @@ class _StudioNavigationPanelState extends State<StudioNavigationPanel> {
         TextFormField(initialValue:button,decoration:InputDecoration(labelText:uiText(ctx, 'Trigger component', 'செயலைத் தொடங்கும் கூறு')),onChanged:(v)=>button=v),
         const SizedBox(height:10),
         DropdownButtonFormField<String>(initialValue:d.screens.any((s)=>s.id==to)?to:d.screens.first.id,decoration:InputDecoration(labelText:uiText(ctx, 'Destination', 'இலக்கு')),items:[for(final s in d.screens)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:(v)=>rebuild(()=>to=v??to)),
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(uiText(ctx, 'Cancel', 'ரத்து செய்')))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(uiText(ctx, 'Save route', 'வழியைச் சேமி'))))],
+      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(uiText(ctx, 'Cancel', 'ரத்து செய்'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(uiText(ctx, 'Save route', 'வழியைச் சேமி')))],
     )));
     if(ok!=true)return;
     c.change((){
