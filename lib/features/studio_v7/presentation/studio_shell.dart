@@ -115,6 +115,27 @@ class StudioShell extends ConsumerWidget {
         ])),
         if(step>=1 && step<=8) StudioStepperV9(
           projectId:projectId,step:step,draft:controller.draft),
+        if (step >= 1 && step <= 8 &&
+            controller.draft.legacyStageBeforeMigration != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(23, 10, 23, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: studioCard(
+                color: const Color(0xFFF5F0FF),
+                child: Row(children: [
+                  const Icon(Icons.info_outline, color: violet),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(uiText(context,
+                      'Legacy draft: previous stage ${controller.draft.legacyStageBeforeMigration} maps to stage ${controller.draft.legacyStageAfterMigration} in the eight-stage builder. Review your saved content and continue. The existing review section is retained.',
+                      'பழைய வரைவு: முந்தைய படி ${controller.draft.legacyStageBeforeMigration}, எட்டு படி வடிவமைப்பில் படி ${controller.draft.legacyStageAfterMigration} ஆக மாற்றப்பட்டுள்ளது. சேமித்த உள்ளடக்கத்தைச் சரிபார்த்து தொடரவும். முந்தைய மதிப்பாய்வுப் பகுதி தக்கவைக்கப்பட்டுள்ளது.'),
+                      style: const TextStyle(fontSize: 12, color: ink)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
         Expanded(child: step>=3 && step<=6 && box.maxWidth>=1360
           ? Padding(padding:const EdgeInsets.fromLTRB(23,16,23,16),child:Column(children:[
               if(controller.error!=null)Text(controller.error!,style:const TextStyle(color:Colors.redAccent,fontSize:12)),
