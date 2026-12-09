@@ -78,7 +78,7 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
       return;
     }
     final chosen = await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
-      title:const Text('Add component to this screen'),children:[
+      title:Text(uiText(ctx, 'Add component to this screen', 'இந்தத் திரையில் கூறைச் சேர்க்கவும்')),children:[
         for(final kind in componentKinds) SimpleDialogOption(
           onPressed:()=>Navigator.pop(ctx,kind),child:Row(children:[const Icon(Icons.add_box_outlined,size:18,color:violet),const SizedBox(width:9),Text(kind)])),
       ],));
@@ -177,7 +177,7 @@ class _StudioDesignWorkspaceState extends State<StudioDesignWorkspace> {
       return;
     }
     if(screen.elements.contains(replacement)){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('A layer with this name already exists.')));
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(uiText(context, 'A layer with this name already exists.', 'இந்தப் பெயரில் ஒரு அடுக்கு ஏற்கனவே உள்ளது.'))));
       return;
     }
     edit(() {
