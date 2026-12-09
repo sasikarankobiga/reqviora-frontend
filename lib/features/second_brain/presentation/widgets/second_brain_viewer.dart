@@ -8,6 +8,7 @@ import '../../../../l10n/language_settings.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../data/repositories/second_brain_repository.dart';
 import '../../domain/second_brain_package.dart';
+import 'requirement_impact_panel.dart';
 
 class SecondBrainViewerButton extends ConsumerWidget {
   const SecondBrainViewerButton({super.key, required this.projectId});
@@ -323,6 +324,11 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
                 const SizedBox(height: 8),
                 SelectableText(uiText(context, 'Approved revision: ${package.revisionId}', 'அங்கீகரிக்கப்பட்ட பதிப்பு: ${package.revisionId}')),
                 Text(uiText(context, '${package.documents.length} documents', '${package.documents.length} ஆவணங்கள்')),
+                if (package.documents['project.json'] case final String snapshot)
+                  RequirementImpactPanel(
+                    key: ValueKey(package.revisionId),
+                    snapshot: snapshot,
+                  ),
                 const SizedBox(height: 12),
                 DropdownButton<String>(
                   key: const ValueKey('second-brain-document'),

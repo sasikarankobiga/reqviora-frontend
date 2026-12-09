@@ -1,5 +1,12 @@
 # REQVIORA consolidated implementation checklist
 
+## Continuation — read-only Second Brain impact review
+
+- Implemented an advisory requirement → feature → screen → component → action → route/direct destination view from an integrity-verified approved snapshot. The UI is English/Tamil; IDs, approved revisions, archive bytes and existing API contracts are preserved.
+- Reciprocal ownership checks exclude unrelated components/actions and mismatched navigation sources. Added unit regressions for unrelated actions, missing data, duplicate identity and route ownership.
+- Explicit action-to-requirement assignments and automatic edit propagation remain separate product decisions. This view does not mutate or approve any revision.
+- Exact-head checks and independent review are required before merge.
+
 ## Continuation — prebuilder, administration and legacy workspace
 
 - Localized input validation, source notices and counts, voice feedback, document headings, review summaries, incident priority/status presentation, and legacy Blueprint instructions and operation notices. API values and authored content remain unchanged.
