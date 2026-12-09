@@ -90,7 +90,11 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Uploaded ${result['fileName'] ?? picked.name} successfully',
+              uiText(
+                context,
+                'Uploaded ${result['fileName'] ?? picked.name} successfully',
+                '${result['fileName'] ?? picked.name} வெற்றிகரமாகப் பதிவேற்றப்பட்டது',
+              ),
             ),
           ),
         );
@@ -290,7 +294,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                               Semantics(
                                 liveRegion: true,
                                 child: InlineError(
-                                  error!,
+                                  localizedLabel(context, error!),
                                   onRetry:
                                       conflict
                                           ? () {
@@ -311,8 +315,13 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                             Semantics(
                               liveRegion: true,
                               child: Text(
-                                'Saved sources: ${w.items('sources').length} · '
-                                'Saved suggestions: ${w.items('candidates').length}',
+                                uiText(
+                                  context,
+                                  'Saved sources: ${w.items('sources').length} · '
+                                  'Saved suggestions: ${w.items('candidates').length}',
+                                  'சேமித்த மூலங்கள்: ${w.items('sources').length} · '
+                                  'சேமித்த பரிந்துரைகள்: ${w.items('candidates').length}',
+                                ),
                                 key: const ValueKey('source-persisted-summary'),
                               ),
                             ),
@@ -320,7 +329,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                               const SizedBox(height: 12),
                               Semantics(
                                 liveRegion: true,
-                                child: Text(notice!),
+                                child: Text(localizedLabel(context, notice!)),
                               ),
                             ],
                             if (busy) const LinearProgressIndicator(),
@@ -338,7 +347,7 @@ class _InputStudioPageState extends ConsumerState<InputStudioPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const SectionTitle(
+                            const LocalizedSectionTitle(
                               '3. Project documents',
                               subtitle: 'Upload documents that explain your project and its requirements.',
                             ),
@@ -598,25 +607,25 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Local requirement review summary',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                              Text(
+                                localizedLabel(context, 'Local requirement review summary'),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 10),
                               Wrap(
                                 spacing: 10,
                                 runSpacing: 10,
                                 children: [
-                                  SmallLabel('Suggested: ${summary.suggested}'),
-                                  SmallLabel('Accepted: ${summary.accepted}'),
-                                  SmallLabel('Rejected: ${summary.rejected}'),
-                                  SmallLabel('Deferred: ${summary.deferred}'),
+                                  SmallLabel(uiText(context, 'Suggested: ${summary.suggested}', 'பரிந்துரைகள்: ${summary.suggested}')),
+                                  SmallLabel(uiText(context, 'Accepted: ${summary.accepted}', 'ஏற்றவை: ${summary.accepted}')),
+                                  SmallLabel(uiText(context, 'Rejected: ${summary.rejected}', 'நிராகரித்தவை: ${summary.rejected}')),
+                                  SmallLabel(uiText(context, 'Deferred: ${summary.deferred}', 'ஒத்திவைத்தவை: ${summary.deferred}')),
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              const Text(
-                                'These are local draft decisions, not Backend approval.',
-                                style: TextStyle(fontSize: 11),
+                              Text(
+                                localizedLabel(context, 'These are local draft decisions, not Backend approval.'),
+                                style: const TextStyle(fontSize: 11),
                               ),
                             ],
                           ),
@@ -629,7 +638,7 @@ class _InputReviewPageState extends ConsumerState<InputReviewPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const LocalizedUiText(
                               'No suggestions yet. Manual Builder is always available.',
                             ),
                             const SizedBox(height: 14),
@@ -814,7 +823,7 @@ class PendingPage extends StatelessWidget {
             children: [
               Icon(icon, size: 40, color: AppColors.purple),
               const SizedBox(height: 15),
-              const Text('Not implemented · No fake completed actions'),
+              const LocalizedUiText('Not implemented · No fake completed actions'),
               const SizedBox(height: 15),
               OutlinedButton(
                 onPressed:

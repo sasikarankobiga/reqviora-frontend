@@ -1,5 +1,11 @@
 # REQVIORA consolidated implementation checklist
 
+## Continuation — prebuilder, administration and legacy workspace
+
+- Localized input validation, source notices and counts, voice feedback, document headings, review summaries, incident priority/status presentation, and legacy Blueprint instructions and operation notices. API values and authored content remain unchanged.
+- Added localization regression assertions for input validation and incident status.
+- Integration pins backend candidate `057565bad2f6cd61236bad7d72a693e0c5077149`. Exact-head checks and application-wide acceptance remain open.
+
 ## Continuation — MCP access management localization
 
 - Localized remaining grant status, empty and authorization labels, duration, metadata labels, confirmation descriptions, credential safety guidance, and operation feedback. The feedback is resolved at render time so switching locale does not repeat a grant request. API IDs, credential content, callbacks, access restrictions, and existing security tests are preserved.

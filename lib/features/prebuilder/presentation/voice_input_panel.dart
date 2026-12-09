@@ -814,9 +814,9 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
           ],
           if (error != null) ...[
             const SizedBox(height: 10),
-            Semantics(liveRegion: true, child: InlineError(error!)),
+            Semantics(liveRegion: true, child: InlineError(localizedLabel(context, error!))),
           ],
-          if (message != null) ...[const SizedBox(height: 10), Text(message!)],
+          if (message != null) ...[const SizedBox(height: 10), Text(localizedLabel(context, message!))],
           if (transcriptId != null) ...[
             const SizedBox(height: 24),
             const Divider(),

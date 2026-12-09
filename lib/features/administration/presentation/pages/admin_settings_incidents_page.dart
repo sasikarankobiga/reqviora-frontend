@@ -264,7 +264,7 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
                                     .map(
                                       (v) => DropdownMenuItem(
                                         value: v,
-                                        child: Text(priorityWire(v)),
+                                        child: Text(localizedLabel(context, priorityWire(v))),
                                       ),
                                     )
                                     .toList(),
@@ -562,7 +562,7 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
                   child: Text(t('All', 'அனைத்தும்')),
                 ),
                 for (final v in IncidentPriority.values)
-                  DropdownMenuItem(value: v, child: Text(priorityWire(v))),
+                  DropdownMenuItem(value: v, child: Text(localizedLabel(context, priorityWire(v)))),
               ],
               onChanged: (v) => setState(() => _priority = v),
             ),
@@ -575,7 +575,7 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
                   child: Text(t('All', 'அனைத்தும்')),
                 ),
                 for (final v in IncidentStatus.values)
-                  DropdownMenuItem(value: v, child: Text(statusWire(v))),
+                  DropdownMenuItem(value: v, child: Text(localizedLabel(context, statusWire(v)))),
               ],
               onChanged: (v) => setState(() => _status = v),
             ),
@@ -613,7 +613,7 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
               child: ListTile(
                 title: Text('${i.reference} · ${i.category}'),
                 subtitle: Text(
-                  '${priorityWire(i.priority)} · ${statusWire(i.status)}\n${i.updatedAt.toLocal()}',
+                  '${localizedLabel(context, priorityWire(i.priority))} · ${localizedLabel(context, statusWire(i.status))}\n${i.updatedAt.toLocal()}',
                 ),
                 isThreeLine: true,
                 onTap: () => details(i),
@@ -760,7 +760,7 @@ class _IncidentDialogState extends State<_IncidentDialog> {
                         .map(
                           (v) => DropdownMenuItem(
                             value: v,
-                            child: Text(statusWire(v)),
+                            child: Text(localizedLabel(context, statusWire(v))),
                           ),
                         )
                         .toList(),

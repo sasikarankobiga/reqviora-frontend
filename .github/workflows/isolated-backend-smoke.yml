@@ -59,13 +59,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: 4e577d8dfe011789f8553475c4f910cd3c0c40c0
+          ref: 057565bad2f6cd61236bad7d72a693e0c5077149
           path: .backend
           persist-credentials: false
       - name: Verify checked-out backend identity
         working-directory: .backend
         run: |
-          expected=4e577d8dfe011789f8553475c4f910cd3c0c40c0
+          expected=057565bad2f6cd61236bad7d72a693e0c5077149
           actual=$(git rev-parse HEAD)
           test "$actual" = "$expected"
           echo "Backend acceptance commit: $actual"
