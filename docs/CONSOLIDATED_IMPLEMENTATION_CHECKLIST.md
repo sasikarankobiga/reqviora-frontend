@@ -1,5 +1,11 @@
 # REQVIORA consolidated implementation checklist
 
+## Continuation — MCP access management localization
+
+- Localized remaining grant status, empty and authorization labels, duration, metadata labels, confirmation descriptions, credential safety guidance, and operation feedback. The feedback is resolved at render time so switching locale does not repeat a grant request. API IDs, credential content, callbacks, access restrictions, and existing security tests are preserved.
+- Added a Tamil-to-English widget regression covering revocation failure, translated confirmation, stable grant identity and suppression of private server diagnostics.
+- Source and regression test delivered together; exact-head Flutter analysis, tests and paired checks are required before accepting the change.
+
 ## Master reconciliation checkpoint — 09 December 2026
 
 | State | Work | Evidence or gate |
