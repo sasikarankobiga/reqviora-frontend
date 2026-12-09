@@ -24,7 +24,9 @@ class ColorEditor extends StatelessWidget {
                     green = (color >> 8) & 255,
                     blue = color & 255;
                 return AlertDialog(
-                  title: Text('Customize $label'),
+                  title: Text(
+                    uiText(ctx, 'Customize $label', '$label நிறத்தை மாற்று'),
+                  ),
                   content: SizedBox(
                     width: 360,
                     child: Column(
@@ -38,9 +40,9 @@ class ColorEditor extends StatelessWidget {
                           ),
                         ),
                         for (final item in <(String, int, int)>[
-                          ('Red', red, 16),
-                          ('Green', green, 8),
-                          ('Blue', blue, 0),
+                          (uiText(ctx, 'Red', 'சிவப்பு'), red, 16),
+                          (uiText(ctx, 'Green', 'பச்சை'), green, 8),
+                          (uiText(ctx, 'Blue', 'நீலம்'), blue, 0),
                         ])
                           Row(
                             children: [
@@ -69,11 +71,11 @@ class ColorEditor extends StatelessWidget {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Cancel'),
+                      child: Text(uiText(ctx, 'Cancel', 'ரத்து செய்')),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.pop(ctx, color),
-                      child: const Text('Apply'),
+                      child: Text(uiText(ctx, 'Apply', 'பயன்படுத்து')),
                     ),
                   ],
                 );

@@ -88,6 +88,21 @@ void main() {
     expect(find.text('குரல் உரை சேர்க்கப்பட்டது'), findsOneWidget);
     expect(find.text('0 ஆவணங்கள்'), findsOneWidget);
 
+    await tester.tap(find.text('குரல்'));
+    await tester.pumpAndSettle();
+    final voiceLanguage = tester.widget<DropdownButtonFormField<String>>(
+      find.byType(DropdownButtonFormField<String>),
+    );
+    final languageMenu = find.descendant(
+      of: find.byWidget(voiceLanguage),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is DropdownButton<String>,
+      ),
+    );
+    final items = tester.widget<DropdownButton<String>>(languageMenu).items!;
+    expect(items.map((item) => item.value), ['en-US', 'ta-LK']);
+    expect(items.map((item) => (item.child as Text).data), ['ஆங்கிலம்', 'தமிழ்']);
+
     expect(tester.takeException(), isNull);
 
     await render(const Locale('en'));

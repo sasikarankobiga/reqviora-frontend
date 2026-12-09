@@ -18,9 +18,15 @@ extension _IntakePart5 on _StudioIntakePageState {
     const SizedBox(height: 10),
     DropdownButtonFormField<String>(
       initialValue: language,
-      items: const [
-        DropdownMenuItem(value: 'en-US', child: Text('English')),
-        DropdownMenuItem(value: 'ta-LK', child: Text('Tamil')),
+      items: [
+        DropdownMenuItem(
+          value: 'en-US',
+          child: Text(uiText(context, 'English', 'ஆங்கிலம்')),
+        ),
+        DropdownMenuItem(
+          value: 'ta-LK',
+          child: Text(uiText(context, 'Tamil', 'தமிழ்')),
+        ),
       ],
       onChanged:
           !editable || busy || recording || dictating || voiceBusy
