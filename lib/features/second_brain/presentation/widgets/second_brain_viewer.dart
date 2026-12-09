@@ -281,7 +281,7 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
               for (final record in _exports)
                 Card(
                   child: ListTile(
-                    title: Text('Revision: ${record['approvedRevisionId']}'),
+                    title: Text(uiText(context, 'Revision: ${record['approvedRevisionId']}', 'பதிப்பு: ${record['approvedRevisionId']}')),
                     subtitle: Text('${record['createdAt'] ?? ''}'),
                     trailing: OutlinedButton(
                       key: ValueKey("second-brain-open-${record['exportId']}"),
@@ -316,8 +316,8 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SelectableText('Approved revision: ${package.revisionId}'),
-                Text('${package.documents.length} documents'),
+                SelectableText(uiText(context, 'Approved revision: ${package.revisionId}', 'அங்கீகரிக்கப்பட்ட பதிப்பு: ${package.revisionId}')),
+                Text(uiText(context, '${package.documents.length} documents', '${package.documents.length} ஆவணங்கள்')),
                 const SizedBox(height: 12),
                 DropdownButton<String>(
                   key: const ValueKey('second-brain-document'),

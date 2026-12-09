@@ -188,7 +188,7 @@ extension _StudioReviewBlueprint on _StudioReviewPageState {
                       for (final issue in preview.issues)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text(issue),
+                          child: Text(studioBuilderLabel(dialogContext, issue)),
                         ),
                       const SizedBox(height: 12),
                       SafePreview(blueprint: preview.blueprint),

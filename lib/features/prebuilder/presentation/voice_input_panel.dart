@@ -516,7 +516,7 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
             runSpacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('English'),
+                label: Text(uiText(context, 'English', 'ஆங்கிலம்')),
                 selected: language == 'en',
                 onSelected:
                     blocked
@@ -530,7 +530,7 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
                         }),
               ),
               ChoiceChip(
-                label: const Text('Tamil'),
+                label: Text(uiText(context, 'Tamil', 'தமிழ்')),
                 selected: language == 'ta',
                 onSelected:
                     blocked
@@ -782,7 +782,7 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
                 'Actual audio duration in seconds',
                 'ஒலியின் கால அளவு (வினாடிகள்)',
               ),
-              hintText: 'Example: 60',
+              hintText: uiText(context, 'Example: 60', 'உதாரணம்: 60'),
               prefixIcon: const Icon(Icons.timer_outlined),
               border: const OutlineInputBorder(),
             ),

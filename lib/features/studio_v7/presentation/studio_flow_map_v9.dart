@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../domain/studio_state.dart';
 import 'studio_ui.dart';
 
@@ -17,12 +18,11 @@ class StudioFlowMapV9 extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE6DFFB))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
-        const Text('Current user journey', style: TextStyle(color: ink,
+        Text(uiText(context, 'Current user journey', 'தற்போதைய பயனர் பயணம்'), style: const TextStyle(color: ink,
           fontSize: 12, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
         if (draft.screens.isEmpty)
-          const Text('Choose screens in Step 2 to build a flow.',
-            style:TextStyle(color:muted,fontSize:12)),
+          Text(uiText(context, 'Choose screens in Step 2 to build a flow.', 'பயணத்தை உருவாக்க படி 2 இல் திரைகளைத் தேர்ந்தெடுக்கவும்.'), style: const TextStyle(color:muted,fontSize:12)),
         if (draft.screens.isNotEmpty)
           Wrap(spacing:8,runSpacing:8,children: [
             for (final screen in draft.screens.take(12))
@@ -39,16 +39,15 @@ class StudioFlowMapV9 extends StatelessWidget {
           ]),
         const Divider(height:23),
         if (routes.isEmpty)
-          const Text('No connections yet. Use Add Navigation Action to connect screens.',
-            style:TextStyle(color:muted,fontSize:11)),
+          Text(uiText(context, 'No connections yet. Use Add Navigation Action to connect screens.', 'இணைப்புகள் இன்னும் இல்லை. திரைகளை இணைக்க வழிசெலுத்தல் செயலைச் சேர்க்கவும்.'), style: const TextStyle(color:muted,fontSize:11)),
         for(final rule in routes.take(12)) Padding(
           padding:const EdgeInsets.only(bottom:9),child:Row(children:[
-            Flexible(child:Text(byId[rule.screenId] ?? 'Missing source',
+            Flexible(child:Text(byId[rule.screenId] ?? uiText(context, 'Missing source', 'மூலம் இல்லை'),
               overflow:TextOverflow.ellipsis,
               style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700))),
             const Padding(padding:EdgeInsets.symmetric(horizontal:9),
               child:Icon(Icons.arrow_forward,color:violet,size:18)),
-            Flexible(child:Text(byId[rule.target] ?? 'Missing destination',
+            Flexible(child:Text(byId[rule.target] ?? uiText(context, 'Missing destination', 'இலக்கு இல்லை'),
               overflow:TextOverflow.ellipsis,
               style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700))),
           ])),

@@ -5,8 +5,40 @@ import 'package:reqviora_frontend/features/studio_v7/domain/studio_state.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_pack_library.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_step_health.dart';
 import 'package:reqviora_frontend/features/studio_v7/presentation/studio_interactions_v10.dart';
+import 'package:reqviora_frontend/features/studio_v7/presentation/studio_ui.dart';
 
 void main() {
+  testWidgets('Tamil color dialog localizes controls and keeps its label', (
+    tester,
+  ) async {
+    int? appliedColor;
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: const [Locale('en'), Locale('ta')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        locale: const Locale('ta'),
+        home: Scaffold(
+          body: ColorEditor(
+            label: 'Custom brand',
+            value: 0xFF123456,
+            onChanged: (value) => appliedColor = value,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Custom brand'));
+    await tester.pumpAndSettle();
+    expect(find.text('Custom brand நிறத்தை மாற்று'), findsOneWidget);
+    expect(find.text('சிவப்பு'), findsOneWidget);
+    expect(find.text('பச்சை'), findsOneWidget);
+    expect(find.text('நீலம்'), findsOneWidget);
+    expect(find.text('ரத்து செய்'), findsOneWidget);
+    await tester.tap(find.text('பயன்படுத்து'));
+    await tester.pumpAndSettle();
+    expect(appliedColor, 0xFF123456);
+  });
+
   testWidgets('Tamil component placement preserves the canonical value', (
     tester,
   ) async {

@@ -88,11 +88,11 @@ class _ReadOnlyBuilder extends StatelessWidget {
               const SizedBox(height: 12),
               Text(reason),
               const SizedBox(height: 12),
-              Text('Project: ${workspace.projectName}'),
-              Text('Draft version: ${workspace.version}'),
-              Text('Features: ${workspace.items('features').length}'),
-              Text('Screens: ${workspace.items('screens').length}'),
-              Text('Components: ${workspace.items('components').length}'),
+              Text(uiText(context, 'Project: ${workspace.projectName}', 'திட்டம்: ${workspace.projectName}')),
+              Text(uiText(context, 'Draft version: ${workspace.version}', 'வரைவுப் பதிப்பு: ${workspace.version}')),
+              Text(uiText(context, 'Features: ${workspace.items('features').length}', 'அம்சங்கள்: ${workspace.items('features').length}')),
+              Text(uiText(context, 'Screens: ${workspace.items('screens').length}', 'திரைகள்: ${workspace.items('screens').length}')),
+              Text(uiText(context, 'Components: ${workspace.items('components').length}', 'கூறுகள்: ${workspace.items('components').length}')),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed:
@@ -380,7 +380,7 @@ class _ContentState extends ConsumerState<_Content> {
                           '/projects/${w.projectId}/builder/${n + 1}',
                         ),
                 icon: const Icon(Icons.arrow_forward),
-                label: Text('Continue to Step ${n + 1}'),
+                label: Text(uiText(context, 'Continue to Step ${n + 1}', 'படி ${n + 1} க்குத் தொடரவும்')),
               ),
           ],
         ),
@@ -690,7 +690,7 @@ class _ItemEditorState extends State<_ItemEditor> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Remove or reassign child components first'),
+            content: LocalizedUiText('Remove or reassign child components first'),
           ),
         );
         return;
@@ -732,7 +732,7 @@ class _ItemEditorState extends State<_ItemEditor> {
               final duplicates = BuilderQualityChecks.duplicateNames(items);
               return duplicates.isEmpty
                   ? const SizedBox.shrink()
-                  : Text('Duplicate feature names: ${duplicates.join(', ')}');
+                  : Text(uiText(context, 'Duplicate feature names: ${duplicates.join(', ')}', 'மீண்டும் வரும் அம்சப் பெயர்கள்: ${duplicates.join(', ')}'));
             },
           ),
         ],
@@ -806,20 +806,26 @@ class _ItemEditorState extends State<_ItemEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Navigation diagnostics',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Text('Broken routes: ${diagnostics.brokenRoutes}'),
-                    Text('Duplicate routes: ${diagnostics.duplicateRoutes}'),
                     Text(
-                      'Disconnected screens: '
-                      '${diagnostics.disconnectedScreenNames.isEmpty ? 'None' : diagnostics.disconnectedScreenNames.join(', ')}',
+                      uiText(context, 'Navigation diagnostics', 'வழிசெலுத்தல் ஆய்வு'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(uiText(context, 'Broken routes: ${diagnostics.brokenRoutes}', 'தவறான வழிகள்: ${diagnostics.brokenRoutes}')),
+                    Text(uiText(context, 'Duplicate routes: ${diagnostics.duplicateRoutes}', 'மீண்டும் வரும் வழிகள்: ${diagnostics.duplicateRoutes}')),
+                    Text(
+                      uiText(
+                        context,
+                        'Disconnected screens: ${diagnostics.disconnectedScreenNames.isEmpty ? 'None' : diagnostics.disconnectedScreenNames.join(', ')}',
+                        'இணைக்கப்படாத திரைகள்: ${diagnostics.disconnectedScreenNames.isEmpty ? 'இல்லை' : diagnostics.disconnectedScreenNames.join(', ')}',
+                      ),
                     ),
                     if (screens.isNotEmpty)
                       Text(
-                        'Unreachable from first screen (assumed entry): '
-                        '${unreachable.isEmpty ? 'None' : unreachable.join(', ')}',
+                        uiText(
+                          context,
+                          'Unreachable from first screen (assumed entry): ${unreachable.isEmpty ? 'None' : unreachable.join(', ')}',
+                          'முதல் திரையிலிருந்து அணுக முடியாத திரைகள் (தொடக்கத் திரையாகக் கருதப்படுகிறது): ${unreachable.isEmpty ? 'இல்லை' : unreachable.join(', ')}',
+                        ),
                       ),
                   ],
                 ),
@@ -878,17 +884,17 @@ class _ItemEditorState extends State<_ItemEditor> {
                       spacing: 2,
                       children: [
                         IconButton(
-                          tooltip: 'Reuse',
+                          tooltip: uiText(context, 'Reuse', 'மீண்டும் பயன்படுத்து'),
                           icon: const Icon(Icons.copy_outlined),
                           onPressed: () => reuseComponent(row),
                         ),
                         IconButton(
-                          tooltip: 'Edit',
+                          tooltip: uiText(context, 'Edit', 'திருத்து'),
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () => edit(row),
                         ),
                         IconButton(
-                          tooltip: 'Remove',
+                          tooltip: uiText(context, 'Remove', 'நீக்கு'),
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () => remove(row),
                         ),
@@ -922,12 +928,12 @@ class _ItemEditorState extends State<_ItemEditor> {
                     spacing: 2,
                     children: [
                       IconButton(
-                        tooltip: 'Edit',
+                        tooltip: uiText(context, 'Edit', 'திருத்து'),
                         icon: const Icon(Icons.edit_outlined),
                         onPressed: () => edit(row),
                       ),
                       IconButton(
-                        tooltip: 'Remove',
+                        tooltip: uiText(context, 'Remove', 'நீக்கு'),
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => remove(row),
                       ),
@@ -1288,7 +1294,7 @@ class _ItemDialogState extends State<_ItemDialog> {
                   items: [
                     const DropdownMenuItem<String>(
                       value: '',
-                      child: Text('None (top level)'),
+                      child: LocalizedUiText('None (top level)'),
                     ),
                     for (final parent in parents)
                       DropdownMenuItem<String>(
@@ -1323,7 +1329,7 @@ class _ItemDialogState extends State<_ItemDialog> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Font Size: $componentFontSize'),
+                Text(uiText(context, 'Font Size: $componentFontSize', 'எழுத்து அளவு: $componentFontSize')),
                 Slider(
                   value: componentFontSize.toDouble(),
                   min: 8,
@@ -1342,7 +1348,7 @@ class _ItemDialogState extends State<_ItemDialog> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Padding: $componentPadding'),
+                Text(uiText(context, 'Padding: $componentPadding', 'உள் இடைவெளி: $componentPadding')),
                 Slider(
                   value: componentPadding.toDouble(),
                   min: 0,
@@ -1359,7 +1365,7 @@ class _ItemDialogState extends State<_ItemDialog> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Elevation: $componentElevation'),
+                Text(uiText(context, 'Elevation: $componentElevation', 'உயர்வு: $componentElevation')),
                 Slider(
                   value: componentElevation.toDouble(),
                   min: 0,
@@ -1388,9 +1394,9 @@ class _ItemDialogState extends State<_ItemDialog> {
                 ),
               ),
               items: const [
-                DropdownMenuItem(value: 'left', child: Text('Left')),
-                DropdownMenuItem(value: 'center', child: Text('Center')),
-                DropdownMenuItem(value: 'right', child: Text('Right')),
+                DropdownMenuItem(value: 'left', child: LocalizedUiText('Left')),
+                DropdownMenuItem(value: 'center', child: LocalizedUiText('Center')),
+                DropdownMenuItem(value: 'right', child: LocalizedUiText('Right')),
               ],
               onChanged:
                   (value) => setState(
@@ -1437,12 +1443,12 @@ class _ItemDialogState extends State<_ItemDialog> {
               ),
             ),
             items: const [
-              DropdownMenuItem(value: 'always', child: Text('Always visible')),
-              DropdownMenuItem(value: 'role', child: Text('User role')),
-              DropdownMenuItem(value: 'state', child: Text('UI state')),
+              DropdownMenuItem(value: 'always', child: LocalizedUiText('Always visible')),
+              DropdownMenuItem(value: 'role', child: LocalizedUiText('User role')),
+              DropdownMenuItem(value: 'state', child: LocalizedUiText('UI state')),
               DropdownMenuItem(
                 value: 'fieldEquals',
-                child: Text('Form field equals value'),
+                child: LocalizedUiText('Form field equals value'),
               ),
             ],
             onChanged:
@@ -1509,7 +1515,7 @@ class _ItemDialogState extends State<_ItemDialog> {
               items: [
                 const DropdownMenuItem<String>(
                   value: '',
-                  child: Text('None - state-only rule'),
+                  child: LocalizedUiText('None - state-only rule'),
                 ),
                 for (final component in interactionComponents)
                   DropdownMenuItem<String>(
@@ -2053,42 +2059,42 @@ class _ThemeEditorState extends State<_ThemeEditor> {
           const SizedBox(height: 14),
           TextFormField(
             controller: fontFamily,
-            decoration: const InputDecoration(
-              labelText: 'Font family',
+            decoration: InputDecoration(
+              labelText: uiText(context, 'Font family', 'எழுத்துருக் குடும்பம்'),
               hintText: 'Roboto',
             ),
             validator:
                 (value) =>
-                    (value ?? '').trim().isEmpty ? 'Enter a font family' : null,
+                    (value ?? '').trim().isEmpty ? uiText(context, 'Enter a font family', 'எழுத்துருக் குடும்பத்தை உள்ளிடவும்') : null,
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: baseSpacing,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Base spacing (px)',
+            decoration: InputDecoration(
+              labelText: uiText(context, 'Base spacing (px)', 'அடிப்படை இடைவெளி (px)'),
               hintText: '8',
             ),
             validator: (value) {
               final number = int.tryParse((value ?? '').trim());
               return number != null && number >= 4 && number <= 32
                   ? null
-                  : 'Use a whole number from 4 to 32';
+                  : uiText(context, 'Use a whole number from 4 to 32', '4 முதல் 32 வரையிலான முழு எண்ணைப் பயன்படுத்தவும்');
             },
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: borderRadius,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Border radius (px)',
+            decoration: InputDecoration(
+              labelText: uiText(context, 'Border radius (px)', 'விளிம்பு வளைவு (px)'),
               hintText: '12',
             ),
             validator: (value) {
               final number = int.tryParse((value ?? '').trim());
               return number != null && number >= 0 && number <= 48
                   ? null
-                  : 'Use a whole number from 0 to 48';
+                  : uiText(context, 'Use a whole number from 0 to 48', '0 முதல் 48 வரையிலான முழு எண்ணைப் பயன்படுத்தவும்');
             },
           ),
           const SizedBox(height: 17),
@@ -2515,7 +2521,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
         context: context,
         builder:
             (dialogContext) => AlertDialog(
-              title: const Text('Replace the current Blueprint draft?'),
+              title: const LocalizedUiText('Replace the current Blueprint draft?'),
               content: const Text(
                 'Generating again replaces the working preview. '
                 'You can undo the replacement until it is saved.',
@@ -2523,11 +2529,11 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Keep Current'),
+                  child: const LocalizedUiText('Keep Current'),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('Replace Draft'),
+                  child: const LocalizedUiText('Replace Draft'),
                 ),
               ],
             ),
@@ -2706,7 +2712,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Current Blueprint revision: $revision'),
+                            Text(uiText(context, 'Current Blueprint revision: $revision', 'தற்போதைய வரைபடப் பதிப்பு: $revision')),
                             const SizedBox(height: 12),
                             const Text(
                               'Select the existing items the server may '
@@ -2942,7 +2948,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Blueprint saved - draft v${response['version']}'),
+          content: Text(uiText(context, 'Blueprint saved - draft v${response['version']}', 'வரைபடம் சேமிக்கப்பட்டது - வரைவு v${response['version']}')),
         ),
       );
 
@@ -3047,7 +3053,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
                             ? null
                             : saveOfficialBlueprintV1,
                     icon: const Icon(Icons.cloud_upload_outlined),
-                    label: const Text('Save Official Blueprint v1'),
+                    label: const LocalizedUiText('Save Official Blueprint v1'),
                   ),
                   FilledButton.icon(
                     onPressed:
@@ -3675,25 +3681,25 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
           else ...[
             Text(
               passed
-                  ? 'Backend validation passed'
-                  : 'Backend validation failed',
+                  ? uiText(context, 'Backend validation passed', 'பின்தளச் சரிபார்ப்பு வெற்றி')
+                  : uiText(context, 'Backend validation failed', 'பின்தளச் சரிபார்ப்பு தோல்வி'),
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: passed ? Colors.green : Colors.red,
               ),
             ),
-            Text('Validation ID: ${current['id']}'),
-            Text('Validated at: ${current['validatedAt']}'),
+            Text(uiText(context, 'Validation ID: ${current['id']}', 'சரிபார்ப்பு ID: ${current['id']}')),
+            Text(uiText(context, 'Validated at: ${current['validatedAt']}', 'சரிபார்க்கப்பட்ட நேரம்: ${current['validatedAt']}')),
             if (current['blockers'] is int)
-              Text('${current['blockers']} blockers'),
+              Text(uiText(context, '${current['blockers']} blockers', '${current['blockers']} தடைகள்')),
             if (current['advisories'] is int)
-              Text('${current['advisories']} advisories'),
+              Text(uiText(context, '${current['advisories']} advisories', '${current['advisories']} ஆலோசனைகள்')),
             Text(
               !readinessKnown
-                  ? 'Validation result is incomplete. Approval readiness is unknown.'
+                  ? uiText(context, 'Validation result is incomplete. Approval readiness is unknown.', 'சரிபார்ப்பு முடிவு முழுமையடையவில்லை. ஒப்புதல் தயார்நிலை தெரியவில்லை.')
                   : passed
-                  ? 'Validation passed. Approval is still required.'
-                  : 'Validation blocked: resolve findings before approval.',
+                  ? uiText(context, 'Validation passed. Approval is still required.', 'சரிபார்ப்பு வெற்றி. ஒப்புதல் இன்னும் தேவை.')
+                  : uiText(context, 'Validation blocked: resolve findings before approval.', 'சரிபார்ப்பு தடைப்பட்டது: ஒப்புதலுக்கு முன் சிக்கல்களைச் சரிசெய்யவும்.'),
               key: ValueKey(
                 !readinessKnown
                     ? 'step08-validation-incomplete'
@@ -3703,7 +3709,7 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
               ),
             ),
             if (findings.isEmpty)
-              const Text('No validation findings returned.'),
+              const LocalizedUiText('No validation findings returned.'),
 
             for (final finding in findings)
               ListTile(
@@ -3839,10 +3845,10 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
                       Text(
                         'Export: ${readBusinessReference(item['referenceId'], 'EXP') ?? item['exportId']}',
                       ),
-                      Text('Revision: ${item['approvedRevisionId']}'),
-                      Text('Generator: ${item['generatorVersion']}'),
-                      Text('Size: ${item['archiveBytes']} bytes'),
-                      Text('Created: ${item['createdAt']}'),
+                      Text(uiText(context, 'Revision: ${item['approvedRevisionId']}', 'பதிப்பு: ${item['approvedRevisionId']}')),
+                      Text(uiText(context, 'Generator: ${item['generatorVersion']}', 'உருவாக்கிப் பதிப்பு: ${item['generatorVersion']}')),
+                      Text(uiText(context, 'Size: ${item['archiveBytes']} bytes', 'அளவு: ${item['archiveBytes']} பைட்டுகள்')),
+                      Text(uiText(context, 'Created: ${item['createdAt']}', 'உருவாக்கப்பட்ட நேரம்: ${item['createdAt']}')),
                       const SizedBox(height: 8),
                       SelectableText('SHA-256: ${item['archiveSha256']}'),
                       const SizedBox(height: 10),

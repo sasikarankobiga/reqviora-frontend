@@ -20,6 +20,7 @@ void main() {
     'duplicate-screen',
     'rename-screen',
     'remove-screen',
+    'remove-screen-preserve-component-target',
     'approved',
     'duplicate-feature',
     'stale-revision',
@@ -87,6 +88,21 @@ void main() {
             target: 'screen-1',
           ),
         );
+      }
+      if (scenario == 'remove-screen-preserve-component-target') {
+        final survivingScreen = draft.screens.last;
+        survivingScreen.elements.add('screen-1');
+        draft.rules.add(StudioRule(
+          screenId: survivingScreen.id,
+          source: 'Read book',
+          action: 'Show / hide',
+          target: 'screen-1',
+        ));
+        draft.rules.add(StudioRule(
+          screenId: survivingScreen.id,
+          source: 'Read book',
+          target: 'screen-1',
+        ));
       }
       final api = ApiClient(
         MockClient((request) async {
@@ -218,6 +234,14 @@ void main() {
         await submitDialog('Student Library');
         expect(current.screens.first.name, 'Student Library');
         expect(current.screens.first.id, 'screen-1');
+      } else if (scenario == 'remove-screen-preserve-component-target') {
+        await tapVisible(find.byTooltip('Remove').first);
+        expect(current.screens.map((screen) => screen.id), ['screen-2']);
+        final survivingRule = current.rules.single;
+        expect(survivingRule.screenId, 'screen-2');
+        expect(survivingRule.action, 'Show / hide');
+        expect(survivingRule.target, 'screen-1');
+        expect(current.screens.single.elements, contains('screen-1'));
       } else if (scenario == 'remove-screen') {
         await tapVisible(find.byTooltip('Remove').first);
         expect(

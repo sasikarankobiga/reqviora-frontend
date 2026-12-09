@@ -40,6 +40,9 @@ String studioBuilderLabel(BuildContext context, String label) => uiText(
 );
 
 const _tamilLabels = {
+  'Studio component needs a canonical type before saving.': 'சேமிப்பதற்கு முன் Studio கூறுக்கு ஒரு முதன்மை வகை தேவை.',
+  'Studio rule needs a unique component, a supported action, and a valid destination.': 'Studio விதிக்கு தனித்துவமான கூறு, ஆதரிக்கப்படும் செயல் மற்றும் செல்லுபடியான இலக்கு தேவை.',
+  'Studio draft has no screens to project.': 'முன்னோட்டத்திற்கான திரைகள் Studio வரைவில் இல்லை.',
   'Save the Studio draft before opening the server workflow.': 'பின்தளப் பணிப்பாய்வைத் திறக்கும் முன் Studio வரைவைச் சேமிக்கவும்.',
   'Add at least one feature to every screen before mapping.': 'இணைப்பதற்கு முன் ஒவ்வொரு திரைக்கும் குறைந்தது ஒரு அம்சத்தைச் சேர்க்கவும்.',
   'Canonical Blueprint saved. Open server review to validate and approve.': 'முதன்மை வடிவமைப்பு வரைவு சேமிக்கப்பட்டது. சரிபார்த்து அங்கீகரிக்க பின்தள மதிப்பாய்வைத் திறக்கவும்.',
@@ -144,3 +147,89 @@ const _tamilLabels = {
   'Save failed. Export a draft ZIP to keep a copy.':
       'சேமிக்க முடியவில்லை. நகலை வைத்திருக்க வரைவு ZIP ஐ ஏற்றுமதி செய்யவும்.',
 };
+
+/// Translate known local validation and quality copy only. Domain findings and
+/// project-authored screen/component names retain their original values.
+String studioReviewFindingLabel(BuildContext context, String value) {
+  const exact = <String, String>{
+    'Coverage': 'தேவை நிறைவு',
+    'Navigation': 'வழிசெலுத்தல்',
+    'Layout': 'அமைப்பு',
+    'Layers': 'அடுக்குகள்',
+    'Accessibility': 'அணுகல்தன்மை',
+    'Color contrast': 'நிற வேறுபாடு',
+    'Brand': 'பிராண்ட்',
+    'Design': 'வடிவமைப்பு',
+    'Project name must contain at least two characters.': 'திட்டப் பெயரில் குறைந்தது இரண்டு எழுத்துகள் இருக்க வேண்டும்.',
+    'Input Studio description is missing.': 'உள்ளீட்டு மைய விளக்கம் இல்லை.',
+    'Define the target audience.': 'இலக்குப் பயனர்களை வரையறுக்கவும்.',
+    'Select at least one screen.': 'குறைந்தது ஒரு திரையைத் தேர்ந்தெடுக்கவும்.',
+    'Every screen needs at least one confirmed feature.': 'ஒவ்வொரு திரைக்கும் குறைந்தது ஒரு உறுதிசெய்த அம்சம் தேவை.',
+    'Every screen needs at least one UI component.': 'ஒவ்வொரு திரைக்கும் குறைந்தது ஒரு இடைமுகக் கூறு தேவை.',
+    'Define at least one interaction between screens.': 'திரைகளுக்கு இடையே குறைந்தது ஒரு செயலை வரையறுக்கவும்.',
+    'Interaction has a missing source screen.': 'செயலுக்கான மூலத் திரை இல்லை.',
+    'A screen has no valid identity.': 'ஒரு திரைக்குச் செல்லுபடியாகும் அடையாளம் இல்லை.',
+    'Every screen needs a name.': 'ஒவ்வொரு திரைக்கும் பெயர் தேவை.',
+    'Interaction has an empty source component.': 'செயலுக்கான மூலக் கூறு இல்லை.',
+    'Primary button color has less than 4.5:1 contrast with white text. Darken it or choose another palette.': 'முதன்மைப் பொத்தான் நிறத்திற்கும் வெள்ளை உரைக்கும் இடையிலான நிற வேறுபாடு 4.5:1 ஐவிடக் குறைவு. அடர்ந்த நிறத்தையோ வேறு நிறத் தொகுப்பையோ தேர்ந்தெடுக்கவும்.',
+    'Brand logo not selected. Placeholder will be used.': 'பிராண்ட் சின்னம் தேர்ந்தெடுக்கப்படவில்லை. தற்காலிகச் சின்னம் பயன்படுத்தப்படும்.',
+    'Some screens have not been generated in the design workspace yet.': 'சில திரைகள் இன்னும் வடிவமைப்புப் பணியிடத்தில் உருவாக்கப்படவில்லை.',
+  };
+  final translated = exact[value];
+  if (translated != null) return uiText(context, value, translated);
+
+  // Match only locally generated quality templates; preserve project labels.
+  final layout = RegExp(r'^(.+) has (\d+) elements\. Check hierarchy and scrolling\.$')
+      .firstMatch(value);
+  if (layout != null) {
+    return uiText(context, value,
+        '${layout.group(1)} திரையில் ${layout.group(2)} கூறுகள் உள்ளன. படிநிலை அமைப்பையும் உருட்டலையும் சரிபார்க்கவும்.');
+  }
+  final duplicate = RegExp(r'^Duplicate element label "(.*)" in (.+)\. Rename it for reliable editing\.$')
+      .firstMatch(value);
+  if (duplicate != null) {
+    return uiText(context, value,
+        '${duplicate.group(2)} திரையில் "${duplicate.group(1)}" என்ற கூறுப் பெயர் மீண்டும் வருகிறது. நம்பகமான திருத்தத்திற்காகப் பெயரை மாற்றவும்.');
+  }
+  final narrow = RegExp(r'^(.+) in (.+) is narrow\. Check tap targets on mobile\.$')
+      .firstMatch(value);
+  if (narrow != null) {
+    return uiText(context, value,
+        '${narrow.group(2)} திரையில் ${narrow.group(1)} குறுகலாக உள்ளது. கைப்பேசியில் தொடக்கூடிய பகுதியின் அளவைச் சரிபார்க்கவும்.');
+  }
+
+  const prefixes = <String, String>{
+    'Duplicate or conflicting action for ': 'மீண்டும் வரும் அல்லது முரண்படும் செயல்: ',
+    'Navigation target is missing for ': 'வழிசெலுத்தல் இலக்கு இல்லை: ',
+    'Popup text is missing for ': 'பாப்அப் உரை இல்லை: ',
+    'Duplicate screen identity: ': 'மீண்டும் வரும் திரை அடையாளம்: ',
+    'Duplicate screen name: ': 'மீண்டும் வரும் திரைப் பெயர்: ',
+  };
+  for (final entry in prefixes.entries) {
+    if (value.startsWith(entry.key)) {
+      return uiText(context, value, '${entry.value}${value.substring(entry.key.length)}');
+    }
+  }
+  const suffixes = <String, String>{
+    ': Empty feature name.': ': அம்சப் பெயர் காலியாக உள்ளது.',
+    ': Duplicate feature name.': ': மீண்டும் வரும் அம்சப் பெயர்.',
+    ': Empty component name.': ': கூறின் பெயர் காலியாக உள்ளது.',
+    ': Duplicate component identity.': ': மீண்டும் வரும் கூறு அடையாளம்.',
+    ' is unreachable from the first screen through configured navigation.': ' அமைக்கப்பட்ட வழிசெலுத்தல் மூலம் முதல் திரையிலிருந்து அணுக முடியாது.',
+  };
+  for (final entry in suffixes.entries) {
+    if (value.endsWith(entry.key)) {
+      return uiText(context, value, '${value.substring(0, value.length - entry.key.length)}${entry.value}');
+    }
+  }
+  const inline = <String, String>{
+    ': Interaction source is missing: ': ': செயலுக்கான மூலக் கூறு இல்லை: ',
+    ': Behavior target is missing: ': ': செயலின் இலக்குக் கூறு இல்லை: ',
+  };
+  for (final entry in inline.entries) {
+    if (value.contains(entry.key)) {
+      return uiText(context, value, value.replaceFirst(entry.key, entry.value));
+    }
+  }
+  return value;
+}

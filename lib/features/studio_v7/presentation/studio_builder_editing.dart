@@ -91,7 +91,8 @@ extension _StudioBuilderEditing on _StudioBuilderPageState {
 
     draft.rules.removeWhere(
       (rule) =>
-          removed.contains(rule.screenId) || removed.contains(rule.target),
+          removed.contains(rule.screenId) ||
+          (rule.action == 'Navigate' && removed.contains(rule.target)),
     );
 
     draft.framePositions.removeWhere((id, value) => removed.contains(id));
