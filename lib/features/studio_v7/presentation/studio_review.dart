@@ -49,7 +49,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
       4=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[Icon(problems.isEmpty?Icons.check_circle:Icons.error_outline,color:problems.isEmpty?const Color(0xFF059669):Colors.orange,size:27),const SizedBox(width:9),Expanded(child:Text(problems.isEmpty?uiText(context, 'Local draft checks passed', 'உள்ளூர் வரைவு சரிபார்ப்புகள் வெற்றி பெற்றன'):uiText(context, '${problems.length} design issue(s) to review', 'மதிப்பாய்வு செய்ய ${problems.length} வடிவமைப்புச் சிக்கல்கள்'),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15)))]),
         const SizedBox(height:14),if(problems.isEmpty)Text(uiText(context, 'All local screen, audience, feature and route checks passed. Official server approval is separate and requires a verified backend validation run.', 'திரை, பயனர் குழு, அம்சம் மற்றும் வழிசெலுத்தலுக்கான உள்ளூர் சரிபார்ப்புகள் வெற்றி பெற்றன. அதிகாரப்பூர்வ அங்கீகாரத்திற்கு தனியான பின்தளச் சரிபார்ப்பு அவசியம்.'),style:const TextStyle(color:muted,fontSize:12)),
-        for(final p in problems)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[const Icon(Icons.warning_amber_rounded,color:Colors.orange,size:18),const SizedBox(width:8),Expanded(child:Text(p,style:const TextStyle(fontSize:12)))])),
+        for(final p in problems)Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[const Icon(Icons.warning_amber_rounded,color:Colors.orange,size:18),const SizedBox(width:8),Expanded(child:Text(studioReviewFindingLabel(context,p),style:const TextStyle(fontSize:12)))])),
         const SizedBox(height:14),studioCard(color:const Color(0xFFF8F9FD),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[const Icon(Icons.fact_check_outlined,color:violet),const SizedBox(width:9),Expanded(child:Text(uiText(context, 'Design quality · ${quality.score}/100', 'வடிவமைப்புத் தரம் · ${quality.score}/100'),style:const TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w800)))]),
           const SizedBox(height:8),LinearProgressIndicator(value:quality.score/100,minHeight:7,borderRadius:BorderRadius.circular(8)),
@@ -57,7 +57,7 @@ class _StudioReviewPageState extends ConsumerState<StudioReviewPage>{
           const Divider(height:19,color:border),
           for(final f in quality.findings.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Icon(f.blocking?Icons.error_outline:Icons.lightbulb_outline,size:16,color:f.blocking?Colors.orange:violet),const SizedBox(width:8),
-            Expanded(child:Text('${f.category}: ${f.message}',style:const TextStyle(fontSize:11,color:ink))),
+            Expanded(child:Text('${studioReviewFindingLabel(context,f.category)}: ${studioReviewFindingLabel(context,f.message)}',style:const TextStyle(fontSize:11,color:ink))),
           ])),
           if(quality.findings.isEmpty)Text(uiText(context, 'No issues in the current local rule set.', 'தற்போதைய உள்ளூர் விதிகளில் சிக்கல்கள் இல்லை.'),style:const TextStyle(fontSize:12,color:muted)),
         ])),
