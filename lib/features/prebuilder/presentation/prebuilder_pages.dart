@@ -823,7 +823,7 @@ class PendingPage extends StatelessWidget {
                           ? '/projects'
                           : '/projects/$projectId/overview',
                     ),
-                child: const Text('Back to workspace'),
+                child: Text(uiText(context, 'Back to workspace', 'பணியிடத்திற்குத் திரும்பு')),
               ),
             ],
           ),

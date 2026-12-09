@@ -1,8 +1,19 @@
 # REQVIORA consolidated implementation checklist
 
-2026-12-09 — final submission verification. Work on the existing Kobiga branches only.
+## Master reconciliation checkpoint — 09 December 2026
 
-## Final submission checkpoint
+| State | Work | Evidence or gate |
+| --- | --- | --- |
+| Completed | Reconcile the previously verified frontend | PR #85 merged into `develop` at `6228deddde50b44994480fcd54020649ce85f021`. Post-merge frontend full CI and all eight paired integration suites passed. [PR #85](https://github.com/sasikarankobiga/reqviora-frontend/pull/85) · [Full CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48317988239) · [Paired checks](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48317988129) |
+| Completed | Fix supported frontend recovery paths | Incident edit conflicts show localized guidance, block writes with the stale revision, and conceal the incident on session change. Second Brain load failures update when the locale changes, and reload recovers normally. AI policy consent supports English and Tamil controls and safe conflict messaging. Seven focused widget tests passed. |
+| Completed | Localize remaining labels in affected paths | Localized storage review, revision/restore prompts, account and demo warnings, voice limits, Second Brain, MCP revision selection, and builder feature coverage. Policy text, user-supplied values, IDs and API enum values stay as supplied. |
+| Completed | Pin the exact backend candidate | Checkout and SHA assertion both reference `4e577d8dfe011789f8553475c4f910cd3c0c40c0`. [Backend PR #84](https://github.com/sasikarankobiga/reqviora-backend/pull/84) · [Backend phase register](https://github.com/sasikarankobiga/reqviora-backend/blob/4e577d8dfe011789f8553475c4f910cd3c0c40c0/docs/handover/DOC-08_Completed_and_Pending_Work.md) |
+| Pending at commit time | Exact-head CI and merge | Check the two builds, all eight paired jobs, and manual profile picker. Require an independent PR review before merging and run post-merge checks on `develop`. Automatic full testing is active. [Actions for Kobiga](https://github.com/sasikarankobiga/reqviora-frontend/actions?query=branch%3AKobiga) |
+| Pending | Full localization and user acceptance | The source sweep covered auth, administration, billing and payments, Builder and Studio, workspace, Second Brain, project and prebuilder modules. Remaining copy is concentrated in the legacy authoring, prebuilder, admin and MCP screens, plus dynamic diagnostics. Full Tamil screenshot/overflow and accessibility acceptance is open. |
+| Blocked | Action-level requirement and edit-impact rules | The backend validates route ownership. Product must define explicit action-to-requirement mapping semantics, propagation, duplicate handling and approval severity before stricter validation is introduced. |
+| Blocked or deferred | Hosted providers and production configuration | Approved service credentials and infrastructure, live DB history and backup, production policy and independent release acceptance are outstanding. Hosting stays on hold. |
+
+## Historical submission checkpoint
 
 - [x] Fetched both remote candidate heads and verified that the local candidates matched. Backend was `4da116756f06b8774e63ac0c7bc4b834ee8b5a60` and frontend was `8c76b4b25331991c65c7a2218db5116713c19421`.
 - [x] Confirmed automatic full CI on both Kobiga branches with push-triggered runs. Backend Debug/Release, both native database suites, contracts, audit, secret scan and the production Docker build passed. Frontend static analysis, Flutter tests, JavaScript and Wasm builds, browser launch checks and G1 contracts passed. This evidence applies to the fetched commits above. [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/48308022515) · [Frontend CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48308147161)

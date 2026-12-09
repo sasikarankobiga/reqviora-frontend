@@ -331,6 +331,7 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
       setState(() => _busy = false);
       await showDialog<void>(
         context: context,
+        barrierDismissible: false,
         builder:
             (c) => _IncidentDialog(
               item: r.$1,
@@ -556,7 +557,10 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
               value: _priority,
               hint: Text(t('All priorities', 'அனைத்து முன்னுரிமைகள்')),
               items: [
-                const DropdownMenuItem(value: null, child: Text('All')),
+                DropdownMenuItem(
+                  value: null,
+                  child: Text(t('All', 'அனைத்தும்')),
+                ),
                 for (final v in IncidentPriority.values)
                   DropdownMenuItem(value: v, child: Text(priorityWire(v))),
               ],
@@ -566,7 +570,10 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
               value: _status,
               hint: Text(t('All statuses', 'அனைத்து நிலைகள்')),
               items: [
-                const DropdownMenuItem(value: null, child: Text('All')),
+                DropdownMenuItem(
+                  value: null,
+                  child: Text(t('All', 'அனைத்தும்')),
+                ),
                 for (final v in IncidentStatus.values)
                   DropdownMenuItem(value: v, child: Text(statusWire(v))),
               ],
@@ -590,10 +597,12 @@ class _State extends ConsumerState<AdminSettingsIncidentsPage>
           Wrap(
             spacing: 12,
             children: [
-              Text('Open: ${s.open}'),
-              Text('In progress: ${s.inProgress}'),
-              Text('Critical: ${s.critical}'),
-              Text('Total: ${s.total}'),
+              Text(t('Open: ${s.open}', 'திறந்தவை: ${s.open}')),
+              Text(
+                t('In progress: ${s.inProgress}', 'செயலில்: ${s.inProgress}'),
+              ),
+              Text(t('Critical: ${s.critical}', 'மிக அவசரம்: ${s.critical}')),
+              Text(t('Total: ${s.total}', 'மொத்தம்: ${s.total}')),
             ],
           ),
         if (d != null) ...[
@@ -653,9 +662,12 @@ class _IncidentDialog extends StatefulWidget {
 }
 
 class _IncidentDialogState extends State<_IncidentDialog> {
+  final generation = authSession.generation;
   late IncidentStatus status = widget.item.status;
   final notes = TextEditingController(), assignee = TextEditingController();
   bool busy = false;
+  bool stale = false;
+  bool failed = false;
   @override
   void dispose() {
     notes.dispose();
@@ -663,89 +675,154 @@ class _IncidentDialogState extends State<_IncidentDialog> {
     super.dispose();
   }
 
-  Future<void> change() async {
-    setState(() => busy = true);
+  Future<void> submit(Future<IncidentDetails> Function() mutation) async {
+    if (busy || stale || generation != authSession.generation) return;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
     try {
-      await widget.repo.changeStatus(
-        widget.item,
-        status,
-        resolutionNotes: notes.text,
-      );
-      widget.onChanged();
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> assign() async {
-    setState(() => busy = true);
-    try {
-      await widget.repo.assign(
-        widget.item,
-        assignee.text.trim().isEmpty ? null : assignee.text.trim(),
-      );
-      widget.onChanged();
+      await mutation();
+      if (mounted && authSession.generation == generation) widget.onChanged();
+    } catch (error) {
+      if (mounted && authSession.generation == generation) {
+        setState(() {
+          stale = error is ApiException && error.statusCode == 409;
+          failed = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('${widget.item.reference} · ${widget.item.category}'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SelectableText(
-            'Reporter: ${widget.item.reporterId}\nAssigned: ${widget.item.assignedAdminId ?? '-'}\nCreated: ${widget.item.createdAt.toLocal()}\nResolution: ${widget.item.resolutionNotes ?? '-'}',
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: authSession.generationListenable,
+    builder: (context, activeGeneration, _) {
+      if (generation == activeGeneration) return _incidentContents(context);
+      return AlertDialog(
+        content: Text(
+          uiText(
+            context,
+            'The account session changed.',
+            'கணக்கு அமர்வு மாறிவிட்டது.',
           ),
-          const Divider(),
-          for (final h in widget.history)
-            Text(
-              '${h.changedAt.toLocal()} · ${h.action}: ${h.notes ?? h.newValue ?? '-'}',
-            ),
-          DropdownButton<IncidentStatus>(
-            value: status,
-            items:
-                IncidentStatus.values
-                    .map(
-                      (v) => DropdownMenuItem(
-                        value: v,
-                        child: Text(statusWire(v)),
-                      ),
-                    )
-                    .toList(),
-            onChanged: busy ? null : (v) => setState(() => status = v!),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(uiText(context, 'Close', 'மூடு')),
           ),
-          TextField(
-            controller: notes,
-            maxLength: 1000,
-            decoration: const InputDecoration(labelText: 'Resolution notes'),
+        ],
+      );
+    },
+  );
+
+  Widget _incidentContents(BuildContext context) {
+    String t(String en, String ta) => uiText(context, en, ta);
+    return PopScope(
+      canPop: !busy,
+      child: AlertDialog(
+        title: Text('${widget.item.reference} · ${widget.item.category}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                'Reporter: ${widget.item.reporterId}\nAssigned: ${widget.item.assignedAdminId ?? '-'}\nCreated: ${widget.item.createdAt.toLocal()}\nResolution: ${widget.item.resolutionNotes ?? '-'}',
+              ),
+              const Divider(),
+              if (failed)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    stale
+                        ? t(
+                          'The record changed. Close this dialog and reopen the incident.',
+                          'பதிவு மாறியுள்ளது. உரையாடலை மூடி, சம்பவத்தை மீண்டும் திறக்கவும்.',
+                        )
+                        : t(
+                          'The change could not be confirmed. Check the details and retry.',
+                          'மாற்றத்தை உறுதிப்படுத்த முடியவில்லை. விவரங்களைச் சரிபார்த்து மீண்டும் முயலவும்.',
+                        ),
+                  ),
+                ),
+              for (final h in widget.history)
+                Text(
+                  '${h.changedAt.toLocal()} · ${h.action}: ${h.notes ?? h.newValue ?? '-'}',
+                ),
+              DropdownButton<IncidentStatus>(
+                value: status,
+                items:
+                    IncidentStatus.values
+                        .map(
+                          (v) => DropdownMenuItem(
+                            value: v,
+                            child: Text(statusWire(v)),
+                          ),
+                        )
+                        .toList(),
+                onChanged: busy ? null : (v) => setState(() => status = v!),
+              ),
+              TextField(
+                controller: notes,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: t('Resolution notes', 'தீர்வுக் குறிப்புகள்'),
+                ),
+              ),
+              FilledButton(
+                onPressed:
+                    busy || stale
+                        ? null
+                        : () => submit(
+                          () => widget.repo.changeStatus(
+                            widget.item,
+                            status,
+                            resolutionNotes: notes.text,
+                          ),
+                        ),
+                child: Text(
+                  t('Confirm status change', 'நிலை மாற்றத்தை உறுதிப்படுத்து'),
+                ),
+              ),
+              TextField(
+                controller: assignee,
+                decoration: InputDecoration(
+                  labelText: t(
+                    'Administrator ID (blank to unassign)',
+                    'நிர்வாகி ID (ஒதுக்கீட்டை நீக்க காலியாக விடவும்)',
+                  ),
+                ),
+              ),
+              FilledButton(
+                onPressed:
+                    busy || stale
+                        ? null
+                        : () => submit(
+                          () => widget.repo.assign(
+                            widget.item,
+                            assignee.text.trim().isEmpty
+                                ? null
+                                : assignee.text.trim(),
+                          ),
+                        ),
+                child: Text(
+                  t('Confirm assignment', 'ஒதுக்கீட்டை உறுதிப்படுத்து'),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: busy ? null : change,
-            child: const Text('Confirm status change'),
-          ),
-          TextField(
-            controller: assignee,
-            decoration: const InputDecoration(
-              labelText: 'Administrator ID (blank to unassign)',
-            ),
-          ),
-          FilledButton(
-            onPressed: busy ? null : assign,
-            child: const Text('Confirm assignment'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context),
+            child: Text(t('Close', 'மூடு')),
           ),
         ],
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-    ],
-  );
+    );
+  }
 }

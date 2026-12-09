@@ -755,24 +755,44 @@ class _ItemEditorState extends State<_ItemEditor> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Feature coverage: ${coverage.mappedFeatures}/${coverage.totalFeatures} mapped',
+                      uiText(
+                        context,
+                        'Feature coverage: ${coverage.mappedFeatures}/${coverage.totalFeatures} mapped',
+                        'அம்ச இணைப்புகள்: ${coverage.mappedFeatures}/${coverage.totalFeatures}',
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (coverage.unmappedFeatureNames.isNotEmpty)
                       Text(
-                        'Unmapped features: ${coverage.unmappedFeatureNames.join(', ')}',
+                        uiText(
+                          context,
+                          'Unmapped features: ${coverage.unmappedFeatureNames.join(', ')}',
+                          'இணைக்கப்படாத அம்சங்கள்: ${coverage.unmappedFeatureNames.join(', ')}',
+                        ),
                       ),
                     if (coverage.screensWithoutFeatures > 0)
                       Text(
-                        'Screens without feature mappings: ${coverage.screensWithoutFeatures}',
+                        uiText(
+                          context,
+                          'Screens without feature mappings: ${coverage.screensWithoutFeatures}',
+                          'அம்சங்கள் இணைக்கப்படாத திரைகள்: ${coverage.screensWithoutFeatures}',
+                        ),
                       ),
                     if (coverage.invalidFeatureReferences > 0)
                       Text(
-                        'Invalid feature references: ${coverage.invalidFeatureReferences}',
+                        uiText(
+                          context,
+                          'Invalid feature references: ${coverage.invalidFeatureReferences}',
+                          'செல்லாத அம்சக் குறிப்புகள்: ${coverage.invalidFeatureReferences}',
+                        ),
                       ),
                     if (BuilderQualityChecks.duplicateNames(items).isNotEmpty)
                       Text(
-                        'Duplicate screen names: ${BuilderQualityChecks.duplicateNames(items).join(', ')}',
+                        uiText(
+                          context,
+                          'Duplicate screen names: ${BuilderQualityChecks.duplicateNames(items).join(', ')}',
+                          'மீண்டும் வரும் திரைப் பெயர்கள்: ${BuilderQualityChecks.duplicateNames(items).join(', ')}',
+                        ),
                       ),
                   ],
                 ),

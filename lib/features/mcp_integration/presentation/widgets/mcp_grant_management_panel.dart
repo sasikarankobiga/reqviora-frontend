@@ -426,7 +426,13 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
               for (final item in revisions)
                 DropdownMenuItem(
                   value: item.revisionId,
-                  child: Text('Approved revision v${item.draftVersion}'),
+                  child: Text(
+                    uiText(
+                      context,
+                      'Approved revision v${item.draftVersion}',
+                      'அங்கீகரிக்கப்பட்ட பதிப்பு v${item.draftVersion}',
+                    ),
+                  ),
                 ),
             ],
             onChanged:

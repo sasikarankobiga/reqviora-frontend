@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -23,8 +24,9 @@ void main() {
 
   Future<void> open(
     WidgetTester tester,
-    Future<http.Response> Function(http.Request) handler,
-  ) async {
+    Future<http.Response> Function(http.Request) handler, {
+    ValueNotifier<Locale>? locale,
+  }) async {
     tester.view.physicalSize = const Size(1400, 1100);
     tester.view.devicePixelRatio = 1;
 
@@ -41,15 +43,25 @@ void main() {
     );
 
     addTearDown(api.dispose);
+    final localeState = locale ?? ValueNotifier(const Locale('en'));
+    if (locale == null) addTearDown(localeState.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
+      ValueListenableBuilder(
+        valueListenable: localeState,
+        child: Scaffold(
           body: SecondBrainViewer(
             projectId: projectId,
             repository: SecondBrainRepository(api),
           ),
         ),
+        builder:
+            (context, activeLocale, child) => MaterialApp(
+              locale: activeLocale,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              supportedLocales: const [Locale('en'), Locale('ta')],
+              home: child,
+            ),
       ),
     );
 
@@ -84,6 +96,39 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('second-brain-open-$exportId')));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Retranslates a retained load error and recovers on reload', (
+    tester,
+  ) async {
+    final locale = ValueNotifier(const Locale('en'));
+    addTearDown(locale.dispose);
+    var attempts = 0;
+    await open(tester, (_) async {
+      attempts++;
+      return attempts == 1
+          ? jsonResponse({'message': 'Server detail'}, 500)
+          : jsonResponse([]);
+    }, locale: locale);
+    await loadExports(tester);
+    expect(
+      find.text('Second Brain could not be loaded. Please retry.'),
+      findsOneWidget,
+    );
+
+    locale.value = const Locale('ta');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Second Brain ஆவணங்களைப் பெற முடியவில்லை. மீண்டும் முயலவும்.'),
+      findsOneWidget,
+    );
+    expect(find.text('Server detail'), findsNothing);
+    await loadExports(tester);
+    expect(attempts, 2);
+    expect(
+      find.text('ஆவணத் தொகுப்புகள் இல்லை. படி 08 இல் உருவாக்கவும்.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Loads and opens verified official documentation', (
     tester,

@@ -340,7 +340,9 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
         action == AccountAction.verifyEmail && widget.token.isEmpty;
 
     return Scaffold(
-      appBar: isMfa ? AppBar(title: const Text('REQVIORA Account Security'),
+      appBar: isMfa ? AppBar(title: Text(uiText(
+        context, 'REQVIORA Account Security', 'REQVIORA கணக்குப் பாதுகாப்பு',
+      )),
         actions: const [LanguageSwitcher()]) : null,
       body: AuthVisualShell(
         kind: action == AccountAction.forgotPassword || action == AccountAction.resetPassword
@@ -627,8 +629,11 @@ class _AccountSecurityPageState extends ConsumerState<AccountSecurityPage> {
 
                       if (isLocalDemo) ...[
                         const SizedBox(height: 12),
-                        const Text('Preview only: email delivery and token verification require a connected backend.',
-                          style: TextStyle(color: Color(0xFF7543CA), fontSize: 12)),
+                        Text(uiText(
+                          context,
+                          'Preview only: email delivery and token verification require a connected backend.',
+                          'இது முன்னோட்டம். மின்னஞ்சல் அனுப்பவும் குறியீட்டைச் சரிபார்க்கவும் பின்தள இணைப்பு தேவை.',
+                        ), style: const TextStyle(color: Color(0xFF7543CA), fontSize: 12)),
                       ],
                       const SizedBox(height: 22),
 

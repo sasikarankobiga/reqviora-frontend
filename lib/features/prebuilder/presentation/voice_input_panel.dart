@@ -758,8 +758,12 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'WAV, MP3, M4A, MP4, WebM - Max 25 MB',
+                Text(
+                  uiText(
+                    context,
+                    'WAV, MP3, M4A, MP4, WebM - Max 25 MB',
+                    'WAV, MP3, M4A, MP4, WebM — அதிகபட்சம் 25 MB',
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
