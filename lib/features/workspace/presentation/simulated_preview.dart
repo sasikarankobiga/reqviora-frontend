@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import '../../builder/domain/registry/v4_visibility_rules.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
@@ -320,7 +321,7 @@ class _SafePreviewState extends State<SafePreview> {
         if (values.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(12),
-            child: Text('No list data available'),
+            child: LocalizedUiText('No list data available'),
           );
         }
         return Padding(
@@ -346,7 +347,7 @@ class _SafePreviewState extends State<SafePreview> {
         if (values.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(12),
-            child: Text('No table data available'),
+            child: LocalizedUiText('No table data available'),
           );
         }
         return Padding(
@@ -387,7 +388,7 @@ class _SafePreviewState extends State<SafePreview> {
         if (values.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(12),
-            child: Text('No chart data available'),
+            child: LocalizedUiText('No chart data available'),
           );
         }
         final maxValue = values.reduce((a, b) => a > b ? a : b);
@@ -453,7 +454,7 @@ class _SafePreviewState extends State<SafePreview> {
       default:
         return Container(
             padding: const EdgeInsets.all(12),
-            child: Text('Unsupported component: $type',
+            child: Text(uiText(context, 'Unsupported component: $type', 'ஆதரிக்கப்படாத கூறு: $type'),
                 style: const TextStyle(color: Color(0xFFBA435A))));
     }
   }
@@ -498,7 +499,7 @@ class _SafePreviewState extends State<SafePreview> {
     final id = instanceId(item);
 
     if (id.isEmpty || ancestors.contains(id)) {
-      return const Text('Invalid nested component reference');
+      return const LocalizedUiText('Invalid nested component reference');
     }
 
     final path = {...ancestors, id};
@@ -521,7 +522,7 @@ class _SafePreviewState extends State<SafePreview> {
     final screens = availableScreens();
     if (screens.isEmpty) {
       return const SurfaceCard(
-        child: Text('No screens in blueprint'),
+        child: LocalizedUiText('No screens in blueprint'),
       );
     }
     final selected = screens.any((e) => e['screenId'] == screenId)
@@ -574,13 +575,13 @@ class _SafePreviewState extends State<SafePreview> {
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const SmallLabel(
-                'SIMULATED · NO LIVE TRANSACTIONS',
+              SmallLabel(
+                uiText(context, 'SIMULATED · NO LIVE TRANSACTIONS', 'உருவகப்படுத்தப்பட்டது · உண்மையான பரிவர்த்தனைகள் இல்லை'),
                 color: AppColors.purple,
               ),
               for (final value in ['mobile', 'tablet', 'web', 'desktop'])
                 ChoiceChip(
-                  label: Text(value.toUpperCase()),
+                  label: Text(uiText(context, value.toUpperCase(), const {'mobile': 'கைபேசி', 'tablet': 'டேப்லெட்', 'web': 'இணையம்', 'desktop': 'கணினி'}[value] ?? value.toUpperCase())),
                   selected: mode == value,
                   onSelected: (_) => setState(() => mode = value),
                 ),
@@ -588,9 +589,9 @@ class _SafePreviewState extends State<SafePreview> {
           ),
           if (screens.length > 1) ...[
             const SizedBox(height: 12),
-            const Text(
-              'Select preview screen',
-              style: TextStyle(fontWeight: FontWeight.w600),
+            Text(
+              uiText(context, 'Select preview screen', 'முன்னோட்டத் திரையைத் தேர்ந்தெடுக்கவும்'),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -600,7 +601,7 @@ class _SafePreviewState extends State<SafePreview> {
                 for (final item in screens)
                   ChoiceChip(
                     key: ValueKey('preview-screen-${item['screenId']}'),
-                    label: Text('Open ${item['name'] ?? item['screenId']}'),
+                    label: Text(uiText(context, 'Open ${item['name'] ?? item['screenId']}', 'திறக்கவும்: ${item['name'] ?? item['screenId']}')),
                     selected: item['screenId'] == selected,
                     onSelected: (_) {
                       navigate(item['screenId'].toString());
@@ -644,7 +645,7 @@ class _SafePreviewState extends State<SafePreview> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            (screen['name'] ?? 'Screen').toString(),
+                            (screen['name'] ?? uiText(context, 'Screen', 'திரை')).toString(),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -662,7 +663,7 @@ class _SafePreviewState extends State<SafePreview> {
                     const SizedBox(height: 18),
                     if (routes.isNotEmpty)
                       Text(
-                        'Preview navigation',
+                        uiText(context, 'Preview navigation', 'முன்னோட்ட வழிசெலுத்தல்'),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           color: foreground,
@@ -692,7 +693,7 @@ class _SafePreviewState extends State<SafePreview> {
                                       )
                                       .map((s) => s['name'].toString())
                                       .firstOrNull ??
-                                  'Next screen',
+                                  uiText(context, 'Next screen', 'அடுத்த திரை'),
                             ),
                           ),
                       ],
@@ -703,9 +704,9 @@ class _SafePreviewState extends State<SafePreview> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Preview-only UI. Actions are simulated locally; no payments, bookings, account changes or network requests are made.',
-            style: TextStyle(fontSize: 11, color: AppColors.muted),
+          Text(
+            uiText(context, 'Preview-only UI. Actions are simulated locally; no payments, bookings, account changes or network requests are made.', 'முன்னோட்ட இடைமுகம் மட்டும். செயல்கள் உள்ளூரில் உருவகப்படுத்தப்படும்; கட்டணம், முன்பதிவு, கணக்கு மாற்றம் அல்லது இணையக் கோரிக்கை நடைபெறாது.'),
+            style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
         ],
       ),
