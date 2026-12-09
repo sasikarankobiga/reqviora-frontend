@@ -22,18 +22,7 @@ jobs:
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
         run: |
-          python3 - <<'PY'
-          import os
-          from urllib.parse import urlsplit
-          raw = os.environ["API_BASE_URL"]
-          url = urlsplit(raw)
-          if (any(c.isspace() for c in raw) or url.scheme != "https"
-              or not url.hostname or url.username or url.password
-              or url.path not in ("", "/") or url.query or url.fragment):
-              raise SystemExit("An HTTPS backend origin without credentials or path is required.")
-          if url.hostname in ("localhost", "127.0.0.1", "::1") or url.hostname.endswith(".invalid"):
-              raise SystemExit("A configured release backend is required.")
-          PY
+          python3 scripts/deployment/validate_release_origin.py
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.6'

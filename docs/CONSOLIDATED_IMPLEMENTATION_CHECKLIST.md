@@ -19,6 +19,8 @@
 
 **CI coordination:** Backend PR #83 was opened while implementation mode is active. Its PR-triggered full suite is preserved and may run on each PR update. Do not merge temporary workflow guards. Coordinate remaining branch work and restore full automatic checks before merging; no PR checks are disabled.
 
+- [x] Public release API origin validation extracted and hardened; deployment handoff documents approved inputs and final gates. Actual origin and hosting remain unconfigured; added focused regression cases.
+
 ## Open implementation/review
 - [ ] Complete systematic remaining localization review (including dynamic quality findings and server-owned messages); do not translate API values or user-authored content.
 - [ ] Review exact Guided Builder vs existing Studio/Blueprint contracts; do not create a duplicate workflow without agreed scope. Second Brain action-level traceability and impact rules require product decisions.
