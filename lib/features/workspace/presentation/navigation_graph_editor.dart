@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/workspace_providers.dart';
@@ -115,7 +116,7 @@ class _NavigationGraphEditorState extends ConsumerState<NavigationGraphEditor> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Navigation layout saved')));
+      ).showSnackBar(SnackBar(content: Text(uiText(context, 'Navigation layout saved', 'வழிசெலுத்தல் அமைப்பு சேமிக்கப்பட்டது'))));
 
       ref.invalidate(workspaceProvider(projectId));
     } catch (failure) {
@@ -134,20 +135,19 @@ class _NavigationGraphEditorState extends ConsumerState<NavigationGraphEditor> {
     final theme = Theme.of(context);
 
     if (screens.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('Add screens in Step 02 to build your navigation graph.'),
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(uiText(context, 'Add screens in Step 02 to build your navigation graph.', 'வழிசெலுத்தல் வரைபடத்தை உருவாக்க படி 02 இல் திரைகளைச் சேர்க்கவும்.')),
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Visual Navigation Map', style: theme.textTheme.titleLarge),
+        Text(uiText(context, 'Visual Navigation Map', 'காட்சி வழிசெலுத்தல் வரைபடம்'), style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
-        const Text(
-          'Drag screen nodes to arrange your navigation. '
-          'Arrows represent the saved routes below.',
+        Text(
+          uiText(context, 'Drag screen nodes to arrange your navigation. Arrows represent the saved routes below.', 'வழிசெலுத்தலை அமைக்க திரை முனைகளை இழுக்கவும். அம்புகள் சேமிக்கப்பட்ட வழிகளைக் காட்டுகின்றன.'),
         ),
         const SizedBox(height: 12),
 
@@ -155,8 +155,8 @@ class _NavigationGraphEditorState extends ConsumerState<NavigationGraphEditor> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            Chip(label: Text('${screens.length} screens')),
-            Chip(label: Text('${routes.length} routes')),
+            Chip(label: Text(uiText(context, '${screens.length} screens', '${screens.length} திரைகள்'))),
+            Chip(label: Text(uiText(context, '${routes.length} routes', '${routes.length} வழிகள்'))),
 
             OutlinedButton.icon(
               onPressed:
@@ -169,20 +169,20 @@ class _NavigationGraphEditorState extends ConsumerState<NavigationGraphEditor> {
                         });
                       },
               icon: const Icon(Icons.grid_view),
-              label: const Text('Auto Layout'),
+              label: Text(uiText(context, 'Auto Layout', 'தானியங்கி அமைப்பு')),
             ),
 
             FilledButton.icon(
               onPressed: saving || !dirty ? null : saveLayout,
               icon: const Icon(Icons.save_outlined),
-              label: Text(saving ? 'Saving...' : 'Save Layout'),
+              label: Text(saving ? uiText(context, 'Saving...', 'சேமிக்கப்படுகிறது...') : uiText(context, 'Save Layout', 'அமைப்பைச் சேமி')),
             ),
           ],
         ),
 
         const SizedBox(height: 12),
 
-        if (dirty) const Text('You have unsaved layout changes.'),
+        if (dirty) Text(uiText(context, 'You have unsaved layout changes.', 'சேமிக்கப்படாத அமைப்பு மாற்றங்கள் உள்ளன.')),
 
         if (error != null)
           Padding(
@@ -268,7 +268,7 @@ class _NavigationGraphEditorState extends ConsumerState<NavigationGraphEditor> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
-                                        (screen['name'] ?? 'Screen').toString(),
+                                        (screen['name'] ?? uiText(context, 'Screen', 'திரை')).toString(),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -291,8 +291,8 @@ class _NavigationGraphEditorState extends ConsumerState<NavigationGraphEditor> {
         ),
 
         const SizedBox(height: 8),
-        const Text(
-          'Use the existing route editor to add, edit or remove connections.',
+        Text(
+          uiText(context, 'Use the existing route editor to add, edit or remove connections.', 'இணைப்புகளைச் சேர்க்க, திருத்த அல்லது நீக்க வழித் திருத்தியைப் பயன்படுத்தவும்.'),
         ),
         const SizedBox(height: 20),
       ],

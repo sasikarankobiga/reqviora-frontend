@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/language_settings.dart';
 
 /// Read-only selection panel for the Step 07 Visual Editor.
 ///
@@ -29,18 +30,18 @@ class V4BlueprintSelectionPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Visual Editor · Components',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        Text(
+          uiText(context, 'Visual Editor · Components', 'காட்சித் திருத்தி · கூறுகள்'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         if (screens.isEmpty)
-          const Text('Compile a Blueprint to select components'),
+          Text(uiText(context, 'Compile a Blueprint to select components', 'கூறுகளைத் தேர்ந்தெடுக்க வடிவமைப்பு வரைவை உருவாக்கவும்')),
         for (final screen in screens) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              (screen['name'] ?? screen['screenId'] ?? 'Screen').toString(),
+              (screen['name'] ?? screen['screenId'] ?? uiText(context, 'Screen', 'திரை')).toString(),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),

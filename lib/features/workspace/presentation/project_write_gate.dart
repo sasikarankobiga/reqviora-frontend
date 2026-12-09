@@ -36,9 +36,9 @@ class ProjectWriteGate extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.lock_outline, size: 36),
             const SizedBox(height: 13),
-            const Text('Project not available to this account.'),
+            Text(uiText(context, 'Project not available to this account.', 'இந்தக் கணக்கிற்கு திட்டம் கிடைக்கவில்லை.')),
             TextButton(onPressed: () => context.go('/projects'),
-              child: const Text('Back to My Projects')),
+              child: Text(uiText(context, 'Back to My Projects', 'எனது திட்டங்களுக்குத் திரும்பு'))),
           ]),
         ));
       }
@@ -54,12 +54,12 @@ class ProjectWriteGate extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error:
           (error, stack) => InlineError(
-            'Unable to verify project permissions.',
+            uiText(context, 'Unable to verify project permissions.', 'திட்ட அனுமதிகளை உறுதிப்படுத்த முடியவில்லை.'),
             onRetry: () => ref.invalidate(builderMemberRoleProvider(projectId)),
           ),
       data: (memberRole) {
         if (memberRole == null) {
-          return const InlineError('Project membership could not be verified.');
+          return InlineError(uiText(context, 'Project membership could not be verified.', 'திட்ட உறுப்பினர் நிலையை உறுதிப்படுத்த முடியவில்லை.'));
         }
 
         return ref
@@ -68,7 +68,7 @@ class ProjectWriteGate extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error:
                   (error, stack) => InlineError(
-                    'Unable to load project permissions and draft.',
+                    uiText(context, 'Unable to load project permissions and draft.', 'திட்ட அனுமதிகளையும் வரைவையும் ஏற்ற முடியவில்லை.'),
                     onRetry: () => ref.invalidate(workspaceProvider(projectId)),
                   ),
               data: (workspace) {
@@ -91,13 +91,13 @@ class ProjectWriteGate extends ConsumerWidget {
                       const SizedBox(height: 12),
                       Text(
                         workspace.isApproved
-                            ? 'Approved drafts cannot be edited.'
-                            : 'Your role does not permit this editing operation.',
+                            ? uiText(context, 'Approved drafts cannot be edited.', 'அங்கீகரிக்கப்பட்ட வரைவுகளைத் திருத்த முடியாது.')
+                            : uiText(context, 'Your role does not permit this editing operation.', 'இந்தத் திருத்தச் செயலுக்கு உங்கள் பங்கு அனுமதிக்கவில்லை.'),
                       ),
                       const SizedBox(height: 12),
-                      Text('Project: ${workspace.projectName}'),
-                      Text('Role: ${memberRole.apiValue}'),
-                      Text('Draft version: ${workspace.version}'),
+                      Text(uiText(context, 'Project: ${workspace.projectName}', 'திட்டம்: ${workspace.projectName}')),
+                      Text(uiText(context, 'Role: ${memberRole.apiValue}', 'பங்கு: ${memberRole.apiValue}')),
+                      Text(uiText(context, 'Draft version: ${workspace.version}', 'வரைவுப் பதிப்பு: ${workspace.version}')),
                       const SizedBox(height: 16),
                       OutlinedButton(
                         onPressed:

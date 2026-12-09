@@ -19,9 +19,9 @@ class ProjectPreviewPage extends ConsumerWidget {
       builder: (context) => Dialog.fullscreen(
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Full design preview'),
+            title: Text(uiText(context, 'Full design preview', 'முழுமையான வடிவமைப்பு முன்னோட்டம்')),
             leading: IconButton(
-              tooltip: 'Close full preview',
+              tooltip: uiText(context, 'Close full preview', 'முழு முன்னோட்டத்தை மூடு'),
               onPressed: () => Navigator.of(context).pop(),
               icon: const Icon(Icons.close),
             ),
@@ -38,16 +38,15 @@ class ProjectPreviewPage extends ConsumerWidget {
   }
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppShell(
-    pageTitle: 'Simulated Preview',
+    pageTitle: uiText(context, 'Simulated Preview', 'உருவக முன்னோட்டம்'),
     projectId: projectId,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const PageIntro(
-          eyebrow: 'Design / Preview',
-          title: 'Test your connected design',
-          subtitle:
-              'All interactions are simulated locally. No customer transactions are possible.',
+        PageIntro(
+          eyebrow: uiText(context, 'Design / Preview', 'வடிவமைப்பு / முன்னோட்டம்'),
+          title: uiText(context, 'Test your connected design', 'இணைக்கப்பட்ட வடிவமைப்பைச் சரிபார்க்கவும்'),
+          subtitle: uiText(context, 'All interactions are simulated locally. No customer transactions are possible.', 'அனைத்துச் செயல்களும் உள்ளூரில் உருவகப்படுத்தப்படுகின்றன. உண்மையான வாடிக்கையாளர் பரிவர்த்தனைகள் நடைபெறாது.'),
         ),
         const SizedBox(height: 19),
         RevisionHistoryPanel(
@@ -118,8 +117,8 @@ class ProjectPreviewPage extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'No local preview is saved yet. Open Builder Step 07 to generate one.',
+                          Text(
+                            uiText(context, 'No local preview is saved yet. Open Builder Step 07 to generate one.', 'உள்ளூர் முன்னோட்டம் இன்னும் சேமிக்கப்படவில்லை. ஒன்றை உருவாக்க வடிவமைப்புப் படி 07 ஐத் திறக்கவும்.'),
                           ),
                           const SizedBox(height: 15),
                           FilledButton(
