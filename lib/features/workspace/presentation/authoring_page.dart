@@ -813,13 +813,19 @@ class _ItemEditorState extends State<_ItemEditor> {
                     Text(uiText(context, 'Broken routes: ${diagnostics.brokenRoutes}', 'தவறான வழிகள்: ${diagnostics.brokenRoutes}')),
                     Text(uiText(context, 'Duplicate routes: ${diagnostics.duplicateRoutes}', 'மீண்டும் வரும் வழிகள்: ${diagnostics.duplicateRoutes}')),
                     Text(
-                      'Disconnected screens: '
-                      '${diagnostics.disconnectedScreenNames.isEmpty ? 'None' : diagnostics.disconnectedScreenNames.join(', ')}',
+                      uiText(
+                        context,
+                        'Disconnected screens: ${diagnostics.disconnectedScreenNames.isEmpty ? 'None' : diagnostics.disconnectedScreenNames.join(', ')}',
+                        'இணைக்கப்படாத திரைகள்: ${diagnostics.disconnectedScreenNames.isEmpty ? 'இல்லை' : diagnostics.disconnectedScreenNames.join(', ')}',
+                      ),
                     ),
                     if (screens.isNotEmpty)
                       Text(
-                        'Unreachable from first screen (assumed entry): '
-                        '${unreachable.isEmpty ? 'None' : unreachable.join(', ')}',
+                        uiText(
+                          context,
+                          'Unreachable from first screen (assumed entry): ${unreachable.isEmpty ? 'None' : unreachable.join(', ')}',
+                          'முதல் திரையிலிருந்து அணுக முடியாத திரைகள் (தொடக்கத் திரையாகக் கருதப்படுகிறது): ${unreachable.isEmpty ? 'இல்லை' : unreachable.join(', ')}',
+                        ),
                       ),
                   ],
                 ),
