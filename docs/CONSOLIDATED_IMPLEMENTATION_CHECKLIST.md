@@ -14,6 +14,11 @@
 
 - [x] Screen deletion cleanup distinguishes navigation targets from component behavior targets; added separate regression scenario. Existing assertions unchanged. Full suite deferred.
 
+- [x] Backend canonical Studio mapping now validates explicit same-screen Show / hide and Enable / disable component targets; empty legacy targets retain self-target semantics. Backend a2c75ee48b5bfb205d4c11bda5a97d79ed2b0755; added regression cases, final result pending.
+- [x] Screen removal fix frontend 18dce222cb54de06da4abefd66b9ccde8956814c passed lightweight analyzer; new widget regression not executed by that job.
+
+**CI coordination:** Backend PR #83 was opened while implementation mode is active. Its PR-triggered full suite is preserved and may run on each PR update. Do not merge temporary workflow guards. Coordinate remaining branch work and restore full automatic checks before merging; no PR checks are disabled.
+
 ## Open implementation/review
 - [ ] Complete systematic remaining localization review (including dynamic quality findings and server-owned messages); do not translate API values or user-authored content.
 - [ ] Review exact Guided Builder vs existing Studio/Blueprint contracts; do not create a duplicate workflow without agreed scope. Second Brain action-level traceability and impact rules require product decisions.
