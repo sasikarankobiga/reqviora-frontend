@@ -100,6 +100,12 @@ class StudioDraft {
   final List<StudioRule> rules = [];
   final List<Map<String, dynamic>> revisions = [];
   int highestStep = 1;
+  // Load-time migration information only; never persisted in the upgraded draft.
+  int? legacyStageBeforeMigration;
+  int? get legacyStageAfterMigration {
+    final previous = legacyStageBeforeMigration;
+    return previous == null ? null : previous >= 3 ? previous + 1 : previous;
+  }
   int reviewSection = 0;
   bool screenSuggestionsShown = false;
   bool approved = false;
@@ -255,7 +261,13 @@ class StudioDraft {
       }
     }
     final oldStep=(json['highestStep'] as num?)?.toInt()??1;
-    m.highestStep=(json['schemaVersion']=='studio-v8.0' && oldStep>=3 ? oldStep+1 : oldStep).clamp(1,8).toInt();
+    final isLegacy = json['schemaVersion'] == 'studio-v8.0';
+    if (isLegacy && oldStep >= 1 && oldStep <= 7) {
+      m.legacyStageBeforeMigration = oldStep;
+    }
+    // Preserve the established v8.0 mapping and review section. Current
+    // v8.2 drafts must never be shifted a second time.
+    m.highestStep=(isLegacy && oldStep>=3 ? oldStep+1 : oldStep).clamp(1,8).toInt();
     m.reviewSection = ((json['reviewSection'] as num?)?.toInt() ?? 0).clamp(0,5).toInt();
     m.screenSuggestionsShown = json['screenSuggestionsShown'] == true || m.screens.isNotEmpty;
     m.approved = json['approved'] == true;
