@@ -12,6 +12,9 @@ class AdminAccount {
     required this.emailVerified,
     required this.mfaEnabled,
     this.projectCount,
+    this.freeProjectLimit,
+    this.freeProjectsRemaining,
+    this.quotaEnforcementEnabled,
   });
 
   final String id;
@@ -22,6 +25,9 @@ class AdminAccount {
   final bool emailVerified;
   final bool mfaEnabled;
   final int? projectCount;
+  final int? freeProjectLimit;
+  final int? freeProjectsRemaining;
+  final bool? quotaEnforcementEnabled;
 
   factory AdminAccount.fromJson(dynamic raw) {
     if (raw is! Map ||
@@ -38,6 +44,19 @@ class AdminAccount {
       throw const FormatException('Invalid admin account response');
     }
 
+    // Older server versions omit allowance fields. Do not infer quota
+    // from the project count or the current administrator's allowance.
+    final limit = raw['freeProjectLimit'];
+    final remaining = raw['freeProjectsRemaining'];
+    final enforcement = raw['quotaEnforcementEnabled'];
+    if ((limit != null && (limit is! int || limit < 0)) ||
+        (remaining != null && (remaining is! int || remaining < 0)) ||
+        (enforcement != null && enforcement is! bool) ||
+        (limit == null) != (remaining == null) ||
+        (limit is int && remaining is int && remaining > limit)) {
+      throw const FormatException('Invalid admin project allowance');
+    }
+
     return AdminAccount(
       id: raw['id'] as String,
       email: raw['email'] as String,
@@ -47,6 +66,9 @@ class AdminAccount {
       emailVerified: raw['emailVerified'] as bool,
       mfaEnabled: raw['mfaEnabled'] as bool,
       projectCount: raw['projectCount'] as int?,
+      freeProjectLimit: limit as int?,
+      freeProjectsRemaining: remaining as int?,
+      quotaEnforcementEnabled: enforcement as bool?,
     );
   }
 }

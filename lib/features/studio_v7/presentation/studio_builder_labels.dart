@@ -40,6 +40,25 @@ String studioBuilderLabel(BuildContext context, String label) => uiText(
 );
 
 const _tamilLabels = {
+  'Save the Studio draft before opening the server workflow.': 'பின்தளப் பணிப்பாய்வைத் திறக்கும் முன் Studio வரைவைச் சேமிக்கவும்.',
+  'Add at least one feature to every screen before mapping.': 'இணைப்பதற்கு முன் ஒவ்வொரு திரைக்கும் குறைந்தது ஒரு அம்சத்தைச் சேர்க்கவும்.',
+  'Canonical Blueprint saved. Open server review to validate and approve.': 'முதன்மை வடிவமைப்பு வரைவு சேமிக்கப்பட்டது. சரிபார்த்து அங்கீகரிக்க பின்தள மதிப்பாய்வைத் திறக்கவும்.',
+  'Draft changed. Review mappings again.': 'வரைவு மாறியது. இணைப்புகளை மீண்டும் மதிப்பாய்வு செய்யவும்.',
+  'Confirmed requirements or mapping endpoint unavailable. Check backend configuration.': 'உறுதிசெய்த தேவைகள் அல்லது இணைப்பு API கிடைக்கவில்லை. பின்தள அமைப்பைச் சரிபார்க்கவும்.',
+  'Save the Studio draft before requesting the projection.': 'முன்னோட்டத்தைக் கோரும் முன் Studio வரைவைச் சேமிக்கவும்.',
+  'Working draft saved on this device.': 'பணி வரைவு இந்தச் சாதனத்தில் சேமிக்கப்பட்டது.',
+  'Working draft saved to backend.': 'பணி வரைவு பின்தளத்தில் சேமிக்கப்பட்டது.',
+  'Draft save failed. Download the ZIP for backup.': 'வரைவைச் சேமிக்க முடியவில்லை. காப்புநகலுக்கு ZIP பதிவிறக்கவும்.',
+  'Snapshot restored.': 'நிலைப்பதிவு மீட்டெடுக்கப்பட்டது.',
+  'Snapshot could not be restored.': 'நிலைப்பதிவை மீட்டெடுக்க முடியவில்லை.',
+  'Loading projection…': 'முன்னோட்டம் ஏற்றப்படுகிறது…',
+  'Preview saved Studio Blueprint': 'சேமித்த Studio வடிவமைப்பு முன்னோட்டம்',
+  'Mapping…': 'இணைக்கப்படுகிறது…',
+  'Map confirmed requirements': 'உறுதிசெய்த தேவைகளை இணை',
+  'Create and restore editable snapshots in this browser.': 'இந்த உலாவியில் திருத்தக்கூடிய நிலைப்பதிவுகளை உருவாக்கி மீட்டெடுக்கவும்.',
+  'No snapshots yet.': 'நிலைப்பதிவுகள் இன்னும் இல்லை.',
+  'Server-authorized owner approval only.': 'பின்தள அனுமதியுள்ள உரிமையாளரின் அங்கீகாரம் மட்டும்.',
+  'Server reports an approved revision. Studio editing is locked.': 'பின்தளம் அங்கீகரிக்கப்பட்ட பதிப்பைக் காட்டுகிறது. Studio திருத்தம் பூட்டப்பட்டுள்ளது.',
   'Logo & Assets': 'சின்னம் மற்றும் படங்கள்',
   'Project-only PNG, JPG or WEBP images up to 500 KB.':
       'திட்டத்திற்கான PNG, JPG அல்லது WEBP படங்கள் (500 KB வரை).',

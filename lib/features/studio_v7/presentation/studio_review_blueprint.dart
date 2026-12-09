@@ -175,7 +175,7 @@ extension _StudioReviewBlueprint on _StudioReviewPageState {
         builder:
             (dialogContext) => AlertDialog(
               title: Text(
-                'Blueprint projection · Draft ${preview.draftVersion}',
+                uiText(dialogContext, 'Blueprint projection · Draft ${preview.draftVersion}', 'வடிவமைப்பு முன்னோட்டம் · வரைவு ${preview.draftVersion}'),
               ),
               content: SizedBox(
                 width: 780,
@@ -184,9 +184,7 @@ extension _StudioReviewBlueprint on _StudioReviewPageState {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Read-only preview. Official approval uses a separately saved and validated Blueprint.',
-                      ),
+                      Text(uiText(dialogContext, 'Read-only preview. Official approval uses a separately saved and validated Blueprint.', 'படிக்க மட்டுமான முன்னோட்டம். அதிகாரப்பூர்வ அங்கீகாரம் தனியாகச் சேமித்து சரிபார்க்கப்பட்ட வடிவமைப்பு வரைவைப் பயன்படுத்துகிறது.')),
                       for (final issue in preview.issues)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
@@ -201,7 +199,7 @@ extension _StudioReviewBlueprint on _StudioReviewPageState {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Close'),
+                  child: Text(uiText(dialogContext, 'Close', 'மூடு')),
                 ),
               ],
             ),
