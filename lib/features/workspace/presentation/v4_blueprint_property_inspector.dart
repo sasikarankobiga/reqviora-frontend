@@ -56,27 +56,27 @@ class V4BlueprintPropertyInspector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Component Properties',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        Text(
+          uiText(context, 'Component Properties', 'கூறின் பண்புகள்'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
-        Text('Component ID: $id'),
-        Text('Type: $type'),
+        Text(uiText(context, 'Component ID: $id', 'கூறின் அடையாளம்: $id')),
+        Text(uiText(context, 'Type: $type', 'வகை: $type')),
         const SizedBox(height: 14),
         TextFormField(
           key: ValueKey('step07-edit-$field-$id'),
           initialValue: value,
           decoration: InputDecoration(
-            labelText: field == 'text' ? 'Text' : 'Label',
+            labelText: field == 'text' ? uiText(context, 'Text', 'உரை') : uiText(context, 'Label', 'பெயர்ச்சீட்டு'),
             border: const OutlineInputBorder(),
           ),
           onChanged: update,
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Draft editing only · Not saved to backend',
-          style: TextStyle(fontSize: 12),
+        Text(
+          uiText(context, 'Draft editing only · Not saved to backend', 'வரைவுத் திருத்தம் மட்டும் · பின்தளத்தில் சேமிக்கப்படவில்லை'),
+          style: const TextStyle(fontSize: 12),
         ),
       ],
     );
