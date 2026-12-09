@@ -60,4 +60,49 @@ void main() {
     expect(studioSteps.length, 8);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Dynamic quality findings preserve authored labels and English', (
+    tester,
+  ) async {
+    const messages = [
+      'Checkout has 13 elements. Check hierarchy and scrolling.',
+      'Duplicate element label "Pay now" in Checkout. Rename it for reliable editing.',
+      'Pay now in Checkout is narrow. Check tap targets on mobile.',
+      'Unrecognized server message',
+    ];
+    Future<void> render(Locale locale) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: const [Locale('en'), Locale('ta')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          locale: locale,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  for (final message in messages)
+                    Text(studioReviewFindingLabel(context, message)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await render(const Locale('ta'));
+    expect(find.text('Checkout திரையில் 13 கூறுகள் உள்ளன. படிநிலை அமைப்பையும் உருட்டலையும் சரிபார்க்கவும்.'), findsOneWidget);
+    expect(find.text('Checkout திரையில் "Pay now" என்ற கூறுப் பெயர் மீண்டும் வருகிறது. நம்பகமான திருத்தத்திற்காகப் பெயரை மாற்றவும்.'), findsOneWidget);
+    expect(find.text('Checkout திரையில் Pay now குறுகலாக உள்ளது. கைப்பேசியில் தொடக்கூடிய பகுதியின் அளவைச் சரிபார்க்கவும்.'), findsOneWidget);
+    expect(find.text(messages.last), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await render(const Locale('en'));
+    for (final message in messages) {
+      expect(find.text(message), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
 }
