@@ -26,7 +26,7 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
-Do not regenerate the existing project with flutter create. Follow the run guide for an isolated database, trusted HTTPS, exact CORS origins and a compatible backend revision. Use frontend port 3011 and backend port 5266; preserve protected demo ports 3001/5265 and their resources. Use REQVIORA_LOCAL_DEMO=false for connected acceptance. Browser session restoration uses server-managed HttpOnly cookies and CSRF exchange. Flutter Web is the application target; mobile and desktop design profiles are previews.
+Do not regenerate the existing project with flutter create. Local development defaults to frontend `http://127.0.0.1:58423` and backend `http://127.0.0.1:5265`. Use the same host spelling for both. Use an authorized development database and `REQVIORA_LOCAL_DEMO=false`. The isolated CI suites continue to use ports 3011/5266 and disposable databases. Browser session restoration uses server-managed Secure, HttpOnly cookies and CSRF exchange; use trusted HTTPS for environments where the browser does not support secure loopback cookies. Flutter Web is the application target; mobile and desktop design profiles are previews.
 
 ## Application workflow
 
@@ -174,10 +174,16 @@ Alternatively:
 
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_frontend_web.ps1
 
-Frontend URL: http://localhost:5310
+Frontend URL: http://127.0.0.1:58423
 Backend API: http://127.0.0.1:5265
 
 The startup scripts use real backend integration with local demo mode disabled.
+
+For a custom frontend port, configure the backend's exact `Cors:AllowedOrigins` and
+`AccountLinks:BaseUrl` to that origin. Existing user secrets and environment overrides
+take precedence over development defaults. A first-load 401 from
+`/api/auth/browser/csrf` is expected when no session cookies exist; it does not prevent
+registration or OTP login. See [the hybrid audit](docs/HYBRID_AUDIT_2026-12-10.md).
 
 ### Verification
 

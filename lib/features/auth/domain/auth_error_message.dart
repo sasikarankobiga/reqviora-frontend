@@ -2,6 +2,10 @@ import '../../../core/network/api_client.dart';
 
 const emailVerificationRequiredMessage =
     'Verify your email before signing in. Check your inbox or request a new verification email.';
+const secureBackendRequiredMessage =
+    'This release requires a secure HTTPS server. Contact the administrator to correct the application configuration.';
+const invalidBackendConfigurationMessage =
+    'The application server address is not configured correctly. Contact the administrator.';
 
 /// User-friendly authentication errors.
 /// Backend HTTP status codes are preserved by ApiException.
@@ -12,6 +16,13 @@ String authErrorMessage(Object error) {
 
   switch (error.statusCode) {
     case 0:
+      if (error.message ==
+          'Production mode requires HTTPS and real authentication.') {
+        return secureBackendRequiredMessage;
+      }
+      if (error.message == 'Invalid backend configuration.') {
+        return invalidBackendConfigurationMessage;
+      }
       return 'Cannot connect to the REQVIORA server. '
           'Please check your connection or contact the administrator.';
 

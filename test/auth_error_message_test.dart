@@ -3,6 +3,27 @@ import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/domain/auth_error_message.dart';
 
 void main() {
+  test(
+    'Release HTTPS rejection explains configuration without claiming an outage',
+    () {
+      final message = authErrorMessage(
+        const ApiException(
+          0,
+          'Production mode requires HTTPS and real authentication.',
+        ),
+      );
+      expect(message, secureBackendRequiredMessage);
+      expect(message, isNot(contains('Cannot connect')));
+    },
+  );
+
+  test('Invalid backend configuration has a safe actionable error', () {
+    final message = authErrorMessage(
+      const ApiException(0, 'Invalid backend configuration.'),
+    );
+    expect(message, invalidBackendConfigurationMessage);
+  });
+
   test('Connection error is user friendly', () {
     final message = authErrorMessage(
       const ApiException(0, 'ClientException: Failed to fetch'),

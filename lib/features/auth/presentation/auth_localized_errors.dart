@@ -7,6 +7,10 @@ import '../domain/auth_error_message.dart';
 /// Does not expose raw exceptions or change backend status codes.
 String localizedAuthError(BuildContext context, String message) {
   const translations = <String, String>{
+    secureBackendRequiredMessage:
+        'இந்த வெளியீட்டிற்கு பாதுகாப்பான HTTPS சேவையகம் தேவை. செயலியின் அமைப்பைச் சரிசெய்ய நிர்வாகியைத் தொடர்புகொள்ளவும்.',
+    invalidBackendConfigurationMessage:
+        'செயலியின் சேவையக முகவரி சரியாக அமைக்கப்படவில்லை. நிர்வாகியைத் தொடர்புகொள்ளவும்.',
     'Something went wrong. Please try again.':
         'ஏதோ தவறு ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.',
     'Cannot connect to the REQVIORA server. '

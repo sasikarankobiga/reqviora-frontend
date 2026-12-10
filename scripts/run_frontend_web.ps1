@@ -1,5 +1,6 @@
 param(
-    [int]$Port = 5310,
+    [ValidateRange(1, 65535)]
+    [int]$Port = 58423,
     [string]$ApiBaseUrl = 'http://127.0.0.1:5265'
 )
 
@@ -17,10 +18,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if (-not (Test-Path '.\web\manifest.json')) {
-    & flutter create . --platforms=web --project-name reqviora_frontend
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Flutter web platform generation failed.'
-    }
+    throw 'Tracked Flutter web files are missing. Restore them from Git before starting.'
 }
 
 & flutter pub get
@@ -28,10 +26,10 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Dependency installation failed.'
 }
 
-Write-Host "Frontend: http://localhost:$Port"
+Write-Host "Frontend: http://127.0.0.1:$Port"
 Write-Host "Backend: $ApiBaseUrl"
 
-& flutter run -d chrome "--web-port=$Port" "--dart-define=REQVIORA_API_BASE_URL=$ApiBaseUrl" "--dart-define=REQVIORA_LOCAL_DEMO=false"
+& flutter run -d chrome --web-hostname=127.0.0.1 "--web-port=$Port" "--dart-define=REQVIORA_API_BASE_URL=$ApiBaseUrl" "--dart-define=REQVIORA_LOCAL_DEMO=false"
 
 if ($LASTEXITCODE -ne 0) {
     throw 'Flutter startup failed.'

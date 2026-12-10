@@ -1,6 +1,26 @@
 # REQVIORA Frontend Run Guide
 
-Updated: 2026-12-06 (Asia/Colombo)
+Updated: 2026-12-10 (Asia/Colombo)
+
+## Default connected Windows development
+
+Start the backend with `RUN_BACKEND_WINDOWS.bat` in its checkout, then run
+`RUN_V10_WINDOWS.bat` in this checkout. The frontend is `http://127.0.0.1:58423` and
+the API is `http://127.0.0.1:5265`. Use the mapped Z: checkout when invoking Flutter
+from PowerShell; Flutter's Windows batch wrapper cannot use a UNC working directory.
+The batch launchers support UNC paths through pushd.
+
+The backend development configuration allows this exact origin and generates account
+links to it. Check environment/user-secret overrides if emailed links use a different
+port. With a custom frontend URL, set both `Cors:AllowedOrigins` and
+`AccountLinks:BaseUrl` to the actual origin. Keep production HTTPS requirements intact.
+An anonymous `GET /api/auth/browser/csrf` returning 401 is the normal no-cookie state.
+After registration, follow the verification link, confirm it, then request and enter
+the six-digit login OTP. An unknown account or incorrect password deliberately returns
+`login_challenge_unavailable`; a correct password for an unverified account returns
+`email_verification_required`. Never log or commit emailed tokens or OTPs.
+
+The isolated acceptance environments below retain their separate ports and resources.
 
 ## Prerequisites
 
