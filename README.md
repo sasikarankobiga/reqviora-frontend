@@ -154,3 +154,35 @@ See V10_LOCKED_CHANGES_REPORT.md for all 12 approved corrections, limitations an
 
 
 </details>
+
+## Windows Quick Start
+
+### Prerequisites
+
+- Git
+- Flutter SDK
+- Google Chrome
+- Running REQVIORA backend
+
+### Clone and run
+
+    git clone -b Kobiga https://github.com/sasikarankobiga/reqviora-frontend.git
+    cd reqviora-frontend
+    .\RUN_V10_WINDOWS.bat
+
+Alternatively:
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_frontend_web.ps1
+
+Frontend URL: http://localhost:5310
+Backend API: http://127.0.0.1:5265
+
+The startup scripts use real backend integration with local demo mode disabled.
+
+### Verification
+
+    flutter analyze
+    flutter test
+
+Keep the backend running while using the frontend.
+Never store backend credentials in frontend source code.
