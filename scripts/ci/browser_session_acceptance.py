@@ -49,7 +49,7 @@ class SessionHandler(ReleaseHandler):
         super().do_GET()
 
 
-def mailbox(subject, address):
+def mailbox(subject, address, previous_message=None):
     for _ in range(45):
         with urlopen(f"{MAILPIT}/messages", timeout=5) as response:
             messages = json.load(response)["messages"]
@@ -59,10 +59,12 @@ def mailbox(subject, address):
             ):
                 continue
             message_id = message["ID"]
+            if message_id == previous_message:
+                continue
             if not re.fullmatch(r"[A-Za-z0-9_-]+", message_id):
                 raise RuntimeError("Invalid fixture message identifier")
             with urlopen(f"{MAILPIT}/message/{message_id}", timeout=5) as response:
-                return json.load(response)["Text"].strip()
+                return message_id, json.load(response)["Text"].strip()
         sleep(1)
     raise RuntimeError("Fixture email was not delivered")
 
@@ -142,13 +144,18 @@ def authenticate(page, address):
                            dict(login, displayName="Isolated browser session"))
     if not registration["verificationEmailSent"]:
         raise RuntimeError("Fixture registration email was not accepted")
-    link = mailbox("Verify your REQVIORA email", address)
+    _, link = mailbox("Verify your REQVIORA email", address)
     token = parse_qs(urlparse(link).query)["token"][0]
     request(page, "/api/account-security/email-verification/confirm", [204], {"token": token})
+    return sign_in(page, login)
+
+
+def sign_in(page, login, previous_message=None):
     challenge = request(page, "/api/auth/login/challenge", [200, 202], login)
-    otp = mailbox("REQVIORA login verification", address)
-    return request(page, "/api/auth/browser/login/challenge/verify", [200],
-                   dict(login, challengeId=challenge["challengeId"], otpCode=otp))
+    message_id, otp = mailbox("REQVIORA login verification", login["email"], previous_message)
+    session = request(page, "/api/auth/browser/login/challenge/verify", [200],
+                      dict(login, challengeId=challenge["challengeId"], otpCode=otp))
+    return session, message_id
 
 
 def create_project(page, session):
@@ -190,7 +197,7 @@ def check_cookie_security(page):
 
 
 def check_project_isolation(page, project, owner_id):
-    session = authenticate(page, "browser-session-second@example.test")
+    session, _ = authenticate(page, "browser-session-second@example.test")
     if session["userId"] == owner_id:
         raise RuntimeError("Project isolation requires two distinct accounts")
     path = f"/api/projects/{project}"
@@ -220,7 +227,7 @@ def exercise(playwright, profile):
         second = open_page(context, "/login")
         wait_route(first, "/login")
         wait_route(second, "/login")
-        owner = authenticate(first, ADDRESS)
+        owner, first_message = authenticate(first, ADDRESS)
         project = create_project(first, owner)
         check_cookie_security(first)
         # Start the second tab's restore in its own unchanged auth budget.
@@ -282,7 +289,15 @@ def exercise(playwright, profile):
         if parse_qs(urlparse(peer.url).query).get("from") != [builder]:
             raise RuntimeError("Logout did not preserve the protected destination")
         print("Browser restart restored the project, and logout invalidated the other tab", flush=True)
-        # This distinct account uses the same browser after logout and its own auth budget.
+        sleep(61)
+        signed_back_in, _ = sign_in(peer, dict(email=ADDRESS, password=PASSWORD), first_message)
+        if signed_back_in["userId"] != owner["userId"]:
+            raise RuntimeError("Signing in again did not restore the original user")
+        result = request(peer, f"/api/projects/{project}", [200], bearer=signed_back_in["accessToken"])
+        if result["name"] != PROJECT_NAME:
+            raise RuntimeError("Signing in again did not restore access to the saved project")
+        logout(peer)
+        print("Same-account re-login required a fresh emailed OTP and restored the saved project", flush=True)
         sleep(61)
         check_project_isolation(peer, project, owner["userId"])
 

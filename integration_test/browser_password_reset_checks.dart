@@ -6,6 +6,7 @@ import 'package:reqviora_frontend/core/auth/auth_session.dart';
 import 'package:reqviora_frontend/core/config/app_config.dart';
 import 'package:reqviora_frontend/core/network/api_client.dart';
 import 'package:reqviora_frontend/features/auth/data/auth_repository.dart';
+import 'package:reqviora_frontend/features/auth/domain/auth_error_message.dart';
 import 'package:reqviora_frontend/main.dart' as app;
 
 import 'browser_admin_mfa_checks.dart'
@@ -73,6 +74,13 @@ void registerPasswordResetCheck(
     expect(registration.verificationEmailSent, isTrue);
     await app.main();
     await wait(tester, field('auth-email'));
+
+    await enter('auth-email', address);
+    await enter('auth-password', original);
+    await tap(tester, field('auth-submit'));
+    await wait(tester, find.text(emailVerificationRequiredMessage));
+    expect(field('auth-otp'), findsNothing);
+    expect(authSession.authenticated, isFalse);
 
     await openEmailLink('Verify your REQVIORA email', '/verify-email');
     await tap(tester, field('security-submit'));

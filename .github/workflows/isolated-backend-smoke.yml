@@ -37,6 +37,7 @@ jobs:
           - 1025:1025
           - 8025:8025
     env:
+      BACKEND_ACCEPTANCE_SHA: 667a469d71e99df4794f968b90fff42402edb52f
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ReqvioraDatabase: Host=127.0.0.1;Port=5432;Database=reqviora_isolated_smoke;Username=postgres;Password=isolated_smoke_fixture
       Jwt__Key: isolated-smoke-fixture-signing-key-not-for-production
@@ -59,15 +60,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sasikarankobiga/reqviora-backend
-          ref: 9c40f6d7ef43f2e6af2e8e954654f83e732f2486
+          ref: ${{ env.BACKEND_ACCEPTANCE_SHA }}
           path: .backend
           persist-credentials: false
       - name: Verify checked-out backend identity
         working-directory: .backend
         run: |
-          expected=9c40f6d7ef43f2e6af2e8e954654f83e732f2486
           actual=$(git rev-parse HEAD)
-          test "$actual" = "$expected"
+          test "$actual" = "$BACKEND_ACCEPTANCE_SHA"
           echo "Backend acceptance commit: $actual"
       - uses: actions/setup-dotnet@v6
         with:
