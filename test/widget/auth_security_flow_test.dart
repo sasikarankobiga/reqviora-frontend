@@ -253,6 +253,10 @@ void main() {
     await openPage(tester, const AuthPage(), client);
     await submitLogin(tester);
 
+    final recovery = find.byKey(const ValueKey('auth-toggle-recovery-code'));
+    await tester.ensureVisible(recovery);
+    await tester.tap(recovery);
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('auth-otp')),
       '4a9c3f0e1b',

@@ -93,6 +93,7 @@ extension _AuthPageVerification on _AuthPageState {
                       showAuthenticatorCode = !showAuthenticatorCode;
 
                       if (!showAuthenticatorCode) {
+                        useRecoveryCode = false;
                         otpController.clear();
                       }
                     });
@@ -132,28 +133,38 @@ extension _AuthPageVerification on _AuthPageState {
         focusNode: otpFocus,
         enabled: !isLoading && !registrationComplete,
         keyboardType:
-            emailOtpRequired ? TextInputType.number : TextInputType.text,
+            useRecoveryCode ? TextInputType.text : TextInputType.number,
         textInputAction: TextInputAction.done,
         onFieldSubmitted: (_) => submitForm(),
-        autofillHints: const [AutofillHints.oneTimeCode],
+        autofillHints:
+            useRecoveryCode ? null : const [AutofillHints.oneTimeCode],
         inputFormatters: [
-          if (emailOtpRequired) FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(emailOtpRequired ? 6 : 10),
+          if (!useRecoveryCode) FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(useRecoveryCode ? 10 : 6),
         ],
         decoration: InputDecoration(
-          labelText: uiText(
-            context,
-            emailOtpRequired ? 'Email code' : 'Authenticator code',
-            emailOtpRequired ? 'மின்னஞ்சல் குறியீடு' : 'அங்கீகாரக் குறியீடு',
-          ),
+          labelText:
+              useRecoveryCode
+                  ? uiText(context, 'Recovery code', 'மீட்புக் குறியீடு')
+                  : uiText(
+                    context,
+                    emailOtpRequired ? 'Email code' : 'Authenticator code',
+                    emailOtpRequired
+                        ? 'மின்னஞ்சல் குறியீடு'
+                        : 'அங்கீகாரக் குறியீடு',
+                  ),
           helperText: uiText(
             context,
             emailOtpRequired
                 ? 'Enter the six-digit sign-in code.'
-                : 'Enter your authenticator code or a saved recovery code.',
+                : useRecoveryCode
+                ? 'Enter a saved recovery code.'
+                : 'Enter the code from your authenticator app.',
             emailOtpRequired
                 ? 'ஆறு இலக்க உள்நுழைவுக் குறியீட்டை உள்ளிடவும்.'
-                : 'அங்கீகார செயலியின் குறியீடு அல்லது சேமித்த மீட்புக் குறியீட்டை உள்ளிடவும்.',
+                : useRecoveryCode
+                ? 'சேமித்த மீட்புக் குறியீட்டை உள்ளிடவும்.'
+                : 'அங்கீகார செயலியிலுள்ள குறியீட்டை உள்ளிடவும்.',
           ),
           helperMaxLines: 2,
           prefixIcon: const Icon(Icons.security_outlined),
@@ -162,22 +173,53 @@ extension _AuthPageVerification on _AuthPageState {
           if (_requestingNewCode) return null;
           final code = (value ?? '').trim();
 
-          if (RegExp(r'^\d{6}$').hasMatch(code)) return null;
-          if (emailOtpRequired) {
+          if (useRecoveryCode) {
+            if (RegExp(r'^[0-9a-fA-F]{10}$').hasMatch(code)) return null;
             return uiText(
               context,
-              'Enter a valid 6-digit code',
-              'சரியான 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
+              'Enter a valid 10-character recovery code',
+              'சரியான 10 எழுத்து மீட்புக் குறியீட்டை உள்ளிடவும்',
             );
           }
-          if (RegExp(r'^[0-9a-fA-F]{10}$').hasMatch(code)) return null;
+          if (RegExp(r'^\d{6}$').hasMatch(code)) return null;
           return uiText(
             context,
-            'Enter a 6-digit authenticator code or a 10-character recovery code',
-            '6 இலக்க அங்கீகாரக் குறியீடு அல்லது 10 எழுத்து மீட்புக் குறியீட்டை உள்ளிடவும்',
+            'Enter a valid 6-digit code',
+            'சரியான 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
           );
         },
       ),
+      if (showAuthenticatorCode)
+        TextButton(
+          key: const ValueKey('auth-toggle-recovery-code'),
+          onPressed:
+              isLoading
+                  ? null
+                  : () {
+                    _updateAuthState(() {
+                      useRecoveryCode = !useRecoveryCode;
+                      otpController.clear();
+                      errorMessage = null;
+                    });
+                    otpFocus.requestFocus();
+                  },
+          child:
+              useRecoveryCode
+                  ? Text(
+                    uiText(
+                      context,
+                      'Use an authenticator code',
+                      'அங்கீகாரக் குறியீட்டைப் பயன்படுத்தவும்',
+                    ),
+                  )
+                  : Text(
+                    uiText(
+                      context,
+                      'Use a recovery code',
+                      'மீட்புக் குறியீட்டைப் பயன்படுத்தவும்',
+                    ),
+                  ),
+        ),
       if (emailOtpRequired)
         TextButton(
           onPressed:
