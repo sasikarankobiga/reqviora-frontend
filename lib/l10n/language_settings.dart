@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'advanced_tamil_labels.dart';
 import 'language_preference_stub.dart'
-    if (dart.library.html) 'language_preference_web.dart'
+    if (dart.library.js_interop) 'language_preference_web.dart'
     as preference;
 export 'advanced_tamil_labels.dart';
 

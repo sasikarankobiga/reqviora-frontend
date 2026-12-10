@@ -1,1 +1,2 @@
-Future<String?> pickStudioLogo() async => throw UnsupportedError('Logo upload is supported in Flutter Web only.');
+Future<String?> pickStudioLogo({Object? picker}) async =>
+    throw UnsupportedError('Logo upload is supported in Flutter Web only.');

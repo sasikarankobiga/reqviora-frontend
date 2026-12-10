@@ -1,11 +1,10 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:html' as html;
+import 'package:web/web.dart' as web;
 
 const _key = 'reqviora.language.v1';
 
 String? readLanguagePreference() {
   try {
-    final value = html.window.localStorage[_key];
+    final value = web.window.localStorage.getItem(_key);
     return value == 'en' || value == 'ta' ? value : null;
   } catch (_) {
     return null;
@@ -15,7 +14,7 @@ String? readLanguagePreference() {
 void saveLanguagePreference(String language) {
   if (language != 'en' && language != 'ta') return;
   try {
-    html.window.localStorage[_key] = language;
+    web.window.localStorage.setItem(_key, language);
   } catch (_) {
     // Language switching remains available for this session.
   }
@@ -23,7 +22,7 @@ void saveLanguagePreference(String language) {
 
 void clearLanguagePreference() {
   try {
-    html.window.localStorage.remove(_key);
+    web.window.localStorage.removeItem(_key);
   } catch (_) {
     // Storage access may be disabled by the browser.
   }

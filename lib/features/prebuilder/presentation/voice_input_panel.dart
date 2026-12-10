@@ -17,7 +17,7 @@ import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/domain/workspace.dart';
 import '../../workspace/domain/source_picker.dart';
 import '../../workspace/data/browser_audio_picker_stub.dart'
-    if (dart.library.html) '../../workspace/data/browser_audio_picker.dart'
+    if (dart.library.js_interop) '../../workspace/data/browser_audio_picker.dart'
     as audio_picker;
 
 class VoiceInputPanel extends ConsumerStatefulWidget {
