@@ -49,7 +49,7 @@ extension _AuthPageSubmission on _AuthPageState {
         await repository.signIn(
           emailController.text.trim(),
           passwordController.text,
-          otpCode: otpController.text.trim(),
+          otpCode: otpController.text.trim().toLowerCase(),
         );
 
         if (!mounted) return;

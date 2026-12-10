@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/language_settings.dart';
+import '../domain/auth_error_message.dart';
 
 /// Localizes known safe authentication messages at rendering time.
 /// Does not expose raw exceptions or change backend status codes.
@@ -20,6 +21,9 @@ String localizedAuthError(BuildContext context, String message) {
             'Please check your credentials and account status.':
         'உள்நுழைவு தோல்வியடைந்தது. '
         'உள்நுழைவு விவரங்களையும் கணக்கு நிலையையும் சரிபார்க்கவும்.',
+    emailVerificationRequiredMessage:
+        'உள்நுழையும் முன் உங்கள் மின்னஞ்சலை உறுதிப்படுத்தவும். '
+        'உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும் அல்லது புதிய உறுதிப்படுத்தல் மின்னஞ்சலைக் கோரவும்.',
     'Your account does not have permission '
             'to complete this action.':
         'இந்தச் செயலை முடிக்க உங்கள் கணக்கிற்கு அனுமதி இல்லை.',

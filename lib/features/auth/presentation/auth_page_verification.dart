@@ -131,13 +131,14 @@ extension _AuthPageVerification on _AuthPageState {
         controller: otpController,
         focusNode: otpFocus,
         enabled: !isLoading && !registrationComplete,
-        keyboardType: TextInputType.number,
+        keyboardType:
+            emailOtpRequired ? TextInputType.number : TextInputType.text,
         textInputAction: TextInputAction.done,
         onFieldSubmitted: (_) => submitForm(),
         autofillHints: const [AutofillHints.oneTimeCode],
         inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(6),
+          if (emailOtpRequired) FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(emailOtpRequired ? 6 : 10),
         ],
         decoration: InputDecoration(
           labelText: uiText(
@@ -149,10 +150,10 @@ extension _AuthPageVerification on _AuthPageState {
             context,
             emailOtpRequired
                 ? 'Enter the six-digit sign-in code.'
-                : 'Enter the code from your authenticator app.',
+                : 'Enter your authenticator code or a saved recovery code.',
             emailOtpRequired
                 ? 'ஆறு இலக்க உள்நுழைவுக் குறியீட்டை உள்ளிடவும்.'
-                : 'அங்கீகார செயலியிலுள்ள குறியீட்டை உள்ளிடவும்.',
+                : 'அங்கீகார செயலியின் குறியீடு அல்லது சேமித்த மீட்புக் குறியீட்டை உள்ளிடவும்.',
           ),
           helperMaxLines: 2,
           prefixIcon: const Icon(Icons.security_outlined),
@@ -161,13 +162,20 @@ extension _AuthPageVerification on _AuthPageState {
           if (_requestingNewCode) return null;
           final code = (value ?? '').trim();
 
-          return RegExp(r'^\d{6}$').hasMatch(code)
-              ? null
-              : uiText(
-                context,
-                'Enter a valid 6-digit code',
-                'சரியான 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
-              );
+          if (RegExp(r'^\d{6}$').hasMatch(code)) return null;
+          if (emailOtpRequired) {
+            return uiText(
+              context,
+              'Enter a valid 6-digit code',
+              'சரியான 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
+            );
+          }
+          if (RegExp(r'^[0-9a-fA-F]{10}$').hasMatch(code)) return null;
+          return uiText(
+            context,
+            'Enter a 6-digit authenticator code or a 10-character recovery code',
+            '6 இலக்க அங்கீகாரக் குறியீடு அல்லது 10 எழுத்து மீட்புக் குறியீட்டை உள்ளிடவும்',
+          );
         },
       ),
       if (emailOtpRequired)

@@ -1,5 +1,8 @@
 import '../../../core/network/api_client.dart';
 
+const emailVerificationRequiredMessage =
+    'Verify your email before signing in. Check your inbox or request a new verification email.';
+
 /// User-friendly authentication errors.
 /// Backend HTTP status codes are preserved by ApiException.
 String authErrorMessage(Object error) {
@@ -18,6 +21,10 @@ String authErrorMessage(Object error) {
           'Please review your details and try again.';
 
     case 401:
+      if (error.message == 'email_verification_required' ||
+          error.message == 'email_verification_required (HTTP 401)') {
+        return emailVerificationRequiredMessage;
+      }
       return 'Sign in was unsuccessful. '
           'Please check your credentials and account status.';
 

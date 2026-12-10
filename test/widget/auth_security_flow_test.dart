@@ -216,6 +216,54 @@ void main() {
     expect(authSession.authenticated, isFalse);
   });
 
+  testWidgets(
+    'Unverified login explains how to recover without opening a session',
+    (tester) async {
+      final client = MockClient((request) async {
+        expect(request.url.path, '/api/auth/login/challenge');
+        return http.Response('{"code":"email_verification_required"}', 401);
+      });
+      await openPage(tester, const AuthPage(), client);
+      await submitLogin(tester);
+
+      expect(
+        find.text(
+          'Verify your email before signing in. Check your inbox or request a new verification email.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Request email verification'), findsOneWidget);
+      expect(find.byKey(const ValueKey('auth-otp')), findsNothing);
+      expect(authSession.authenticated, isFalse);
+    },
+  );
+
+  testWidgets('Administrator sign-in accepts a ten-character recovery code', (
+    tester,
+  ) async {
+    String? submittedCode;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/login/challenge') {
+        return http.Response('{"code":"admin_mfa_required"}', 202);
+      }
+      expect(request.url.path, '/api/auth/login');
+      submittedCode = (jsonDecode(request.body) as Map)['otpCode'] as String;
+      return http.Response('{"code":"invalid_credentials"}', 401);
+    });
+    await openPage(tester, const AuthPage(), client);
+    await submitLogin(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('auth-otp')),
+      '4a9c3f0e1b',
+    );
+    final submit = find.byKey(const ValueKey('auth-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(submittedCode, '4a9c3f0e1b');
+  });
+
   testWidgets('Invalid credentials do not reveal OTP input', (tester) async {
     var requests = 0;
 
@@ -533,7 +581,10 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
 
-    expect(find.text('Password changed. Sign in using your new password.'), findsOneWidget);
+    expect(
+      find.text('Password changed. Sign in using your new password.'),
+      findsOneWidget,
+    );
     expect(find.byType(TextFormField), findsNothing);
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
     expect(requests, 1);
