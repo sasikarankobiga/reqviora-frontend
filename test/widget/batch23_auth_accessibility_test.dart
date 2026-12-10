@@ -60,7 +60,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('MFA focus and numeric input work in $language', (
+    testWidgets('MFA focus and authenticator or recovery input work in $language', (
       tester,
     ) async {
       await openPage(tester, language);
@@ -79,14 +79,21 @@ void main() {
       );
 
       expect(editable.focusNode.hasFocus, isTrue);
-      expect(editable.keyboardType, TextInputType.number);
+      expect(editable.keyboardType, TextInputType.text);
       expect(editable.textInputAction, TextInputAction.done);
       expect(editable.autofillHints, contains(AutofillHints.oneTimeCode));
 
-      await tester.enterText(otp, '12a345678');
+      await tester.enterText(otp, '123456');
       await tester.pump();
-
       expect(field.controller?.text, '123456');
+      expect(field.validator?.call('123456'), isNull);
+
+      await tester.enterText(otp, 'a1b2c3d4e5f6');
+      await tester.pump();
+      expect(field.controller?.text, 'a1b2c3d4e5');
+      expect(field.validator?.call('a1b2c3d4e5'), isNull);
+      expect(field.validator?.call('12a345'), isNotNull);
+      expect(field.validator?.call('zzzzzzzzzz'), isNotNull);
 
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
