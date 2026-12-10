@@ -1,18 +1,24 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:html' as html;
 import 'dart:convert';
-import 'dart:typed_data';
-Future<String?> pickStudioLogo() async {
-  final input=html.FileUploadInputElement()..accept='image/png,image/jpeg,image/webp';
-  input.click();
-  await input.onChange.first;
-  final file=input.files?.firstOrNull;
-  if(file==null)return null;
-  if(file.size>500000)throw StateError('Logo exceeds 500 KB limit.');
-  if(!['image/png','image/jpeg','image/webp'].contains(file.type))throw StateError('Choose PNG, JPG or WEBP.');
-  final reader=html.FileReader()..readAsArrayBuffer(file);
-  await reader.onLoad.first;
-  final bytes=reader.result;
-  if(bytes is! ByteBuffer)throw StateError('Cannot read logo.');
-  return 'data:${file.type};base64,${base64Encode(Uint8List.view(bytes))}';
+
+import 'package:web/web.dart' as web;
+
+import '../../workspace/data/browser_file_picker.dart';
+
+Future<String?> pickStudioLogo({web.HTMLInputElement? picker}) async {
+  const types = ['image/png', 'image/jpeg', 'image/webp'];
+  String? contentType;
+  final file = await pickBrowserFile(
+    accept: types.join(','),
+    maxBytes: 500000,
+    sizeError: 'Choose a logo no larger than 500 KB.',
+    picker: picker,
+    validate: (file) {
+      if (!types.contains(file.type)) {
+        throw StateError('Choose PNG, JPG or WEBP.');
+      }
+      contentType = file.type;
+    },
+  );
+  if (file == null) return null;
+  return 'data:$contentType;base64,${base64Encode(file.bytes)}';
 }

@@ -24,7 +24,9 @@ extension _StorageReviewView on _AdminStorageReviewPageState {
               OutlinedButton.icon(
                 onPressed: _busy ? null : _chooseDay,
                 icon: const Icon(Icons.calendar_today),
-                label: Text('UTC day: $_date'),
+                label: Text(
+                  uiText(context, 'UTC day: $_date', 'UTC நாள்: $_date'),
+                ),
               ),
               FilterChip(
                 label: Text(

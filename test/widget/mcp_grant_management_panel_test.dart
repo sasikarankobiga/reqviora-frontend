@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:reqviora_frontend/core/auth/auth_session.dart';
@@ -54,6 +55,7 @@ void main() {
 
   Future<void> open(
     WidgetTester tester, {
+    String language = 'en',
     bool enabled = true,
     bool canManage = true,
     List<McpApprovedRevision>? revisions,
@@ -63,6 +65,9 @@ void main() {
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: Locale(language),
+        supportedLocales: const [Locale('en'), Locale('ta')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -124,6 +129,41 @@ void main() {
 
     expect(createButton, findsNothing);
     expect(revokeButton(grantId), findsNothing);
+  });
+
+  testWidgets('Grant feedback follows locale and hides private errors', (
+    tester,
+  ) async {
+    Future<void> fail(String id) async {
+      expect(id, grantId);
+      throw StateError('private-server-diagnostic');
+    }
+
+    final existingGrants = [grant()];
+    await open(tester, language: 'ta', grants: existingGrants, onRevoke: fail);
+    expect(find.text('அனுமதி: $grantId'), findsOneWidget);
+    expect(find.text('நிலை: செயலில் உள்ளது'), findsOneWidget);
+    await tap(tester, revokeButton(grantId));
+    expect(
+      find.text('இந்த அனுமதியுடன் தொடர்புடைய அணுகல் நீக்கப்படும். தொடரவா?'),
+      findsOneWidget,
+    );
+    await tap(tester, confirmButton);
+    expect(
+      find.text(
+        'செயலை உறுதிப்படுத்த முடியவில்லை. அணுகல் அனுமதிகளை மீண்டும் ஏற்றவும்.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private-server-diagnostic'), findsNothing);
+
+    await open(tester, language: 'en', grants: existingGrants, onRevoke: fail);
+    expect(
+      find.text('Operation could not be confirmed. Reload grants.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private-server-diagnostic'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Permission denial hides grant data and operations', (

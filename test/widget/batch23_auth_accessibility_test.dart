@@ -60,41 +60,61 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('MFA focus and numeric input work in $language', (
-      tester,
-    ) async {
-      await openPage(tester, language);
+    testWidgets(
+      'MFA focus and authenticator or recovery input work in $language',
+      (tester) async {
+        await openPage(tester, language);
 
-      final toggle = find.byKey(const ValueKey('auth-toggle-mfa'));
+        final toggle = find.byKey(const ValueKey('auth-toggle-mfa'));
 
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
 
-      final otp = find.byKey(const ValueKey('auth-otp'));
-      final field = tester.widget<TextFormField>(otp);
+        final otp = find.byKey(const ValueKey('auth-otp'));
+        final field = tester.widget<TextFormField>(otp);
 
-      final editable = tester.widget<EditableText>(
-        find.descendant(of: otp, matching: find.byType(EditableText)),
-      );
+        final editable = tester.widget<EditableText>(
+          find.descendant(of: otp, matching: find.byType(EditableText)),
+        );
 
-      expect(editable.focusNode.hasFocus, isTrue);
-      expect(editable.keyboardType, TextInputType.number);
-      expect(editable.textInputAction, TextInputAction.done);
-      expect(editable.autofillHints, contains(AutofillHints.oneTimeCode));
+        expect(editable.focusNode.hasFocus, isTrue);
+        expect(editable.keyboardType, TextInputType.number);
+        expect(editable.textInputAction, TextInputAction.done);
+        expect(editable.autofillHints, contains(AutofillHints.oneTimeCode));
 
-      await tester.enterText(otp, '12a345678');
-      await tester.pump();
+        await tester.enterText(otp, '12a345678');
+        await tester.pump();
+        expect(field.controller?.text, '123456');
+        expect(field.validator?.call('123456'), isNull);
 
-      expect(field.controller?.text, '123456');
+        final recoveryToggle = find.byKey(
+          const ValueKey('auth-toggle-recovery-code'),
+        );
+        await tester.ensureVisible(recoveryToggle);
+        await tester.tap(recoveryToggle);
+        await tester.pumpAndSettle();
+        final recoveryField = tester.widget<TextFormField>(otp);
+        final recoveryInput = tester.widget<EditableText>(
+          find.descendant(of: otp, matching: find.byType(EditableText)),
+        );
+        expect(recoveryInput.focusNode.hasFocus, isTrue);
+        expect(recoveryInput.keyboardType, TextInputType.text);
+        await tester.enterText(otp, 'a1b2c3d4e5f6');
+        await tester.pump();
+        expect(recoveryField.controller?.text, 'a1b2c3d4e5');
+        expect(recoveryField.validator?.call('a1b2c3d4e5'), isNull);
+        expect(recoveryField.validator?.call('12a345'), isNotNull);
+        expect(recoveryField.validator?.call('zzzzzzzzzz'), isNotNull);
 
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
 
-      expect(otp, findsNothing);
-      expect(field.controller?.text, isEmpty);
-      expect(tester.takeException(), isNull);
-    });
+        expect(otp, findsNothing);
+        expect(field.controller?.text, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

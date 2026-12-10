@@ -1,8 +1,57 @@
 # REQVIORA consolidated implementation checklist
 
-2026-12-09 — final submission verification. Work on the existing Kobiga branches only.
+## Current academic submission scope — 09 December 2026
 
-## Final submission checkpoint
+This decision supersedes inconsistent historical holds below.
+
+| Item | Disposition |
+| --- | --- |
+| OCR hosted live verification | **DEFERRED — Future Production Activation** |
+| ClamAV target activation | **DEFERRED — Future Production Activation** |
+| Existing OCR/scanner implementation, configuration and automated tests | Retained; not a live activation claim |
+| Mandatory file security | Retained; rejected or unscanned files must not be treated as accepted |
+| Voice live English/Tamil acceptance | Open; must not be deferred under the OCR/ClamAV decision |
+| Second Brain and localization | Continue implementation and verification |
+| Payment | Dummy mode |
+| Hosting | HOLD |
+
+Added English/Tamil unavailable-service guidance to Studio upload and extraction and legacy Prebuilder upload. Errors never imply successful upload, scanning or extraction. Backend authorization, consent and mandatory scan behavior are unchanged. Existing local demo behavior is not evidence of live scanning.
+
+The previous frontend candidate `31045a7` failed static analysis on one missing brace in Second Brain impact traversal ([run](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48332701077)); corrected the reported lint without suppressing analysis. Added focused unavailability message regression tests. The paired workflow references backend `9c40f6d7ef43f2e6af2e8e954654f83e732f2486`. Final comprehensive exact-head CI and independent review remain required. Academic readiness is not yet certified; production readiness remains separate and open.
+
+## Continuation — read-only Second Brain impact review
+
+- Implemented an advisory requirement → feature → screen → component → action → route/direct destination view from an integrity-verified approved snapshot. The UI is English/Tamil; IDs, approved revisions, archive bytes and existing API contracts are preserved.
+- Reciprocal ownership checks exclude unrelated components/actions and mismatched navigation sources. Added unit regressions for unrelated actions, missing data, duplicate identity and route ownership.
+- Explicit action-to-requirement assignments and automatic edit propagation remain separate product decisions. This view does not mutate or approve any revision.
+- Exact-head checks and independent review are required before merge.
+
+## Continuation — prebuilder, administration and legacy workspace
+
+- Localized input validation, source notices and counts, voice feedback, document headings, review summaries, incident priority/status presentation, and legacy Blueprint instructions and operation notices. API values and authored content remain unchanged.
+- Added localization regression assertions for input validation and incident status.
+- Integration pins backend candidate `057565bad2f6cd61236bad7d72a693e0c5077149`. Exact-head checks and application-wide acceptance remain open.
+
+## Continuation — MCP access management localization
+
+- Localized remaining grant status, empty and authorization labels, duration, metadata labels, confirmation descriptions, credential safety guidance, and operation feedback. The feedback is resolved at render time so switching locale does not repeat a grant request. API IDs, credential content, callbacks, access restrictions, and existing security tests are preserved.
+- Added a Tamil-to-English widget regression covering revocation failure, translated confirmation, stable grant identity and suppression of private server diagnostics.
+- Source and regression test delivered together; exact-head Flutter analysis, tests and paired checks are required before accepting the change.
+
+## Master reconciliation checkpoint — 09 December 2026
+
+| State | Work | Evidence or gate |
+| --- | --- | --- |
+| Completed | Reconcile the previously verified frontend | PR #85 merged into `develop` at `6228deddde50b44994480fcd54020649ce85f021`. Post-merge frontend full CI and all eight paired integration suites passed. [PR #85](https://github.com/sasikarankobiga/reqviora-frontend/pull/85) · [Full CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48317988239) · [Paired checks](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48317988129) |
+| Completed | Fix supported frontend recovery paths | Incident edit conflicts show localized guidance, block writes with the stale revision, and conceal the incident on session change. Second Brain load failures update when the locale changes, and reload recovers normally. AI policy consent supports English and Tamil controls and safe conflict messaging. Seven focused widget tests passed. |
+| Completed | Localize remaining labels in affected paths | Localized storage review, revision/restore prompts, account and demo warnings, voice limits, Second Brain, MCP revision selection, and builder feature coverage. Policy text, user-supplied values, IDs and API enum values stay as supplied. |
+| Completed | Pin the exact backend candidate | Checkout and SHA assertion both reference `4e577d8dfe011789f8553475c4f910cd3c0c40c0`. [Backend PR #84](https://github.com/sasikarankobiga/reqviora-backend/pull/84) · [Backend phase register](https://github.com/sasikarankobiga/reqviora-backend/blob/4e577d8dfe011789f8553475c4f910cd3c0c40c0/docs/handover/DOC-08_Completed_and_Pending_Work.md) |
+| Pending at commit time | Exact-head CI and merge | Check the two builds, all eight paired jobs, and manual profile picker. Require an independent PR review before merging and run post-merge checks on `develop`. Automatic full testing is active. [Actions for Kobiga](https://github.com/sasikarankobiga/reqviora-frontend/actions?query=branch%3AKobiga) |
+| Pending | Full localization and user acceptance | The source sweep covered auth, administration, billing and payments, Builder and Studio, workspace, Second Brain, project and prebuilder modules. Remaining copy is concentrated in the legacy authoring, prebuilder, admin and MCP screens, plus dynamic diagnostics. Full Tamil screenshot/overflow and accessibility acceptance is open. |
+| Blocked | Action-level requirement and edit-impact rules | The backend validates route ownership. Product must define explicit action-to-requirement mapping semantics, propagation, duplicate handling and approval severity before stricter validation is introduced. |
+| Blocked or deferred | Hosted providers and production configuration | Approved service credentials and infrastructure, live DB history and backup, production policy and independent release acceptance are outstanding. Hosting stays on hold. |
+
+## Historical submission checkpoint
 
 - [x] Fetched both remote candidate heads and verified that the local candidates matched. Backend was `4da116756f06b8774e63ac0c7bc4b834ee8b5a60` and frontend was `8c76b4b25331991c65c7a2218db5116713c19421`.
 - [x] Confirmed automatic full CI on both Kobiga branches with push-triggered runs. Backend Debug/Release, both native database suites, contracts, audit, secret scan and the production Docker build passed. Frontend static analysis, Flutter tests, JavaScript and Wasm builds, browser launch checks and G1 contracts passed. This evidence applies to the fetched commits above. [Backend CI](https://github.com/sasikarankobiga/reqviora-backend/actions/runs/48308022515) · [Frontend CI](https://github.com/sasikarankobiga/reqviora-frontend/actions/runs/48308147161)

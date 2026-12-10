@@ -100,15 +100,18 @@ extension _IntakePart1 on _StudioIntakePageState {
                       'ஆவண உரை பிரித்தெடுக்கப்பட்டது. பகுப்பாய்வுக்கு முன் சரிபார்க்கவும் அல்லது திருத்தவும்.',
                     ),
       );
-    } catch (_) {
+    } catch (failure) {
       if (currentOperation()) {
+        final unavailable = documentUploadAvailabilityMessage(failure);
         _refreshIntake(
           () =>
-              notice = uiText(
-                context,
-                'Upload failed. Check the document and try again.',
-                'பதிவேற்றம் தோல்வியடைந்தது. ஆவணத்தை சரிபார்த்து மீண்டும் முயலவும்.',
-              ),
+              notice = unavailable == null
+                  ? uiText(
+                    context,
+                    'Upload failed. Check the document and try again.',
+                    'பதிவேற்றம் தோல்வியடைந்தது. ஆவணத்தை சரிபார்த்து மீண்டும் முயலவும்.',
+                  )
+                  : localizedLabel(context, unavailable),
         );
       }
     } finally {
@@ -196,15 +199,18 @@ extension _IntakePart1 on _StudioIntakePageState {
           !originalDraft.approved &&
           originalDraft.documentIds[name] == id &&
           originalDraft.sourceTexts[name] == originalText) {
+        final unavailable = documentExtractionAvailabilityMessage(e);
         _refreshIntake(
           () =>
-              notice = uiText(
-                context,
-                isExternalAiConsentError(e)
-                    ? externalAiConsentMessage
-                    : 'Document is uploaded, but extraction failed. Try again.',
-                'ஆவணம் பதிவேற்றப்பட்டது. ஆனால் உரையைப் பிரித்தெடுக்க முடியவில்லை. மீண்டும் முயலவும்.',
-              ),
+              notice = unavailable == null
+                  ? uiText(
+                    context,
+                    isExternalAiConsentError(e)
+                        ? externalAiConsentMessage
+                        : 'Document is uploaded, but extraction failed. Try again.',
+                    'ஆவணம் பதிவேற்றப்பட்டது. ஆனால் உரையைப் பிரித்தெடுக்க முடியவில்லை. மீண்டும் முயலவும்.',
+                  )
+                  : localizedLabel(context, unavailable),
         );
       }
     } finally {

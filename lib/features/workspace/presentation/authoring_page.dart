@@ -665,7 +665,7 @@ class _ItemEditorState extends State<_ItemEditor> {
       builder:
           (c) => AlertDialog(
             title: const LocalizedUiText('Remove this item?'),
-            content: const Text(
+            content: const LocalizedUiText(
               'Linked screens/routes/components may become invalid. Validation will flag dependencies.',
             ),
             actions: [
@@ -755,24 +755,44 @@ class _ItemEditorState extends State<_ItemEditor> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Feature coverage: ${coverage.mappedFeatures}/${coverage.totalFeatures} mapped',
+                      uiText(
+                        context,
+                        'Feature coverage: ${coverage.mappedFeatures}/${coverage.totalFeatures} mapped',
+                        'அம்ச இணைப்புகள்: ${coverage.mappedFeatures}/${coverage.totalFeatures}',
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (coverage.unmappedFeatureNames.isNotEmpty)
                       Text(
-                        'Unmapped features: ${coverage.unmappedFeatureNames.join(', ')}',
+                        uiText(
+                          context,
+                          'Unmapped features: ${coverage.unmappedFeatureNames.join(', ')}',
+                          'இணைக்கப்படாத அம்சங்கள்: ${coverage.unmappedFeatureNames.join(', ')}',
+                        ),
                       ),
                     if (coverage.screensWithoutFeatures > 0)
                       Text(
-                        'Screens without feature mappings: ${coverage.screensWithoutFeatures}',
+                        uiText(
+                          context,
+                          'Screens without feature mappings: ${coverage.screensWithoutFeatures}',
+                          'அம்சங்கள் இணைக்கப்படாத திரைகள்: ${coverage.screensWithoutFeatures}',
+                        ),
                       ),
                     if (coverage.invalidFeatureReferences > 0)
                       Text(
-                        'Invalid feature references: ${coverage.invalidFeatureReferences}',
+                        uiText(
+                          context,
+                          'Invalid feature references: ${coverage.invalidFeatureReferences}',
+                          'செல்லாத அம்சக் குறிப்புகள்: ${coverage.invalidFeatureReferences}',
+                        ),
                       ),
                     if (BuilderQualityChecks.duplicateNames(items).isNotEmpty)
                       Text(
-                        'Duplicate screen names: ${BuilderQualityChecks.duplicateNames(items).join(', ')}',
+                        uiText(
+                          context,
+                          'Duplicate screen names: ${BuilderQualityChecks.duplicateNames(items).join(', ')}',
+                          'மீண்டும் வரும் திரைப் பெயர்கள்: ${BuilderQualityChecks.duplicateNames(items).join(', ')}',
+                        ),
                       ),
                   ],
                 ),
@@ -1188,20 +1208,20 @@ class _ItemDialogState extends State<_ItemDialog> {
           input('purpose', 'Screen purpose', lines: 2),
           const SizedBox(height: 8),
           input('accessRoles', 'Access roles (comma-separated)'),
-          const Text(
-            'Leave empty for all roles. Example: Admin, Manager',
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
+          Text(
+            localizedLabel(context, 'Leave empty for all roles. Example: Admin, Manager'),
+            style: const TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Map features to this screen',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          Text(
+            localizedLabel(context, 'Map features to this screen'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 9),
           if (features.isEmpty)
-            const Text(
-              'Add features first',
-              style: TextStyle(color: AppColors.muted),
+            Text(
+              localizedLabel(context, 'Add features first'),
+              style: const TextStyle(color: AppColors.muted),
             ),
           Wrap(
             spacing: 7,
@@ -1427,9 +1447,9 @@ class _ItemDialogState extends State<_ItemDialog> {
               onChanged: (value) => setState(() => componentEnabled = value),
             ),
           const Divider(height: 30),
-          const Text(
-            'Conditional Visibility',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          Text(
+            localizedLabel(context, 'Conditional Visibility'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -2011,7 +2031,7 @@ class _ThemeEditorState extends State<_ThemeEditor> {
               final valid = RegExp(r'^#[A-Fa-f0-9]{6}$').hasMatch(color);
 
               if (!valid) {
-                return const Text(
+                return const LocalizedUiText(
                   'Enter a valid primary color to check contrast.',
                 );
               }
@@ -3081,7 +3101,7 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
-                InlineError(error!),
+                InlineError(localizedLabel(context, error!)),
               ],
             ],
           ),
@@ -3162,9 +3182,9 @@ class _BlueprintEditorState extends ConsumerState<_BlueprintEditor> {
           ],
           if (draftBlueprint != null) ...[
             const SizedBox(height: 8),
-            const Text(
-              'Unsaved local preview changes - Backend not updated',
-              key: ValueKey('step07-unsaved-notice'),
+            Text(
+              localizedLabel(context, 'Unsaved local preview changes - Backend not updated'),
+              key: const ValueKey('step07-unsaved-notice'),
             ),
           ],
           const SizedBox(height: 12),
@@ -3866,11 +3886,11 @@ class _ValidationEditorState extends ConsumerState<_ValidationEditor> {
                 ),
               ),
 
-          if (message != null) ...[const SizedBox(height: 12), Text(message!)],
+          if (message != null) ...[const SizedBox(height: 12), Text(localizedLabel(context, message!))],
 
           if (error != null) ...[
             const SizedBox(height: 12),
-            InlineError(error!),
+            InlineError(localizedLabel(context, error!)),
           ],
         ],
       ),

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'blueprint_recovery_storage_stub.dart'
-    if (dart.library.html) 'blueprint_recovery_storage_web.dart'
+    if (dart.library.js_interop) 'blueprint_recovery_storage_web.dart'
     as storage;
 
 /// Best-effort recovery for unsaved Blueprint edits.

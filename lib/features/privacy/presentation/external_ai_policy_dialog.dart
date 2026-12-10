@@ -13,18 +13,20 @@ class ExternalAiPolicyButton extends ConsumerWidget {
   final bool disabled;
   @override
   Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
-    onPressed: disabled || !authSession.authenticated
-        ? null
-        : () {
-            showDialog<void>(
-              context: context,
-              builder: (_) => ExternalAiPolicyDialog(
-                repository: ExternalAiPolicyRepository(
-                  ref.read(apiClientProvider),
-                ),
-              ),
-            );
-          },
+    onPressed:
+        disabled || !authSession.authenticated
+            ? null
+            : () {
+              showDialog<void>(
+                context: context,
+                builder:
+                    (_) => ExternalAiPolicyDialog(
+                      repository: ExternalAiPolicyRepository(
+                        ref.read(apiClientProvider),
+                      ),
+                    ),
+              );
+            },
     icon: const Icon(Icons.policy_outlined),
     label: Text(
       uiText(
@@ -43,11 +45,13 @@ class ExternalAiPolicyDialog extends StatefulWidget {
   State<ExternalAiPolicyDialog> createState() => _ExternalAiPolicyDialogState();
 }
 
+enum _PolicyFailure { unavailable, changed, unconfirmed }
+
 class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
   ExternalAiPolicy? policy;
   bool busy = true;
   bool reviewed = false;
-  String? error;
+  _PolicyFailure? error;
 
   @override
   void initState() {
@@ -67,10 +71,7 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
       if (mounted) setState(() => policy = result);
     } catch (_) {
       if (mounted) {
-        setState(
-          () => error =
-              'Policy unavailable. Reload to review the current version.',
-        );
+        setState(() => error = _PolicyFailure.unavailable);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -97,9 +98,10 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
         setState(() {
           policy = null;
           reviewed = false;
-          error = failure.statusCode == 409
-              ? 'The policy changed. Reload and review the new version.'
-              : 'Decision not confirmed. Reload to verify the current status.';
+          error =
+              failure.statusCode == 409
+                  ? _PolicyFailure.changed
+                  : _PolicyFailure.unconfirmed;
         });
       }
     } catch (_) {
@@ -107,8 +109,7 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
         setState(() {
           policy = null;
           reviewed = false;
-          error =
-              'Decision not confirmed. Reload to verify the current status.';
+          error = _PolicyFailure.unconfirmed;
         });
       }
     } finally {
@@ -119,6 +120,22 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
   @override
   Widget build(BuildContext context) {
     final current = policy;
+    String t(String en, String ta) => uiText(context, en, ta);
+    final errorMessage = switch (error) {
+      _PolicyFailure.unavailable => t(
+        'Policy unavailable. Reload to review the current version.',
+        'கொள்கை கிடைக்கவில்லை. தற்போதைய பதிப்பை மீண்டும் ஏற்றிப் படிக்கவும்.',
+      ),
+      _PolicyFailure.changed => t(
+        'The policy changed. Reload and review the new version.',
+        'கொள்கை மாறிவிட்டது. புதிய பதிப்பை மீண்டும் ஏற்றிப் படிக்கவும்.',
+      ),
+      _PolicyFailure.unconfirmed => t(
+        'Decision not confirmed. Reload to verify the current status.',
+        'முடிவு உறுதிப்படுத்தப்படவில்லை. தற்போதைய நிலையை மீண்டும் ஏற்றிச் சரிபார்க்கவும்.',
+      ),
+      null => null,
+    };
     return PopScope(
       canPop: !busy,
       child: AlertDialog(
@@ -133,17 +150,26 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (busy) const LinearProgressIndicator(),
-                if (error != null) Text(error!),
+                if (errorMessage != null)
+                  Semantics(liveRegion: true, child: Text(errorMessage)),
                 if (!busy && current == null && error == null)
-                  const Text(
-                    'No approved external AI policy is published. AI requests remain unavailable.',
+                  Text(
+                    t(
+                      'No approved external AI policy is published. AI requests remain unavailable.',
+                      'அங்கீகரிக்கப்பட்ட வெளிப்புற AI கொள்கை வெளியிடப்படவில்லை. AI கோரிக்கைகளை அனுப்ப முடியாது.',
+                    ),
                   ),
                 if (current != null) ...[
-                  Text('Version: ${current.version}'),
+                  Text(
+                    t(
+                      'Version: ${current.version}',
+                      'பதிப்பு: ${current.version}',
+                    ),
+                  ),
                   Text(
                     current.accepted
-                        ? 'Status: Accepted'
-                        : 'Status: Not accepted',
+                        ? t('Status: Accepted', 'நிலை: ஏற்கப்பட்டது')
+                        : t('Status: Not accepted', 'நிலை: ஏற்கப்படவில்லை'),
                   ),
                   const Divider(),
                   SelectableText(current.text),
@@ -151,22 +177,32 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
                   if (!current.accepted)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'I have reviewed and accept this policy version.',
+                      title: Text(
+                        t(
+                          'I have reviewed and accept this policy version.',
+                          'இந்தக் கொள்கைப் பதிப்பைப் படித்து ஏற்கிறேன்.',
+                        ),
                       ),
                       value: reviewed,
-                      onChanged: busy
-                          ? null
-                          : (v) => setState(() => reviewed = v ?? false),
+                      onChanged:
+                          busy
+                              ? null
+                              : (v) => setState(() => reviewed = v ?? false),
                     ),
                   if (current.accepted)
-                    const Text(
-                      'Withdraw consent to stop future AI processing. Requests already sent cannot be recalled.',
+                    Text(
+                      t(
+                        'Withdraw consent to stop future AI processing. Requests already sent cannot be recalled.',
+                        'இனி AI செயலாக்கம் நடைபெறாமல் இருக்க ஒப்புதலைத் திரும்பப் பெறவும். ஏற்கெனவே அனுப்பிய கோரிக்கைகளைத் திரும்பப் பெற முடியாது.',
+                      ),
                     ),
                 ],
                 const SizedBox(height: 8),
-                const Text(
-                  'After reviewing the policy, close this dialog and explicitly retry your AI request.',
+                Text(
+                  t(
+                    'After reviewing the policy, close this dialog and explicitly retry your AI request.',
+                    'கொள்கையைப் படித்த பின் இந்த உரையாடலை மூடி, AI கோரிக்கையை மீண்டும் அனுப்பவும்.',
+                  ),
                 ),
               ],
             ),
@@ -175,21 +211,23 @@ class _ExternalAiPolicyDialogState extends State<ExternalAiPolicyDialog> {
         actions: [
           TextButton(
             onPressed: busy ? null : load,
-            child: const Text('Reload'),
+            child: Text(t('Reload', 'மீண்டும் ஏற்று')),
           ),
           if (current?.accepted == true)
             OutlinedButton(
               onPressed: busy ? null : () => decide(false),
-              child: const Text('Withdraw consent'),
+              child: Text(
+                t('Withdraw consent', 'ஒப்புதலைத் திரும்பப் பெறவும்'),
+              ),
             ),
           if (current != null && !current.accepted)
             FilledButton(
               onPressed: busy || !reviewed ? null : () => decide(true),
-              child: const Text('Accept policy'),
+              child: Text(t('Accept policy', 'கொள்கையை ஏற்கவும்')),
             ),
           TextButton(
             onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(t('Close', 'மூடு')),
           ),
         ],
       ),

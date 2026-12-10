@@ -63,8 +63,12 @@ class _AdminStorageReviewPageState
                   'தர்க்கரீதியான தனிமைப்படுத்தல் அவதானிப்புகளைப் பதிவு செய்யவா?',
                 ),
               ),
-              content: const Text(
-                'Objects remain in place. This records observations and starts or updates review waiting periods; it never physically deletes storage.',
+              content: Text(
+                uiText(
+                  context,
+                  'Objects remain in place. This records observations and starts or updates review waiting periods; it never physically deletes storage.',
+                  'கோப்புகள் அதே இடத்தில் இருக்கும். ஆய்வு முடிவுகள் பதிவாகும். காத்திருக்கும் காலம் தொடங்கலாம் அல்லது புதுப்பிக்கப்படலாம். சேமிப்பிலிருந்து கோப்புகள் நீக்கப்படாது.',
+                ),
               ),
               actions: [
                 TextButton(

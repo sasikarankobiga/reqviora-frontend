@@ -1,6 +1,7 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:convert';
-import 'dart:html' as html;
+
+import 'package:web/web.dart' as web;
+
 import 'ai_job_recovery_store.dart';
 
 class BrowserAiJobRecoveryStore implements AiJobRecoveryStore {
@@ -12,7 +13,7 @@ class BrowserAiJobRecoveryStore implements AiJobRecoveryStore {
   @override
   AiJobRecovery? load(String userId) {
     if (!_guid.hasMatch(userId)) return null;
-    final raw = html.window.localStorage[_key(userId)];
+    final raw = web.window.localStorage.getItem(_key(userId));
     if (raw == null) return null;
     try {
       final value = jsonDecode(raw);
@@ -41,15 +42,17 @@ class BrowserAiJobRecoveryStore implements AiJobRecoveryStore {
         !_guid.hasMatch(recovery.projectId)) {
       return;
     }
-    html.window.localStorage[_key(userId)] = jsonEncode({
-      'jobId': recovery.jobId,
-      'projectId': recovery.projectId,
-    });
+    web.window.localStorage.setItem(
+      _key(userId),
+      jsonEncode({'jobId': recovery.jobId, 'projectId': recovery.projectId}),
+    );
   }
 
   @override
   void clear(String userId) {
-    if (_guid.hasMatch(userId)) html.window.localStorage.remove(_key(userId));
+    if (_guid.hasMatch(userId)) {
+      web.window.localStorage.removeItem(_key(userId));
+    }
   }
 }
 

@@ -176,6 +176,29 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
     return 'Operation could not be confirmed. Reload grants.';
   }
 
+  // Store stable English messages and resolve their presentation at build time
+  // so existing feedback follows the current locale without repeating a request.
+  String _localizedFeedback(String message) {
+    const tamil = <String, String>{
+      'Session expired. Sign in again.':
+          'அமர்வு காலாவதியானது. மீண்டும் உள்நுழையவும்.',
+      'Permission denied.': 'அனுமதி மறுக்கப்பட்டது.',
+      'Grant service or revision is unavailable.':
+          'அணுகல் சேவை அல்லது பதிப்பு கிடைக்கவில்லை.',
+      'Grant state changed. Reload before retrying.':
+          'அணுகல் அனுமதியின் நிலை மாறிவிட்டது. மீண்டும் ஏற்றவும்.',
+      'Too many requests. Try again later.':
+          'அதிகமான கோரிக்கைகள். பின்னர் மீண்டும் முயற்சிக்கவும்.',
+      'Operation could not be confirmed. Reload grants.':
+          'செயலை உறுதிப்படுத்த முடியவில்லை. அணுகல் அனுமதிகளை மீண்டும் ஏற்றவும்.',
+      'Grant creation confirmed. Reload grants after saving the credential.':
+          'அணுகல் அனுமதி உருவாக்கப்பட்டது. அணுகல் சான்றைச் சேமித்த பின் அனுமதிகளை மீண்டும் ஏற்றவும்.',
+      'Grant revocation confirmed. Reload grants.':
+          'அணுகல் அனுமதி ரத்து செய்யப்பட்டது. அனுமதிகளை மீண்டும் ஏற்றவும்.',
+    };
+    return uiText(context, message, tamil[message] ?? message);
+  }
+
   Future<bool> _confirm({
     required String title,
     required String message,
@@ -240,10 +263,14 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
           'Create access grant?',
           'அணுகல் அனுமதியை உருவாக்கவா?',
         ),
-        message:
-            'Create read-only access to approved '
-            'revision v${revision.draftVersion}?\n\n'
-            'The issued credential must be kept private.',
+        message: uiText(
+          context,
+          'Create read-only access to approved '
+          'revision v${revision.draftVersion}?\n\n'
+          'The issued credential must be kept private.',
+          'அங்கீகரிக்கப்பட்ட v${revision.draftVersion} பதிப்பிற்குப் படிக்க மட்டும் அணுகல் வழங்கவா?\n\n'
+          'வழங்கப்படும் அணுகல் சான்றைப் பாதுகாப்பாக வைத்திருக்கவும்.',
+        ),
       );
 
       if (!accepted || !_active(operation)) return;
@@ -330,9 +357,11 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
           'Revoke access grant?',
           'அணுகல் அனுமதியை ரத்து செய்யவா?',
         ),
-        message:
-            'This will withdraw access associated '
-            'with this grant. Continue?',
+        message: uiText(
+          context,
+          'This will withdraw access associated with this grant. Continue?',
+          'இந்த அனுமதியுடன் தொடர்புடைய அணுகல் நீக்கப்படும். தொடரவா?',
+        ),
       );
 
       if (!accepted || !_active(operation)) return;
@@ -402,14 +431,38 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
         const SizedBox(height: 12),
 
         if (!widget.integrationEnabled)
-          const Text('MCP grant management awaits backend integration.')
+          Text(
+            uiText(
+              context,
+              'MCP grant management awaits backend integration.',
+              'MCP அணுகல் அனுமதி மேலாண்மைக்கு பின்தள இணைப்பு தேவை.',
+            ),
+          )
         else if (!_allowed)
-          const Text('Authorized project access is required.')
+          Text(
+            uiText(
+              context,
+              'Authorized project access is required.',
+              'அங்கீகரிக்கப்பட்ட திட்ட அணுகல் தேவை.',
+            ),
+          )
         else if (_refreshRequired)
-          const Text('Reload verified grant data before another operation.'),
+          Text(
+            uiText(
+              context,
+              'Reload verified grant data before another operation.',
+              'மற்றொரு செயலைச் செய்வதற்கு முன் சரிபார்க்கப்பட்ட அனுமதித் தரவை மீண்டும் ஏற்றவும்.',
+            ),
+          ),
 
         if (_allowed && !_refreshRequired) ...[
-          if (revisions.isEmpty) const Text('No approved revisions available.'),
+          if (revisions.isEmpty) Text(
+            uiText(
+              context,
+              'No approved revisions available.',
+              'அங்கீகரிக்கப்பட்ட பதிப்புகள் கிடைக்கவில்லை.',
+            ),
+          ),
 
           DropdownButtonFormField<String>(
             key: ValueKey('mcp-revision-${_selectedRevision?.revisionId}'),
@@ -426,7 +479,13 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
               for (final item in revisions)
                 DropdownMenuItem(
                   value: item.revisionId,
-                  child: Text('Approved revision v${item.draftVersion}'),
+                  child: Text(
+                    uiText(
+                      context,
+                      'Approved revision v${item.draftVersion}',
+                      'அங்கீகரிக்கப்பட்ட பதிப்பு v${item.draftVersion}',
+                    ),
+                  ),
                 ),
             ],
             onChanged:
@@ -451,7 +510,13 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
               for (final duration in options)
                 DropdownMenuItem(
                   value: duration,
-                  child: Text('${duration.inSeconds} seconds'),
+                  child: Text(
+                      uiText(
+                        context,
+                        '${duration.inSeconds} seconds',
+                        '${duration.inSeconds} வினாடிகள்',
+                      ),
+                    ),
                 ),
             ],
             onChanged:
@@ -490,7 +555,13 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
 
-          if (grants.isEmpty) const Text('No access grants available.'),
+          if (grants.isEmpty) Text(
+            uiText(
+              context,
+              'No access grants available.',
+              'அணுகல் அனுமதிகள் கிடைக்கவில்லை.',
+            ),
+          ),
 
           for (final grant in grants)
             Card(
@@ -499,10 +570,34 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Grant: ${grant.id}'),
-                    Text('Revision: ${grant.revisionId}'),
-                    Text('Status: ${_statusLabel(grant.statusAt(now))}'),
-                    Text('Expires: ${grant.expiresAt.toIso8601String()}'),
+                    Text(
+                      uiText(
+                        context,
+                        'Grant: ${grant.id}',
+                        'அனுமதி: ${grant.id}',
+                      ),
+                    ),
+                    Text(
+                      uiText(
+                        context,
+                        'Revision: ${grant.revisionId}',
+                        'பதிப்பு: ${grant.revisionId}',
+                      ),
+                    ),
+                    Text(
+                      uiText(
+                        context,
+                        'Status: ${_statusLabel(grant.statusAt(now))}',
+                        'நிலை: ${_statusLabel(grant.statusAt(now))}',
+                      ),
+                    ),
+                    Text(
+                      uiText(
+                        context,
+                        'Expires: ${grant.expiresAt.toIso8601String()}',
+                        'காலாவதி: ${grant.expiresAt.toIso8601String()}',
+                      ),
+                    ),
                     OutlinedButton(
                       key: ValueKey('mcp-revoke-${grant.id}'),
                       onPressed:
@@ -525,18 +620,26 @@ class _McpGrantManagementPanelState extends State<McpGrantManagementPanel> {
           Semantics(
             liveRegion: true,
             child: Text(
-              _error!,
+              _localizedFeedback(_error!),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
 
-        if (_notice != null) Semantics(liveRegion: true, child: Text(_notice!)),
+        if (_notice != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(_localizedFeedback(_notice!)),
+          ),
 
         if (_allowed && _credential != null) ...[
           const SizedBox(height: 12),
-          const Text(
-            'One-time access credential. '
-            'Save it securely. Do not share it publicly.',
+          Text(
+            uiText(
+              context,
+              'One-time access credential. '
+              'Save it securely. Do not share it publicly.',
+              'ஒருமுறை காட்டப்படும் அணுகல் சான்று. பாதுகாப்பாகச் சேமிக்கவும். பொதுவில் பகிர வேண்டாம்.',
+            ),
           ),
           SelectableText(
             _credential!,

@@ -10,7 +10,7 @@ import '../../../projects/domain/project.dart';
 import '../../data/repositories/ai_job_repository.dart';
 import '../../data/repositories/ai_job_recovery_store.dart';
 import '../../data/repositories/ai_job_recovery_store_stub.dart'
-    if (dart.library.html) '../../data/repositories/ai_job_recovery_store_web.dart'
+    if (dart.library.js_interop) '../../data/repositories/ai_job_recovery_store_web.dart'
     as recovery_platform;
 import '../../../privacy/data/external_ai_policy_repository.dart';
 import '../../../privacy/presentation/external_ai_policy_dialog.dart';

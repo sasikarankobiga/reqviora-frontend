@@ -61,6 +61,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   bool showPassword = false;
   bool showConfirmPassword = false;
   bool showAuthenticatorCode = false;
+  bool useRecoveryCode = false;
   bool emailOtpRequired = false;
 
   String? errorMessage;

@@ -47,9 +47,13 @@ extension _AuthPageCredentials on _AuthPageState {
           color: const Color(0xFFF0EBFF),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Text(
-          'Design preview only. Authentication requires the backend; open the demo workspace to explore safely.',
-          style: TextStyle(fontSize: 12, color: AppColors.purple),
+        child: Text(
+          uiText(
+            context,
+            'Design preview only. Authentication requires the backend; open the demo workspace to explore safely.',
+            'இது வடிவமைப்பு முன்னோட்டம். உள்நுழைய பின்தளம் தேவை. முயன்று பார்க்க மாதிரிப் பணியிடத்தைத் திறக்கவும்.',
+          ),
+          style: const TextStyle(fontSize: 12, color: AppColors.purple),
         ),
       ),
       const SizedBox(height: 13),

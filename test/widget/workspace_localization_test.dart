@@ -19,6 +19,8 @@ void main() {
               LocalizedUiText('Extract with AI'),
               LocalizedUiText('Select audio file'),
               LocalizedUiText('Unmapped example'),
+              LocalizedUiText('Describe your requirement first.'),
+              LocalizedUiText('InProgress'),
             ],
           ),
         ),
@@ -41,6 +43,9 @@ void main() {
     expect(find.text('AI மூலம் பிரித்தெடு'), findsOneWidget);
     expect(find.text('ஒலிக் கோப்பைத் தேர்ந்தெடு'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
+    expect(find.text('Describe your requirement first.'), findsNothing);
+    expect(find.text('முதலில் உங்கள் தேவையை விவரிக்கவும்.'), findsOneWidget);
+    expect(find.text('InProgress'), findsNothing);
   });
 
   testWidgets('Case variants are both translated', (tester) async {

@@ -8,6 +8,7 @@ import '../../../../l10n/language_settings.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../data/repositories/second_brain_repository.dart';
 import '../../domain/second_brain_package.dart';
+import 'requirement_impact_panel.dart';
 
 class SecondBrainViewerButton extends ConsumerWidget {
   const SecondBrainViewerButton({super.key, required this.projectId});
@@ -57,13 +58,15 @@ class SecondBrainViewer extends StatefulWidget {
   State<SecondBrainViewer> createState() => _SecondBrainViewerState();
 }
 
+enum _PackageFailure { forbidden, invalid, unavailable }
+
 class _SecondBrainViewerState extends State<SecondBrainViewer> {
   List<Map<String, dynamic>> _exports = [];
 
   SecondBrainPackage? _package;
 
   String _document = 'README.md';
-  String? _error;
+  _PackageFailure? _error;
 
   bool _busy = false;
   bool _loaded = false;
@@ -123,29 +126,32 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
       _generation == authSession.generation &&
       _operation == operation;
 
-  String _message(Object error) {
+  _PackageFailure _failure(Object error) {
     if (error is ApiException && error.statusCode == 403) {
-      return uiText(
+      return _PackageFailure.forbidden;
+    }
+    return error is FormatException
+        ? _PackageFailure.invalid
+        : _PackageFailure.unavailable;
+  }
+
+  String _message(_PackageFailure error) => switch (error) {
+    _PackageFailure.forbidden => uiText(
         context,
         'Only authorized project owners can access official exports.',
         'அனுமதிக்கப்பட்ட திட்ட உரிமையாளர்கள் மட்டுமே ஆவணங்களைப் பார்க்க முடியும்.',
-      );
-    }
-
-    if (error is FormatException) {
-      return uiText(
+      ),
+    _PackageFailure.invalid => uiText(
         context,
         'Package integrity or format verification failed.',
         'ஆவணத் தொகுப்பின் சரிபார்ப்பு தோல்வியடைந்தது.',
-      );
-    }
-
-    return uiText(
+      ),
+    _PackageFailure.unavailable => uiText(
       context,
       'Second Brain could not be loaded. Please retry.',
-      'Second Brain ஆவணங்களைப் பெற முடியவில்லை.',
-    );
-  }
+      'Second Brain ஆவணங்களைப் பெற முடியவில்லை. மீண்டும் முயலவும்.',
+    ),
+  };
 
   Future<void> _load() async {
     if (!_enabled) return;
@@ -187,7 +193,7 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
     } catch (error) {
       if (!_active(operation)) return;
 
-      setState(() => _error = _message(error));
+      setState(() => _error = _failure(error));
     } finally {
       if (_active(operation)) {
         setState(() => _busy = false);
@@ -220,7 +226,7 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
     } catch (error) {
       if (!_active(operation)) return;
 
-      setState(() => _error = _message(error));
+      setState(() => _error = _failure(error));
     } finally {
       if (_active(operation)) {
         setState(() => _busy = false);
@@ -296,7 +302,7 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
                   child: Semantics(
                     liveRegion: true,
                     child: Text(
-                      _error!,
+                      _message(_error!),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -318,6 +324,11 @@ class _SecondBrainViewerState extends State<SecondBrainViewer> {
                 const SizedBox(height: 8),
                 SelectableText(uiText(context, 'Approved revision: ${package.revisionId}', 'அங்கீகரிக்கப்பட்ட பதிப்பு: ${package.revisionId}')),
                 Text(uiText(context, '${package.documents.length} documents', '${package.documents.length} ஆவணங்கள்')),
+                if (package.documents['project.json'] case final String snapshot)
+                  RequirementImpactPanel(
+                    key: ValueKey(package.revisionId),
+                    snapshot: snapshot,
+                  ),
                 const SizedBox(height: 12),
                 DropdownButton<String>(
                   key: const ValueKey('second-brain-document'),

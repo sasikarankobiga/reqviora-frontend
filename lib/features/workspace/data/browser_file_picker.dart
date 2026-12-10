@@ -10,6 +10,7 @@ Future<SourceFile?> pickBrowserFile({
   required int maxBytes,
   required String sizeError,
   web.HTMLInputElement? picker,
+  void Function(web.File)? validate,
 }) async {
   final input =
       (picker ?? web.HTMLInputElement())
@@ -31,6 +32,7 @@ Future<SourceFile?> pickBrowserFile({
       if (file.size <= 0 || file.size > maxBytes) {
         throw StateError(sizeError);
       }
+      validate?.call(file);
       final buffer = await file.arrayBuffer().toDart.timeout(
         const Duration(seconds: 30),
       );

@@ -305,7 +305,11 @@ class _RevisionHistoryPanelState extends ConsumerState<RevisionHistoryPanel> {
             if (selected != null && selected.blueprint != null) ...[
               const Divider(height: 32),
               Text(
-                'Historical preview — v${selected.version}',
+                uiText(
+                  context,
+                  'Historical preview — v${selected.version}',
+                  'முந்தைய பதிப்பின் முன்னோட்டம் — v${selected.version}',
+                ),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),

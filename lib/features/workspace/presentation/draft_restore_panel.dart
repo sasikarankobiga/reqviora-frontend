@@ -190,11 +190,18 @@ class _DraftRestorePanelState extends State<DraftRestorePanel> {
                 ),
               ),
               content: Text(
-                'Restore draft v$historicalVersion as a new '
-                'version after current draft v${current.version}?\n\n'
-                'Previous saved versions are preserved. '
-                'Unsaved changes may be lost. '
-                'The restored draft must be validated again.',
+                uiText(
+                  dialogContext,
+                  'Restore draft v$historicalVersion as a new '
+                      'version after current draft v${current.version}?\n\n'
+                      'Previous saved versions are preserved. '
+                      'Unsaved changes may be lost. '
+                      'The restored draft must be validated again.',
+                  'தற்போதைய வரைவு v${current.version}க்குப் பிறகு வரைவு '
+                      'v$historicalVersionஐ புதிய பதிப்பாக மீட்டமைக்கவா?\n\n'
+                      'முன்பு சேமித்த பதிப்புகள் பாதுகாக்கப்படும். சேமிக்காத மாற்றங்கள் '
+                      'இழக்கப்படலாம். மீட்டமைத்த வரைவை மீண்டும் சரிபார்க்க வேண்டும்.',
+                ),
               ),
               actions: [
                 TextButton(
@@ -293,8 +300,11 @@ class _DraftRestorePanelState extends State<DraftRestorePanel> {
           Semantics(
             liveRegion: true,
             child: Text(
-              'Draft restored as v$_restoredVersion. '
-              'Reload and validate the workspace.',
+              uiText(
+                context,
+                'Draft restored as v$_restoredVersion. Reload and validate the workspace.',
+                'வரைவு v$_restoredVersion ஆக மீட்டமைக்கப்பட்டது. பணியிடத்தை மீண்டும் ஏற்றிச் சரிபார்க்கவும்.',
+              ),
             ),
           ),
       ],

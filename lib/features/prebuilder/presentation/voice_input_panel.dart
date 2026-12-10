@@ -17,7 +17,7 @@ import '../../workspace/application/workspace_providers.dart';
 import '../../workspace/domain/workspace.dart';
 import '../../workspace/domain/source_picker.dart';
 import '../../workspace/data/browser_audio_picker_stub.dart'
-    if (dart.library.html) '../../workspace/data/browser_audio_picker.dart'
+    if (dart.library.js_interop) '../../workspace/data/browser_audio_picker.dart'
     as audio_picker;
 
 class VoiceInputPanel extends ConsumerStatefulWidget {
@@ -758,8 +758,12 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'WAV, MP3, M4A, MP4, WebM - Max 25 MB',
+                Text(
+                  uiText(
+                    context,
+                    'WAV, MP3, M4A, MP4, WebM - Max 25 MB',
+                    'WAV, MP3, M4A, MP4, WebM — அதிகபட்சம் 25 MB',
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
@@ -810,9 +814,9 @@ class _VoiceInputPanelState extends ConsumerState<VoiceInputPanel> {
           ],
           if (error != null) ...[
             const SizedBox(height: 10),
-            Semantics(liveRegion: true, child: InlineError(error!)),
+            Semantics(liveRegion: true, child: InlineError(localizedLabel(context, error!))),
           ],
-          if (message != null) ...[const SizedBox(height: 10), Text(message!)],
+          if (message != null) ...[const SizedBox(height: 10), Text(localizedLabel(context, message!))],
           if (transcriptId != null) ...[
             const SizedBox(height: 24),
             const Divider(),
