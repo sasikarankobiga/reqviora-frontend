@@ -119,6 +119,14 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
           'கணக்கு: REQVIORA நிர்வாகி',
         ),
       ),
+      if (provision.setupReference case final reference?)
+        Text(
+          uiText(
+            context,
+            'Use the authenticator entry ending in [$reference].',
+            '[$reference] என்று முடியும் அங்கீகாரப் பதிவைப் பயன்படுத்தவும்.',
+          ),
+        ),
       const SizedBox(height: 12),
       Text(
         uiText(

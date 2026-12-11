@@ -35,6 +35,21 @@ void main() {
     return AdminMfaRepository(api);
   }
 
+  test('Provision ties the visible setup reference to the QR label', () async {
+    final response =
+        provisionResponse()
+          ..['setupReference'] = '1234ABCD'
+          ..['uri'] =
+              'otpauth://totp/REQVIORA:admin%40example.com%20%5B1234ABCD%5D'
+              '?secret=$secret&issuer=REQVIORA';
+    final repo = repository(
+      (_) async => http.Response(jsonEncode(response), 200),
+    );
+    expect((await repo.provision(token: token)).setupReference, '1234ABCD');
+    response['setupReference'] = '00000000';
+    await expectLater(repo.provision(token: token), throwsFormatException);
+  });
+
   test('Bootstrap uses confirmed enrollment endpoint', () async {
     final repo = repository((request) async {
       expect(request.method, 'POST');

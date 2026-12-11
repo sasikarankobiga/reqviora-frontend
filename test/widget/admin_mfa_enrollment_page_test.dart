@@ -205,6 +205,23 @@ void main() {
     await closePage(tester);
   });
 
+  testWidgets(
+    'Rate limiting gives retry guidance without showing server details',
+    (tester) async {
+      await openPage(
+        tester,
+        (_) async => http.Response('{"title":"PRIVATE_RESPONSE"}', 429),
+      );
+      await provision(tester);
+      expect(
+        find.text('Too many requests. Wait before trying again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PRIVATE_RESPONSE'), findsNothing);
+      await closePage(tester);
+    },
+  );
+
   testWidgets('Backend errors do not expose raw response', (tester) async {
     await openPage(tester, (_) async {
       return http.Response('{"title":"PRIVATE_INTERNAL_RESPONSE"}', 400);

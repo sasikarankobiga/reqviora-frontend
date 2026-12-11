@@ -8,6 +8,7 @@ class AdminMfaProvision {
     required this.recoveryCodes,
     this.expiresAt,
     this.serverTimeUtc,
+    this.setupReference,
   });
 
   final String secret;
@@ -15,6 +16,7 @@ class AdminMfaProvision {
   final List<String> recoveryCodes;
   final DateTime? expiresAt;
   final DateTime? serverTimeUtc;
+  final String? setupReference;
 }
 
 /// Adapter for the Admin MFA contract in
@@ -157,12 +159,22 @@ class AdminMfaRepository {
       throw const FormatException('Invalid MFA validity period.');
     }
 
+    final reference = raw['setupReference'];
+    if (reference != null &&
+        (reference is! String ||
+            !RegExp(r'^[0-9A-F]{8}$').hasMatch(reference) ||
+            parsed.pathSegments.length != 1 ||
+            !parsed.pathSegments.single.endsWith(' [$reference]'))) {
+      throw const FormatException('Invalid MFA setup reference.');
+    }
+
     return AdminMfaProvision._(
       secret: secret,
       uri: uri,
       recoveryCodes: List.unmodifiable(validatedCodes),
       expiresAt: expiresAt,
       serverTimeUtc: serverTimeUtc,
+      setupReference: reference as String?,
     );
   }
 
