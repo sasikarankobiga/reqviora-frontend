@@ -148,6 +148,28 @@ void main() {
     await expectLater(repo.provision(token: 'short'), throwsArgumentError);
   });
 
+  test(
+    'Provision validates server validity period independently of local clock',
+    () async {
+      final data =
+          provisionResponse()
+            ..['serverTimeUtc'] = '2026-12-11T07:00:00Z'
+            ..['expiresAt'] = '2026-12-11T07:10:00Z';
+      final repo = repository(
+        (_) async => http.Response(jsonEncode(data), 200),
+      );
+      final result = await repo.provision(token: token);
+      expect(
+        result.expiresAt!.difference(result.serverTimeUtc!),
+        const Duration(minutes: 10),
+      );
+      data['expiresAt'] = '2026-12-11T06:59:00Z';
+      await expectLater(repo.provision(token: token), throwsFormatException);
+      data['expiresAt'] = 'invalid';
+      await expectLater(repo.provision(token: token), throwsFormatException);
+    },
+  );
+
   test('Rejects unsafe authenticator URI', () async {
     final data = provisionResponse();
 

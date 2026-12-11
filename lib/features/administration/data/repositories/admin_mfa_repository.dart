@@ -6,11 +6,15 @@ class AdminMfaProvision {
     required this.secret,
     required this.uri,
     required this.recoveryCodes,
+    this.expiresAt,
+    this.serverTimeUtc,
   });
 
   final String secret;
   final String uri;
   final List<String> recoveryCodes;
+  final DateTime? expiresAt;
+  final DateTime? serverTimeUtc;
 }
 
 /// Adapter for the Admin MFA contract in
@@ -136,10 +140,29 @@ class AdminMfaRepository {
       validatedCodes.add(code);
     }
 
+    DateTime? timestamp(String key) {
+      final value = raw[key];
+      if (value == null) return null;
+      final parsed = value is String ? DateTime.tryParse(value) : null;
+      if (parsed == null || !parsed.isUtc) {
+        throw const FormatException('Invalid MFA validity period.');
+      }
+      return parsed;
+    }
+
+    final expiresAt = timestamp('expiresAt');
+    final serverTimeUtc = timestamp('serverTimeUtc');
+    if ((expiresAt == null) != (serverTimeUtc == null) ||
+        (expiresAt != null && !expiresAt.isAfter(serverTimeUtc!))) {
+      throw const FormatException('Invalid MFA validity period.');
+    }
+
     return AdminMfaProvision._(
       secret: secret,
       uri: uri,
       recoveryCodes: List.unmodifiable(validatedCodes),
+      expiresAt: expiresAt,
+      serverTimeUtc: serverTimeUtc,
     );
   }
 

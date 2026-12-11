@@ -180,6 +180,31 @@ void main() {
     await closePage(tester);
   });
 
+  testWidgets('Expired server validity clears the QR and recovery material', (
+    tester,
+  ) async {
+    final data =
+        provisionResponse()
+          ..['serverTimeUtc'] = '2026-12-11T07:00:00Z'
+          ..['expiresAt'] = '2026-12-11T07:00:01Z';
+    await openPage(tester, (_) async => http.Response(jsonEncode(data), 200));
+    await provision(tester);
+    expect(field('admin-enrollment-qr'), findsOneWidget);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(field('admin-enrollment-qr'), findsNothing);
+    expect(field('admin-enrollment-recovery-codes'), findsNothing);
+    expect(
+      find.text(
+        'MFA setup expired. Request a fresh credential and scan its new QR code.',
+      ),
+      findsOneWidget,
+    );
+    await closePage(tester);
+  });
+
   testWidgets('Backend errors do not expose raw response', (tester) async {
     await openPage(tester, (_) async {
       return http.Response('{"title":"PRIVATE_INTERNAL_RESPONSE"}', 400);

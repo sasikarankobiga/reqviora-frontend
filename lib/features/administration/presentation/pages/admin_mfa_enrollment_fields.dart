@@ -74,6 +74,13 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
         controller: _token,
         secret: true,
       ),
+      Text(
+        uiText(
+          context,
+          'Enrollment credentials expire after 10 minutes and provision once. After a reload or expired setup, request a fresh credential and scan the new QR code.',
+          'பதிவு சான்றுகள் 10 நிமிடங்களில் காலாவதியாகி ஒருமுறை மட்டுமே அமைக்கப்படும். மீளேற்றம் அல்லது காலாவதிக்குப் பிறகு புதிய சான்றைக் கோரி புதிய QR குறியீட்டை ஸ்கேன் செய்யவும்.',
+        ),
+      ),
       FilledButton(
         key: const ValueKey('admin-provision-request'),
         onPressed: _busy ? null : _requestProvision,
@@ -99,6 +106,11 @@ extension _EnrollmentFields on _AdminMfaEnrollmentPageState {
       ),
       const SizedBox(height: 12),
       Center(child: AdminMfaQr(provision: provision)),
+      if (provision.expiresAt != null)
+        Text(
+          '${uiText(context, 'Setup expires (UTC)', 'அமைப்பு காலாவதி (UTC)')}: ${provision.expiresAt!.toIso8601String()}',
+          key: const ValueKey('admin-enrollment-expiry'),
+        ),
       const SizedBox(height: 8),
       Text(
         uiText(
