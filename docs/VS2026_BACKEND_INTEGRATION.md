@@ -1,21 +1,20 @@
-# Flutter Web frontend ↔ Visual Studio 2026 / ASP.NET Core 10 backend
+# Historical Visual Studio 2026 integration note
 
-Flutter/Dart does NOT compile against .NET SDK 10.0.400. The backend targets `net10.0` and exposes HTTP JSON endpoints; Flutter Web consumes the same API.
+This file describes an earlier starter integration and is retained for historical
+reference only. Its routes, ports, authentication assumptions and startup
+instructions do not describe the current connected REQVIORA V10 application.
 
-Required backend base URL: `http://127.0.0.1:5265` (loopback; local/staging backend).
+Do not use the legacy `5310` frontend or `5265` backend commands from this
+document. Those ports are reserved for the protected demo environment.
 
-Implemented endpoints used by frontend:
-- `GET /api/v1/projects`
-- `POST /api/v1/projects` with `Idempotency-Key` header
-- `GET /api/v1/projects/{id}/draft`
-- `PUT /api/v1/projects/{id}/builder/steps/1` with `expectedVersion`
+For current connected development, follow
+[REQVIORA Frontend Run Guide](REQVIORA_FRONTEND_RUN_GUIDE.md) and
+[Developer Onboarding](DEVELOPER_ONBOARDING.md). The isolated local origins are:
 
-Backend CORS accepts `http://127.0.0.1:5310` and `http://localhost:5310`.
+- Frontend: `https://localhost:3011`
+- Backend: `https://localhost:5266`
 
-To run:
-1. Open backend `.sln` in Visual Studio 2026, choose local demo profile and press **F5**.
-2. Open frontend folder in VS Code (recommended for Dart) or use PowerShell terminal.
-3. Run `powershell -ExecutionPolicy Bypass -File .\scripts\run_frontend_web.ps1`.
-4. View `http://localhost:5310` in Chrome.
-
-The UI layouts are Flutter widgets (not Visual Studio XAML / Blazor); no .NET SDK reference is required in `pubspec.yaml`. No real authentication, AI or full Builder steps 2-8 is implemented by these starters.
+The integrated Flutter Web application uses the .NET 10 REST API. It is not a
+Visual Studio XAML or Blazor application. Preserve the existing Studio workflow
+and use the current API contracts and release evidence for all implementation
+and acceptance decisions.
