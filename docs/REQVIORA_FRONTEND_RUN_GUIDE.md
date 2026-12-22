@@ -41,21 +41,27 @@ migrations:
 The API listens at `https://localhost:5266`. Confirm both `/health/live` and
 `/health/ready` return HTTP 200 before starting the frontend.
 
-The Flutter development server also uses HTTPS. Set paths to a trusted PEM
-certificate containing `DNS:localhost` and its matching private key. Keep the
-private key outside the repository:
+The Flutter development server also uses HTTPS. Export a trusted
+localhost certificate and its private key to a directory outside the repository:
 
 ```powershell
-$env:REQVIORA_WEB_TLS_CERT_PATH = 'C:\certs\localhost-cert.pem'
-$env:REQVIORA_WEB_TLS_CERT_KEY_PATH = 'C:\certs\localhost-key.pem'
-.\RUN_V10_WINDOWS.bat
+$certDirectory = Join-Path $env:USERPROFILE '.aspnet\\https'
+New-Item -ItemType Directory -Force -Path $certDirectory | Out-Null
+$certPath = Join-Path $certDirectory 'reqviora-localhost.pem'
+dotnet dev-certs https --export-path $certPath --trust --format PEM --no-password
+if ($LASTEXITCODE -ne 0) { throw 'Unable to export and trust the localhost certificate.' }
+$env:REQVIORA_WEB_TLS_CERT_PATH = $certPath
+$env:REQVIORA_WEB_TLS_CERT_KEY_PATH = [System.IO.Path]::ChangeExtension($certPath, '.key')
+.\\RUN_V10_WINDOWS.bat
 ```
 
-Alternatively, pass both certificate paths as the first and second arguments
-to `RUN_V10_WINDOWS.bat`. The launcher connects to
+The exported `.key` is unencrypted and is intended only for local development.
+Keep it under your protected user profile and never commit or share it.
+Alternatively, pass both generated certificate paths as the first and second
+arguments to `RUN_V10_WINDOWS.bat`. The launcher connects to
 `https://localhost:5266`, sets `REQVIORA_LOCAL_DEMO=false`, and serves the
 frontend at `https://localhost:3011`. It refuses to fall back to HTTP or to the
-protected demo backend. The certificate must be trusted by Windows and Chrome.
+protected demo backend. Restart Chrome if it cached an earlier certificate.
 For a fresh SQL Server database, apply the backend EF migrations followed by `database/reqviora_review/001_create_review_store.sqlserver.sql` and `database/reqviora_review/002_create_clarifications.sqlserver.sql` from the backend repository. The review tables are provisioned independently of EF. Use the corresponding PostgreSQL scripts with a PostgreSQL database. A 200 from `/health/live` and a 503 from `/health/ready` can indicate a missing review schema. Consult the backend health logs to identify the failed dependency.
 
 ## Isolated Windows LAN acceptance
