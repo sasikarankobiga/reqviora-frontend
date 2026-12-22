@@ -1,6 +1,6 @@
 const apiBaseUrl = String.fromEnvironment(
   'REQVIORA_API_BASE_URL',
-  defaultValue: 'http://127.0.0.1:5265',
+  defaultValue: 'https://localhost:5266',
 );
 const isLocalDemo = bool.fromEnvironment(
   'REQVIORA_LOCAL_DEMO',
