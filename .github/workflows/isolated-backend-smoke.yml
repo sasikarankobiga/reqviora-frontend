@@ -37,7 +37,7 @@ jobs:
           - 1025:1025
           - 8025:8025
     env:
-      BACKEND_ACCEPTANCE_SHA: 667a469d71e99df4794f968b90fff42402edb52f
+      BACKEND_ACCEPTANCE_SHA: 9882c41ab78ffd2e0b3768f61c24c4ee6b2fc23f
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ReqvioraDatabase: Host=127.0.0.1;Port=5432;Database=reqviora_isolated_smoke;Username=postgres;Password=isolated_smoke_fixture
       Jwt__Key: isolated-smoke-fixture-signing-key-not-for-production

@@ -35,6 +35,21 @@ void main() {
     return AdminMfaRepository(api);
   }
 
+  test('Provision ties the visible setup reference to the QR label', () async {
+    final response =
+        provisionResponse()
+          ..['setupReference'] = '1234ABCD'
+          ..['uri'] =
+              'otpauth://totp/REQVIORA:admin%40example.com%20%5B1234ABCD%5D'
+              '?secret=$secret&issuer=REQVIORA';
+    final repo = repository(
+      (_) async => http.Response(jsonEncode(response), 200),
+    );
+    expect((await repo.provision(token: token)).setupReference, '1234ABCD');
+    response['setupReference'] = '00000000';
+    await expectLater(repo.provision(token: token), throwsFormatException);
+  });
+
   test('Bootstrap uses confirmed enrollment endpoint', () async {
     final repo = repository((request) async {
       expect(request.method, 'POST');
@@ -147,6 +162,28 @@ void main() {
 
     await expectLater(repo.provision(token: 'short'), throwsArgumentError);
   });
+
+  test(
+    'Provision validates server validity period independently of local clock',
+    () async {
+      final data =
+          provisionResponse()
+            ..['serverTimeUtc'] = '2026-12-11T07:00:00Z'
+            ..['expiresAt'] = '2026-12-11T07:10:00Z';
+      final repo = repository(
+        (_) async => http.Response(jsonEncode(data), 200),
+      );
+      final result = await repo.provision(token: token);
+      expect(
+        result.expiresAt!.difference(result.serverTimeUtc!),
+        const Duration(minutes: 10),
+      );
+      data['expiresAt'] = '2026-12-11T06:59:00Z';
+      await expectLater(repo.provision(token: token), throwsFormatException);
+      data['expiresAt'] = 'invalid';
+      await expectLater(repo.provision(token: token), throwsFormatException);
+    },
+  );
 
   test('Rejects unsafe authenticator URI', () async {
     final data = provisionResponse();

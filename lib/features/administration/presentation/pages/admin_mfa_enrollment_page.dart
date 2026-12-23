@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/auth/auth_session.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../l10n/language_settings.dart';
 import '../../data/repositories/admin_mfa_repository.dart';
 import 'admin_mfa_qr.dart';
@@ -30,6 +31,7 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
   final _codeFocus = FocusNode();
   late final int _sessionGeneration;
   late final Timer _sessionGuard;
+  final _provisionAge = Stopwatch();
   AdminMfaProvision? _provision;
   String? _credential;
   String? _message;
@@ -55,11 +57,23 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     _sessionGuard = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (mounted && !_validSession && !_blocked) {
         _invalidate();
+      } else if (mounted &&
+          !_busy &&
+          _provision?.expiresAt != null &&
+          _provisionAge.elapsed >=
+              _provision!.expiresAt!.difference(_provision!.serverTimeUtc!)) {
+        _clearSensitiveData();
+        setState(() {
+          _error =
+              'MFA setup expired. Request a fresh credential and scan its new QR code.';
+        });
       }
     });
   }
 
   void _clearSensitiveData() {
+    _provisionAge.stop();
+    _provisionAge.reset();
     _email.clear();
     _password.clear();
     _token.clear();
@@ -114,11 +128,12 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
         _message =
             'If eligible, enrollment instructions will be sent securely.';
       });
-    } catch (_) {
+    } catch (error) {
       if (!_guard()) return;
-      setState(() {
-        _error = 'Unable to request enrollment. Check your details and retry.';
-      });
+      _showFailure(
+        error,
+        'Unable to request enrollment. Check your details and retry.',
+      );
     } finally {
       if (_guard()) {
         setState(() => _busy = false);
@@ -138,14 +153,17 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
       setState(() {
         _credential = credential;
         _provision = result;
+        _provisionAge.reset();
+        _provisionAge.start();
         _savedCodes = false;
         _email.clear();
       });
-    } catch (_) {
+    } catch (error) {
       if (!_guard()) return;
-      setState(() {
-        _error = 'Unable to provision MFA. Check your enrollment credential.';
-      });
+      _showFailure(
+        error,
+        'Unable to provision MFA. Check your enrollment credential.',
+      );
     } finally {
       if (_guard()) {
         setState(() => _busy = false);
@@ -169,11 +187,12 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
         _verified = true;
         _message = 'Administrator MFA verification completed.';
       });
-    } catch (_) {
+    } catch (error) {
       if (!_guard()) return;
-      setState(() {
-        _error = 'Verification failed. Check the authenticator code and retry.';
-      });
+      _showFailure(
+        error,
+        'Verification failed. Check the authenticator code and retry.',
+      );
     } finally {
       if (_guard()) {
         setState(() => _busy = false);
@@ -191,6 +210,22 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
     setState(() => _savedCodes = value ?? false);
   }
 
+  void _showFailure(Object error, String fallback) {
+    final status = error is ApiException ? error.statusCode : null;
+    if (status == 401) {
+      _invalidate();
+      return;
+    }
+    setState(() {
+      _error = switch (status ?? -1) {
+        0 => 'Connection interrupted. Check your connection and try again.',
+        429 => 'Too many requests. Wait before trying again.',
+        >= 500 => 'Enrollment service unavailable. Try again shortly.',
+        _ => fallback,
+      };
+    });
+  }
+
   String _enrollmentNotice(String message) {
     const translations = <String, String>{
       'If eligible, enrollment instructions will be sent securely.':
@@ -203,6 +238,14 @@ class _AdminMfaEnrollmentPageState extends State<AdminMfaEnrollmentPage> {
           'நிர்வாகி MFA சரிபார்ப்பு முடிந்தது.',
       'Verification failed. Check the authenticator code and retry.':
           'சரிபார்ப்பு தோல்வியடைந்தது. அங்கீகாரக் குறியீட்டைச் சரிபார்த்து மீண்டும் முயலவும்.',
+      'Connection interrupted. Check your connection and try again.':
+          'இணைப்பு துண்டிக்கப்பட்டது. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.',
+      'Too many requests. Wait before trying again.':
+          'அதிக கோரிக்கைகள். சிறிது நேரம் காத்திருந்து மீண்டும் முயலவும்.',
+      'Enrollment service unavailable. Try again shortly.':
+          'பதிவு சேவை தற்போது கிடைக்கவில்லை. சிறிது நேரத்தில் மீண்டும் முயலவும்.',
+      'MFA setup expired. Request a fresh credential and scan its new QR code.':
+          'MFA அமைப்பு காலாவதியானது. புதிய சான்றைக் கோரி அதன் புதிய QR குறியீட்டை ஸ்கேன் செய்யவும்.',
     };
     return uiText(context, message, translations[message] ?? message);
   }
